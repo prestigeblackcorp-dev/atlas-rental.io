@@ -239,6 +239,10 @@
     b.style.cssText = 'position:fixed;right:18px;bottom:18px;z-index:2147483645;padding:13px 20px;border:0;border-radius:999px;font:600 15px system-ui;color:#fff;background:#1E6E4E;box-shadow:0 8px 24px rgba(0,0,0,.28);cursor:pointer;';
     b.addEventListener('click', function () { openInlineModal(slug); });
     document.body.appendChild(b);
+    // Brand the launcher with the tenant's OWN color (same source as the inline form button) so on the business's own site it reads
+    // as THEIR button, not an Atlas-green one. Async + non-blocking: the button shows immediately, then recolors if a color is set.
+    // Guarded to color-ish values only (hex / rgb() / hsl() / named) so nothing but a color can land in the style.
+    try { fetchJSON(cfgUrl(slug)).then(function (cfg) { var c = cfg && cfg.brand && cfg.brand.color ? String(cfg.brand.color).trim() : ''; if (c && (/^#[0-9a-fA-F]{3,8}$/.test(c) || /^(rgb|hsl)a?\([0-9.,%\s\/]+\)$/i.test(c) || /^[a-zA-Z]{3,20}$/.test(c))) { try { b.style.background = c; } catch (e) {} } }).catch(function () {}); } catch (e) {}
   }
   function removeLauncher() { var l = document.querySelector('[data-atlas-launcher]'); if (l) { try { l.parentNode.removeChild(l); } catch (e) {} } }
 
