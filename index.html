@@ -2633,7 +2633,7 @@ const Atlas = (function(){
   function _fbSel(key){ _fbPending=key||''; try{ Array.prototype.forEach.call(document.querySelectorAll('.fbpick'),function(el){ var on=el.getAttribute('data-fbkey')===key; el.style.borderColor=on?'rgba(201,169,98,.9)':'rgba(201,169,98,.25)'; el.style.boxShadow=on?'0 0 0 1px rgba(201,169,98,.6)':'none'; }); }catch(e){} var c=document.getElementById('fbpickConfirm'); if(!c) return; if(!key||!_FB_META[key]){ c.innerHTML=''; return; } c.innerHTML='<button class="btn btn--primary" style="width:100%" onclick="Atlas._fbCommit()">Make '+esc(_FB_META[key].name)+' my mark &mdash; permanently</button>'; }
   function _fbCommit(){ var key=_fbPending; if(!key||!_FB_META[key]) return; var cb=document.querySelector('#fbpickConfirm .btn'); if(cb){ cb.disabled=true; cb.textContent='Saving...'; } _api('/api/founder/badge',{method:'POST',body:{badge:key}}).then(function(res){ var j=res&&res.json; if(res.status>=200&&res.status<300&&j&&j.ok){ _founderInfo.badge=j.badge||key; try{ if(typeof S!=='undefined'&&S){ S.founderBadge=j.badge||key; save(); } }catch(e){} try{ closeModal(); }catch(e){} try{ toast('Your founder badge is set: '+((_FB_META[j.badge||key]||{}).name||'')); }catch(e){} try{ if(typeof buildApp==='function') buildApp(); }catch(e){} } else { if(cb){ cb.disabled=false; cb.textContent='Try again'; } try{ toast((j&&j.error)||'Could not save your badge.'); }catch(e){} } }).catch(function(){ if(cb){ cb.disabled=false; cb.textContent='Try again'; } try{ toast('Network error -- try again.'); }catch(e){} }); }
   /* ---- app version + owner-only feature flags (in-app upgrades) ---- */
-  var APP_VERSION='2026.11.28mf';
+  var APP_VERSION='2026.11.28mg';
   var APP_CHANGELOG=[
     'When a renter has signed the rental agreement, the booking now shows an unmistakable <b>AGREEMENT SIGNED</b> badge &mdash; bold and green, with who signed and when &mdash; so you can see at a glance that a booking is locked in. Your signed contracts already carry the full legal trail behind it: the exact text that was signed, a tamper-evident fingerprint, the signer&rsquo;s IP and device, and their e-signature consent.',
     'Connecting your own domain is clearer now. Every DNS record you need to add shows a one-tap <b>Copy</b> button, so the long target or verification code never has to be retyped. While a domain is still being set up it shows an honest <b>Pending DNS</b> badge instead of a premature &ldquo;Connected,&rdquo; and the exact records plus the <b>Verify &amp; connect</b> button now stay on the page if you close it and come back &mdash; so you can finish in your own time, and your site keeps running on your free address until the new one goes live.',
@@ -5121,7 +5121,7 @@ const Atlas = (function(){
     var pkPh=(conn&&_stripeState.pkHint)?('Connected '+esc(_stripeState.pkHint)+' \u2014 paste to replace'):'pk_live_...';
     openModal('<div class="modal__head"><h3>Connect Stripe</h3>'+_xBtn()+'</div>'
       +'<div class="modal__body">'
-      +'<ol class="step-list"><li>Create or sign in to <b>Stripe</b> at <code>stripe.com</code>.</li><li>Open <b>Developers &rarr; API keys</b>.</li><li>Copy your <b>Publishable key</b> (pk_live_&hellip;) and <b>Secret key</b> (sk_live_&hellip;).</li><li>Paste them in and Connect. Your secret is sent encrypted to your backend and never stored in this browser &mdash; then tap <b>Test connection</b> to confirm it works.</li></ol>'
+      +'<ol class="step-list"><li>Create or sign in to <b>Stripe</b> at <code>stripe.com</code>.</li><li>Open <b>Developers &rarr; API keys</b>.</li><li>Copy your <b>Publishable key</b> (pk_live_&hellip;) and <b>Secret key</b> (sk_live_&hellip; &mdash; a restricted rk_live_ key works too).</li><li>Paste them in and Connect. Your secret is sent encrypted to your backend and never stored in this browser &mdash; then tap <b>Test connection</b> to confirm it works.</li></ol>'
       +'<a class="btn btn--ghost btn--sm" href="https://dashboard.stripe.com/apikeys" target="_blank" rel="noopener" style="margin:0 0 12px;text-decoration:none">Open Stripe to get your keys &#8599;</a>'
       +_helpGuideLink('stripe','Stripe')
       +'<div class="field"><label>Publishable key</label><input class="input mono" id="connKey0" autocomplete="off" placeholder="'+pkPh+'"></div>'
@@ -6516,7 +6516,7 @@ const Atlas = (function(){
   function _assetCard(a){ var ten=a.tenant&&a.tenant.name;
     return `<div class="asset" style="cursor:pointer" onclick="Atlas.openAsset('${a.id}')">
       <div class="asset__img"${a.photo?` style="background-image:url('${_cssUrl(a.photo)}');background-size:cover;background-position:center"`:''}>${a.photo?'':`<svg viewBox="0 0 24 24" fill="none"><path d="M12 2l8 4.5v9L12 20l-8-4.5v-9L12 2z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>`}
-      <span class="chip chip--${a.status==='Available'?'ok':a.status==='Maintenance'?'warn':'info'}" style="position:absolute;top:10px;left:10px"><span class="dot"></span>${a.status}</span>${_serviceCardBadge(a)}</div>
+      <span class="chip chip--${a.status==='Available'?'ok':a.status==='Maintenance'?'warn':'info'}" style="position:absolute;top:10px;left:10px"><span class="dot"></span>${esc(a.status)}</span>${_serviceCardBadge(a)}</div>
       <div class="asset__body"><b>${esc(a.name)}</b>${(+a.qty>1)?` <span style="font-size:10px;font-weight:800;color:var(--muted);letter-spacing:.3px;margin-left:5px;vertical-align:middle">&times;${(+a.qty)} units</span>`:''}${a.loc?`<div style="font-size:11.5px;color:var(--muted);margin-top:1px">${esc(a.loc)}</div>`:''}${ten?`<div style="font-size:11.5px;color:var(--brand-700);font-weight:600;margin-top:1px">${esc(cap(_custNoun()))}: ${esc(a.tenant.name)}</div>`:''}<div class="asset__meta"><span>${a.util}% ${_ftermFor(a.type, 'occ')}</span><span class="asset__price">${money(a.rate)}/${S.money.rateModel[0]}</span></div></div>${_assetCardLock(a)}</div>`; }
   function renderFleet(){
     _recomputeUtil();   // fresh per-asset utilization before the fleet grid + location grid read a.util (was only recomputed in renderOverview/_forecast, so a freshly-added asset could paint stale)
@@ -12769,7 +12769,7 @@ const Atlas = (function(){
   function idvSetAutoSend(on){ if(!_canMod('settings'))return; if(!S.idv)S.idv={}; S.idv.autoSendOnConfirm=!!on; save(); toast(on?'Verify links will auto-send when a booking is confirmed':'Auto-send on confirm is off'); }   // WAVE34b
   function idvSetAutoCarry(on){ if(!_canMod('settings'))return; if(!S.idv)S.idv={}; S.idv.autoCarryReturning=!!on; save(); toast(on?'Returning verified customers will be remembered':'Returning-customer memory is off'); }   // WAVE34b (server reads settings.idv.autoCarryReturning for the auto-carry gate)
   const GUIDES={
-    stripe:['Create or sign in to your <b>Stripe</b> account at <code>stripe.com</code>.','In Stripe, open <b>Developers &rarr; API keys</b>.','Copy your <b>Publishable key</b> and <b>Secret key</b>.','Paste them below. Your secret is sent encrypted to your backend and used to charge renters &mdash; then tap Test connection to confirm it works.'],
+    stripe:['Create or sign in to your <b>Stripe</b> account at <code>stripe.com</code>.','In Stripe, open <b>Developers &rarr; API keys</b>.','Copy your <b>Publishable key</b> and <b>Secret key</b> (a restricted key starting rk_ works too).','Paste them below. Your secret is sent encrypted to your backend and used to charge renters &mdash; then tap Test connection to confirm it works.'],
     email:['Choose your provider (Resend, SendGrid or SMTP).','Create an API key in your provider\'s dashboard.','Add a verified sender address (e.g. <code>bookings@yourco.com</code>).','Paste the API key below.','Send yourself a test confirmation email.'],
     maps:['Create a <b>Mapbox</b> or Google Maps API key.','Enable Geocoding &amp; Directions for the key.','Paste the key below to power delivery &amp; addresses.'],
     web:['Copy your Atlas booking embed snippet.','Paste it into any page on your website.','Bookings flow straight into this dashboard, branded as you.'],
@@ -13149,9 +13149,9 @@ const Atlas = (function(){
   }
   var CONN_VALIDATE={   // instant sanity-check: catch a wrong/swapped/incomplete key and say exactly how to fix it, before saving
     stripe:function(o){ var pk=(o['Publishable key']||''), sk=(o['Secret key']||'');
-      if(/^sk_/.test(pk)||/^pk_/.test(sk)) return 'Those look swapped - the Publishable key starts with pk_, the Secret with sk_. Switch them.';
+      if(/^(sk|rk)_/.test(pk)||/^pk_/.test(sk)) return 'Those look swapped - the Publishable key starts with pk_, the Secret with sk_ or rk_. Switch them.';
       if(pk&&!/^pk_(live|test)_/.test(pk)) return 'The Publishable key should start with pk_live_ or pk_test_.';
-      if(sk&&!/^sk_(live|test)_/.test(sk)) return 'The Secret key should start with sk_live_ or sk_test_.';
+      if(sk&&!/^(sk|rk)_(live|test)_/.test(sk)) return 'The Secret key should start with sk_ or rk_ (e.g. sk_live_ or rk_live_).';
       if(!pk||!sk) return 'Paste BOTH keys from Stripe -> Developers -> API keys.'; return ''; },
     email:function(k){ if(!/^re_/.test(String(k||''))) return 'Resend keys start with re_ - copy it from resend.com -> API Keys (not your account password).'; return ''; },
     sms:function(o){ if((o['Account SID']||'')&&!/^AC[0-9a-f]{10,}/i.test(o['Account SID'])) return 'The Account SID should start with AC (from the Twilio Console dashboard).';
