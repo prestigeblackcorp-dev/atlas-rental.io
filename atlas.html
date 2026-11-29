@@ -2633,7 +2633,7 @@ const Atlas = (function(){
   function _fbSel(key){ _fbPending=key||''; try{ Array.prototype.forEach.call(document.querySelectorAll('.fbpick'),function(el){ var on=el.getAttribute('data-fbkey')===key; el.style.borderColor=on?'rgba(201,169,98,.9)':'rgba(201,169,98,.25)'; el.style.boxShadow=on?'0 0 0 1px rgba(201,169,98,.6)':'none'; }); }catch(e){} var c=document.getElementById('fbpickConfirm'); if(!c) return; if(!key||!_FB_META[key]){ c.innerHTML=''; return; } c.innerHTML='<button class="btn btn--primary" style="width:100%" onclick="Atlas._fbCommit()">Make '+esc(_FB_META[key].name)+' my mark &mdash; permanently</button>'; }
   function _fbCommit(){ var key=_fbPending; if(!key||!_FB_META[key]) return; var cb=document.querySelector('#fbpickConfirm .btn'); if(cb){ cb.disabled=true; cb.textContent='Saving...'; } _api('/api/founder/badge',{method:'POST',body:{badge:key}}).then(function(res){ var j=res&&res.json; if(res.status>=200&&res.status<300&&j&&j.ok){ _founderInfo.badge=j.badge||key; try{ if(typeof S!=='undefined'&&S){ S.founderBadge=j.badge||key; save(); } }catch(e){} try{ closeModal(); }catch(e){} try{ toast('Your founder badge is set: '+((_FB_META[j.badge||key]||{}).name||'')); }catch(e){} try{ if(typeof buildApp==='function') buildApp(); }catch(e){} } else { if(cb){ cb.disabled=false; cb.textContent='Try again'; } try{ toast((j&&j.error)||'Could not save your badge.'); }catch(e){} } }).catch(function(){ if(cb){ cb.disabled=false; cb.textContent='Try again'; } try{ toast('Network error -- try again.'); }catch(e){} }); }
   /* ---- app version + owner-only feature flags (in-app upgrades) ---- */
-  var APP_VERSION='2026.11.28mk';
+  var APP_VERSION='2026.11.28ml';
   var APP_CHANGELOG=[
     'When a renter has signed the rental agreement, the booking now shows an unmistakable <b>AGREEMENT SIGNED</b> badge &mdash; bold and green, with who signed and when &mdash; so you can see at a glance that a booking is locked in. Your signed contracts already carry the full legal trail behind it: the exact text that was signed, a tamper-evident fingerprint, the signer&rsquo;s IP and device, and their e-signature consent.',
     'Connecting your own domain is clearer now. Every DNS record you need to add shows a one-tap <b>Copy</b> button, so the long target or verification code never has to be retyped. While a domain is still being set up it shows an honest <b>Pending DNS</b> badge instead of a premature &ldquo;Connected,&rdquo; and the exact records plus the <b>Verify &amp; connect</b> button now stay on the page if you close it and come back &mdash; so you can finish in your own time, and your site keeps running on your free address until the new one goes live.',
@@ -11098,6 +11098,32 @@ const Atlas = (function(){
   function _aioQuicks(){ return ['What did you dream up?','Set up my pricing','Which '+S.fleet.nouns+' are idle?','Explain my analytics','Draft a win-back text','How do I connect Stripe?']; }
   var _aioQuicksOff=false;   // owner tapped the X to hide the suggestion row (session-level)
   function dismissQuicks(){ _aioQuicksOff=true; var b=document.getElementById('aioQuickBar'); if(b) b.style.display='none'; }
+  // Contextual quick-replies: after each answer the suggestion row re-populates with next steps that follow from
+  // what Atlas.io just said or offered (keyword-matched on the reply) so the chips stay correlated to the thread
+  // instead of the fixed starter set. Labels are app-authored (never user text); each still routes through aioAsk.
+  function _aioContextualQuicks(t){ t=String(t||'').toLowerCase(); var nouns=(S&&S.fleet&&S.fleet.nouns)||'assets'; var out=[];
+    var add=function(arr){ for(var i=0;i<arr.length;i++){ if(out.indexOf(arr[i])<0) out.push(arr[i]); } };
+    if(/\bseo\b|meta ?(title|description|tag)|search (result|title|description|snippet)|browser tab/.test(t)) add(['Set my SEO title','Write my meta description']);
+    if(/\bfaqs?\b|frequently asked|common questions?/.test(t)) add(['Add an FAQ','Add another FAQ']);
+    if(/\bblog|\bposts?\b|\barticles?\b|\bnews\b/.test(t)) add(['Write a blog post','Add another post']);
+    if(/\bpages?\b|landing page|about page|services page/.test(t)) add(['Create an About page','Add a Services page']);
+    if(/pric|\brates?\b|\bfees?\b|deposit|surcharge|\btax\b/.test(t)) add(['Set my base rate','Add a weekend rate','Explain my pricing']);
+    if(/promo|discount|coupon/.test(t)) add(['Create a promo code']);
+    if(/\bidle\b|utiliz|fill (the|your|my|up)|book more|empty (day|night|date)/.test(t)) add(['Which '+nouns+' are idle?','Draft a win-back text']);
+    if(/stripe|payout|get paid|connect (your |my )?payment/.test(t)) add(['How do I connect Stripe?']);
+    if(/colou?r|\bbrand\b|theme|\blogo\b|\bfonts?\b|luxur/.test(t)) add(['Make my site feel luxury','Change my accent color']);
+    if(/\bemails?\b|messages?|\btexts?\b|win.?back|outreach|follow.?up/.test(t)) add(['Draft a win-back text','Draft a thank-you email']);
+    if(/analytic|revenue|number|metric|report|dashboard/.test(t)) add(['Explain my analytics']);
+    if(out.length<3) add(_aioQuicks());   // top up with the starter set so the row is never sparse
+    return out.slice(0,6);
+  }
+  function _aioQuickRefresh(t){ try{ var el=document.getElementById('aioQuick'); if(!el) return;
+    var qs=_aioContextualQuicks(t);
+    if(_aioPending){ qs=['Go ahead'].concat(qs); }   // Atlas just offered to do something -> the first chip confirms it (matches the affirmative shortcut in aioAsk)
+    qs=qs.slice(0,6);
+    el.innerHTML=qs.map(function(q){ return '<button onclick="Atlas.aioAsk(\''+_jsAttr(q)+'\')">'+esc(q)+'</button>'; }).join('');
+    var qb=document.getElementById('aioQuickBar'); if(qb && !_aioQuicksOff) qb.style.display='';
+  }catch(e){} }
   // When Atlas offers to DO something ("Want me to open it now?"), it stashes the action here so a plain "yes" runs it.
   var _aioPending=null;   // {say:'...', run:function(){...}}
   function _aioOffer(say,run){ _aioPending={say:say,run:run}; }
@@ -11169,7 +11195,7 @@ const Atlas = (function(){
         var models=j.models.map(function(m){ return {n:m.name,c:_AIO_COLORS[m.name]||'#888',a:esc(String(m.text||'')).replace(/\n/g,'<br>')}; });
         var synthTxt=esc(String(j.synthesis||'')).replace(/\n/g,'<br>')||models[0].a;
         var synth='<div class="cx-synth"><div class="cx-synth__h">The council\u2019s answer <span class="cx-agree">'+models.length+' model'+(models.length===1?'':'s')+' weighed in</span></div>'+synthTxt+'</div>';
-        _aioDropThink(); aioMsg('bot', _councilCardsHtml(models)+synth); _aioArmFromText(String(j.synthesis||''));
+        _aioDropThink(); aioMsg('bot', _councilCardsHtml(models)+synth); _aioArmFromText(String(j.synthesis||'')); _aioQuickRefresh(String(j.synthesis||''));
         try{ _aioTurnPush('a', String(j.synthesis||'')); }catch(e){}   // record the council's answer so the next turn stays on-thread
         return;
       }
@@ -11200,7 +11226,7 @@ const Atlas = (function(){
       if(j && j.error==='out_of_credits'){ _aioDropThink(); _aioCreditsOut(j.credits_reset_at); return; }
       if(res.status>=200 && res.status<300 && j && j.live && j.synthesis){
         var _ans=esc(String(j.synthesis||'')).replace(/\n/g,'<br>');
-        _aioDropThink(); aioMsg('bot', _ans); _aioArmFromText(String(j.synthesis||''));
+        _aioDropThink(); aioMsg('bot', _ans); _aioArmFromText(String(j.synthesis||'')); _aioQuickRefresh(String(j.synthesis||''));
         try{ _aioTurnPush('a', String(j.synthesis||'')); }catch(e){}
         return;
       }
@@ -11297,7 +11323,7 @@ const Atlas = (function(){
     if(_aioCouncilOn){ _aioCouncil(q); return; }
     if(_wantsSingle){ _aioSingle(q); return; }   // unrecognized -> real grounded single-model answer (parity with council)
     setTimeout(function(){ if(_tmpl===null && ATLAS_BACKEND && !_apiCsrf){ _aioSignedOut(); return; }   // backend expected but no session -> signed out: be honest, never serve the canned menu as if it were a live answer
-      var _r=(_tmpl!==null?_tmpl:_aioMenu()); aioMsg('bot',_r); _aioArmFromText(_r); _aioTurnPush('a',_r); },450);
+      var _r=(_tmpl!==null?_tmpl:_aioMenu()); aioMsg('bot',_r); _aioArmFromText(_r); _aioTurnPush('a',_r); _aioQuickRefresh(_r); },450);
   }
   // Any reply that ends in an offer ("Want me to ...?") arms a pending action so a plain "yes" runs the right thing.
   function _aioArmFromText(t){
@@ -12152,11 +12178,17 @@ const Atlas = (function(){
       if(j && j.error==='out_of_credits'){ _aioCreditsOut(j.credits_reset_at); return; }
       if(res.status>=200 && res.status<300 && j && j.live===true){
         if(j.ok===false){ aioMsg('bot', esc(j.error||'I could not read a plan from that \u2014 try rephrasing.')); return; }
-        if(j.reply){ aioMsg('bot', esc(j.reply)); _aioTurnPush('a', j.reply); }
+        // ONE message: merge the reply, any clarifying question and any unsupported note into a single bubble
+        // (never the old reply+clarify+unsupported 3-bubble stack), then show the action card. Owners expect a
+        // chat to answer in one paragraph, not three stacked messages.
+        var _pp=[];
+        if(j.reply){ _pp.push(esc(j.reply)); _aioTurnPush('a', j.reply); }
+        if(j.clarify && j.clarify.length && !(j.reply && /\?\s*$/.test(String(j.reply)))) _pp.push(j.clarify.map(function(c){return esc(c);}).join(' '));   // dedup: skip clarify when the reply already ends in a question (was double-asking)
+        if(j.unsupported && j.unsupported.length) _pp.push(esc(_aioClip(String(j.unsupported[0]||''),300))+' <span style="color:var(--muted)">You can still do that from the right tab.</span>');   // planner's plain-English reason (internal action ids stripped server-side)
+        if(_pp.length) aioMsg('bot', _pp.join(' '));
         if(j.actions && j.actions.length) _aioProposeActions(j.actions);
-        if(j.clarify && j.clarify.length && !(j.reply && /\?\s*$/.test(String(j.reply)))) aioMsg('bot', j.clarify.map(function(c){return esc(c);}).join('<br>'));   // dedup: skip clarify when the reply already ends in a question (was double-asking)
-        if(j.unsupported && j.unsupported.length) aioMsg('bot', esc(_aioClip(String(j.unsupported[0]||''),300))+' <span style="color:var(--muted)">You can still do that from the right tab.</span>');   // present the planner's plain-English reason as-is -- the old "From chat I cannot yet "+reason prefix garbled full sentences; internal action ids are stripped server-side
-        if(!j.reply && !(j.actions&&j.actions.length) && !(j.clarify&&j.clarify.length) && !(j.unsupported&&j.unsupported.length)) aioMsg('bot', aioReply(q)||_aioMenu());
+        if(!_pp.length && !(j.actions&&j.actions.length)) aioMsg('bot', aioReply(q)||_aioMenu());
+        _aioQuickRefresh(_pp.join(' '));   // contextual quick-replies from what Atlas just said/offered
         return;
       }
       if(res.status===429){ var _rl=(j&&j.error)?esc(String(j.error)):'Atlas.io is at its limit right now &mdash; please try again in a moment.'; aioMsg('bot','<div class="cx-note">'+_rl+'</div>'); return; }   // surface the real rate limit, not the silent offline heuristic
