@@ -150,8 +150,9 @@
   .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:11px 18px;border-radius:999px;font-size:13px;box-shadow:0 10px 26px rgba(16,40,28,.22);opacity:0;pointer-events:none;transition:opacity .2s;z-index:80}
   .toast.on{opacity:1}
 
-  /* ---- PWA install + notifications banner ---- */
-  .pwa-banner{position:relative;background:linear-gradient(180deg,#fff,var(--card3));border:1px solid var(--em100);border-radius:var(--r2);box-shadow:var(--sh-sm);padding:14px 16px;margin-bottom:18px}
+  /* ---- PWA install + notifications popup (floating card, Atlas-style; recurs every login until installed) ---- */
+  .pwa-banner{position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:120;max-width:480px;margin:0 auto;background:linear-gradient(180deg,#fff,var(--card3));border:1px solid var(--em100);border-radius:16px;box-shadow:0 16px 44px rgba(16,40,28,.24);padding:15px 16px;animation:pwaPop .22s ease-out}
+  @keyframes pwaPop{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
   .pwa-x{position:absolute;top:8px;right:9px;background:none;border:0;color:var(--mut2);font-size:20px;line-height:1;padding:3px 8px;border-radius:8px}
   .pwa-x:hover{background:var(--card3);color:var(--ink2)}
   .pwa-row{display:flex;align-items:center;gap:13px;padding:8px 26px 8px 0}
@@ -177,6 +178,13 @@
   .switch input:checked + .slider:before{transform:translateX(19px)}
   .switch input:disabled + .slider{opacity:.5}
   .switch input:disabled ~ *,.switch-row:has(input:disabled){cursor:not-allowed}
+
+  /* ---- "what your code carries" bonus list ---- */
+  .bonuslist{display:grid;gap:10px}
+  .bonus-item{display:flex;gap:12px;align-items:flex-start;background:var(--card2);border:1px solid var(--line);border-radius:var(--r2);padding:13px 14px}
+  .bonus-ico{width:34px;height:34px;border-radius:9px;flex:none;display:flex;align-items:center;justify-content:center;background:var(--em050);font-size:17px}
+  .bonus-item b{display:block;font-size:14px;color:var(--ink);font-weight:750}
+  .bonus-item span{display:block;font-size:12.5px;color:var(--mut);margin-top:2px;line-height:1.45}
 
   /* ---- daily leads ---- */
   .leadhead{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap}
@@ -313,6 +321,12 @@
             <a class="qr-dl" id="qrDl" download="atlas-referral-qr.png" style="display:none">Download QR</a>
           </div>
         </div>
+      </div>
+
+      <div class="card" id="bonusCard" style="display:none">
+        <h2>What your code carries</h2>
+        <div class="bonuslist" id="bonusList"></div>
+        <p class="finenote" id="bonusNote"></p>
       </div>
 
       <div class="card">
@@ -618,6 +632,33 @@
     renderCommissions(d.commissions||[]);
     renderPayouts(d.payouts||[]);
     renderGoals(d);
+    renderBonus(d);
+  }
+
+  // What this affiliate's code carries -- their commission PLUS every perk their code applies to a referred business at signup.
+  function _bonusItem(ico,title,sub){ return '<div class="bonus-item"><div class="bonus-ico">'+ico+'</div><div><b>'+esc(title)+'</b><span>'+esc(sub)+'</span></div></div>'; }
+  function renderBonus(d){
+    d=d||{}; var b=d.bonus||null, pr=d.program||{};
+    var card=$('bonusCard'), list=$('bonusList'), note=$('bonusNote');
+    if(!card||!list) return;
+    var pct=(pr.commission_pct!=null)?(Math.round(pr.commission_pct*10)/10+'%'):'a commission';
+    var dur=(pr.commission_months===0||pr.commission_months==null)?'for as long as they stay subscribed':('for their first '+pr.commission_months+' month'+(pr.commission_months===1?'':'s'));
+    var items=[];
+    items.push(_bonusItem('💰','You earn '+pct+' commission','On every Atlas subscription payment a business you refer makes, '+dur+'.'));
+    if(b){
+      if(b.trial_extra_days>0) items.push(_bonusItem('⏳','+'+b.trial_extra_days+' extra free trial days','On top of Atlas’s standard free trial — more time before they ever pay.'));
+      if(b.website) items.push(_bonusItem('🌐','Free hosted booking website','A full branded booking site on any plan — normally a paid add-on.'));
+      if(b.gift_credits>0) items.push(_bonusItem('✨',b.gift_credits.toLocaleString()+' bonus Atlas.io credits','Free AI credits in their account the moment they sign up.'));
+      if(b.discount_pct>0) items.push(_bonusItem('🏷️',b.discount_pct+'% off their first payment','Applied automatically at their first charge.'));
+      if(b.discount_cents>0) items.push(_bonusItem('🏷️',usd(b.discount_cents)+' off their first payment','Applied automatically at their first charge.'));
+    }
+    list.innerHTML=items.join('');
+    if(note){
+      if(b && b.active===false && b.expires_at) note.textContent='The new-business signup perks on your code ended '+fdate(b.expires_at)+'. Your commission above is unaffected.';
+      else if(b) note.textContent='Every business that signs up with your code or link gets these perks automatically — lead with them.';
+      else note.textContent='Businesses you refer start on Atlas’s full free trial, and you earn the commission above. Extra signup perks (free credits, a free website, bonus trial days or a first-payment discount) can be attached to your code — ask your Atlas contact to add them.';
+    }
+    card.style.display='';
   }
 
   function renderGoals(d){
@@ -877,7 +918,7 @@
   // notifications; Account > Notifications has a matching toggle. Subscriptions are stored server-side
   // under THIS affiliate's session (POST /api/affiliate/push/subscribe); the VAPID public key comes
   // from the public /api/push/vapid. iOS only allows web push once the PWA is installed to the Home Screen.
-  var _deferredInstall=null;
+  var _deferredInstall=null, _pwaClosed=false;
   function _isStandalone(){ try{ return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone===true; }catch(e){ return false; } }
   function _isIOS(){ try{ return /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1); }catch(e){ return false; } }
   function _pushSupported(){ return ('serviceWorker' in navigator) && ('PushManager' in window) && ('Notification' in window); }
@@ -948,7 +989,7 @@
       var ih2=$('pwaIosHint2'); if(ih2) ih2.style.display=(ios && !installed && supported)?'block':'none';
       // post-login banner
       var banner=$('pwaBanner'); if(!banner) return;
-      var dismissed=false; try{ dismissed=sessionStorage.getItem('pwaBannerHidden')==='1'; }catch(e){}
+      var dismissed=_pwaClosed;   // per-login only (NOT persisted) -> the popup comes back next login until the app is installed
       var showInstall=!installed;
       var showNotif=supported && !pushOn && perm!=='denied' && !(ios && !installed);
       var rowI=$('pwaRowInstall'), rowN=$('pwaRowNotif'), ih=$('pwaIosHint');
@@ -958,12 +999,13 @@
       banner.style.display=((showInstall||showNotif) && !dismissed)?'block':'none';
     });
   }
-  function pwaAfterLogin(){ updatePwaUI(); }
+  // Reset the per-login dismiss so the install popup returns on EVERY login until the app is actually installed.
+  function pwaAfterLogin(){ _pwaClosed=false; updatePwaUI(); }
 
   function wirePwa(){
     var ib=$('pwaInstallBtn'); if(ib) ib.addEventListener('click', doInstall);
     var nb=$('pwaNotifBtn'); if(nb) nb.addEventListener('click', function(){ var b=this; b.disabled=true; affEnablePush(function(){ b.disabled=false; }); });
-    var dz=$('pwaDismiss'); if(dz) dz.addEventListener('click', function(){ try{ sessionStorage.setItem('pwaBannerHidden','1'); }catch(e){} var bn=$('pwaBanner'); if(bn) bn.style.display='none'; });
+    var dz=$('pwaDismiss'); if(dz) dz.addEventListener('click', function(){ _pwaClosed=true; var bn=$('pwaBanner'); if(bn) bn.style.display='none'; });
     var tg=$('pushToggle'); if(tg) tg.addEventListener('change', function(){
       var self=this, want=self.checked; self.disabled=true;
       if(want){ affEnablePush(function(ok){ self.disabled=false; if(!ok){ self.checked=false; } }); }
