@@ -132,7 +132,10 @@
             <div class="fld"><label>Full name</label><input class="inp" id="fName" type="text" autocomplete="name" placeholder="Jordan Rivera"></div>
             <div class="fld"><label>Email address</label><input class="inp" id="fEmail" type="email" autocomplete="email" placeholder="you@example.com"></div>
           </div>
-          <div class="fld"><label>Create a password <span class="opt">&mdash; for your affiliate dashboard</span></label><input class="inp" id="fPass" type="password" autocomplete="new-password" placeholder="At least 8 characters"></div>
+          <div class="grid2">
+            <div class="fld"><label>Create a password <span class="opt">&mdash; for your dashboard</span></label><input class="inp" id="fPass" type="password" autocomplete="new-password" placeholder="At least 8 characters"></div>
+            <div class="fld"><label>Confirm password</label><input class="inp" id="fPass2" type="password" autocomplete="new-password" placeholder="Re-enter password"></div>
+          </div>
           <div class="grid2">
             <div class="fld"><label>Country</label><input class="inp" id="fCountry" type="text" autocomplete="country-name" placeholder="United States"></div>
             <div class="fld"><label>City / region <span class="opt">&mdash; optional</span></label><input class="inp" id="fCity" type="text" placeholder="Austin, TX"></div>
@@ -192,9 +195,11 @@
     var name=($('fName').value||'').trim();
     var email=($('fEmail').value||'').trim();
     var pass=($('fPass').value||'');
+    var pass2=($('fPass2').value||'');
     if(!name){ showErr('Please enter your name.'); $('fName').focus(); return; }
     if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){ showErr('Please enter a valid email address.'); $('fEmail').focus(); return; }
     if(pass.length<8){ showErr('Your password needs to be at least 8 characters.'); $('fPass').focus(); return; }
+    if(pass!==pass2){ showErr('The two passwords do not match.'); $('fPass2').focus(); return; }
     var body={ name:name, email:email, password:pass,
       country:($('fCountry').value||'').trim(), city:($('fCity').value||'').trim(),
       website:($('fWebsite').value||'').trim(), instagram:($('fInstagram').value||'').trim(), youtube:($('fYoutube').value||'').trim(),
