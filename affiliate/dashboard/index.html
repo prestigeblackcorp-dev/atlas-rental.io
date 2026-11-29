@@ -889,7 +889,14 @@
   window.addEventListener('appinstalled', function(){ _deferredInstall=null; updatePwaUI(); });
 
   function _swReady(){ if(!('serviceWorker' in navigator)) return Promise.reject(new Error('no sw')); return navigator.serviceWorker.register('atlas-sw.js').then(function(){ return navigator.serviceWorker.ready; }); }
-  function _hasSubscription(){ if(!('serviceWorker' in navigator) || !('PushManager' in window)) return Promise.resolve(false); return navigator.serviceWorker.ready.then(function(reg){ return reg.pushManager.getSubscription(); }).then(function(s){ return !!s; }).catch(function(){ return false; }); }
+  function _hasSubscription(){
+    if(!('serviceWorker' in navigator) || !('PushManager' in window)) return Promise.resolve(false);
+    // navigator.serviceWorker.ready NEVER rejects and waits forever if no SW ever activates (private mode, SW blocked),
+    // which would hang the whole banner paint below. Race it against a timeout so the prompt ALWAYS shows.
+    var p=navigator.serviceWorker.ready.then(function(reg){ return reg.pushManager.getSubscription(); }).then(function(s){ return !!s; }).catch(function(){ return false; });
+    var t=new Promise(function(res){ setTimeout(function(){ res(false); },2500); });
+    return Promise.race([p,t]);
+  }
 
   function affEnablePush(cb){
     cb=cb||function(){};
