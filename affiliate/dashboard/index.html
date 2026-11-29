@@ -12,8 +12,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Atlas Affiliates">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="icon" href="/favicon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="aff-apple-touch.png">
+<link rel="icon" href="aff-favicon-32.png" sizes="32x32" type="image/png">
 <style>
   :root{
     --bg:#eef4f1; --bg2:#e7efe9;
@@ -69,6 +69,9 @@
   .topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:20px 0 14px;flex-wrap:wrap}
   .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:16px;color:var(--ink)}
   .logo{width:32px;height:32px;border-radius:10px;display:flex;align-items:center;justify-content:center;background:linear-gradient(160deg,var(--em),var(--emdk));color:#fff;font-weight:900;box-shadow:0 5px 14px rgba(21,168,108,.28)}
+  .logo-img{width:32px;height:32px;border-radius:9px;display:block;object-fit:cover;box-shadow:0 4px 12px rgba(10,20,15,.22)}
+  .gate-logo{display:block;width:100%;max-width:300px;height:auto;margin:0 auto 16px;border-radius:14px;box-shadow:0 12px 30px rgba(10,20,15,.30)}
+  .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
   .who{display:flex;align-items:center;gap:11px;flex-wrap:wrap}
   .who .nm{font-size:13px;color:var(--mut);font-weight:600}
   .pill{display:inline-block;font-size:11px;font-weight:750;letter-spacing:.02em;border-radius:999px;padding:3px 10px;text-transform:capitalize}
@@ -266,9 +269,9 @@
 <!-- LOGIN GATE -->
 <div id="gate">
   <div class="gate-card">
-    <div class="gate-badge">A</div>
-    <h1>Atlas Rental.io</h1>
-    <p>Affiliate dashboard &mdash; sign in to see your referral link, stats and earnings.</p>
+    <img class="gate-logo" src="aff-logo.png" alt="Atlas Rental.io Affiliate Dashboard" width="300" height="169">
+    <h1 class="sr-only">Atlas Rental.io Affiliate Dashboard</h1>
+    <p>Sign in to see your referral link, stats and earnings.</p>
     <div class="msg msg--err" id="gErr"></div>
     <div class="msg msg--ok" id="gOk"></div>
 
@@ -299,7 +302,7 @@
 <div id="app">
   <div class="wrap">
     <div class="topbar">
-      <div class="brand"><span class="logo">A</span> Atlas Rental.io <span style="font-weight:600;font-size:12px;color:var(--mut);letter-spacing:.01em">Affiliates</span></div>
+      <div class="brand"><img class="logo-img" src="aff-mark.png" alt="" width="32" height="32"> Atlas Rental.io <span style="font-weight:600;font-size:12px;color:var(--mut);letter-spacing:.01em">Affiliates</span></div>
       <div class="who">
         <span class="nm" id="whoName"></span>
         <span class="pill pill--active" id="whoStatus">active</span>

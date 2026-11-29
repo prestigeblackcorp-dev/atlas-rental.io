@@ -18,7 +18,7 @@ self.addEventListener('push', function (e) {
   var d = {};
   try { d = e.data ? e.data.json() : {}; } catch (_) { try { d = { title: 'Atlas Affiliates', body: (e.data && e.data.text()) || '' }; } catch (__) { d = {}; } }
   var title = d.title || 'Atlas Affiliates';
-  var opts = { body: d.body || '', icon: '/atlas-icon-192.png', badge: '/atlas-icon-192.png', data: { url: d.url || '/affiliate/dashboard/' } };
+  var opts = { body: d.body || '', icon: '/affiliate/dashboard/aff-icon-192.png', badge: '/affiliate/dashboard/aff-icon-192.png', data: { url: d.url || '/affiliate/dashboard/' } };
   if (d.tag) opts.tag = d.tag;
   e.waitUntil(self.registration.showNotification(title, opts));
 });
