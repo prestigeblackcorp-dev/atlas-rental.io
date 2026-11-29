@@ -228,6 +228,36 @@
   .notice.info{background:var(--em050);border-color:var(--em100);color:var(--emdk)}
   .notice.info b{color:var(--emdk)}
 
+  /* ---- content studio ---- */
+  .cs-top{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;align-items:flex-start}
+  .cs-goal{display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin-top:18px;background:linear-gradient(180deg,var(--em050),#fff);border:1px solid var(--em100);border-radius:var(--r2);padding:16px 18px}
+  .cs-goal-main{flex:1;min-width:230px}
+  .cs-goal-lbl{font-weight:800;color:var(--ink);font-size:15px}
+  .cs-goal-lbl span{color:var(--emdk)}
+  .cs-goal-sub{font-size:12px;color:var(--mut);margin-top:9px}
+  .cs-streak,.cs-stat{display:flex;align-items:center;gap:10px;flex:none;padding-left:16px;border-left:1px solid var(--em100)}
+  .cs-flame{font-size:27px;filter:grayscale(1);opacity:.45;transition:filter .2s,opacity .2s}
+  .cs-flame.on{filter:none;opacity:1}
+  .cs-streak-n,.cs-stat-n{font-size:24px;font-weight:850;color:var(--ink);line-height:1;letter-spacing:-.02em}
+  .cs-streak-k,.cs-stat-k{font-size:10.5px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em;margin-top:4px;font-weight:650}
+  .cs-ideahead{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:4px}
+  .cs-field{margin-top:14px}
+  .cs-grid{margin-top:16px;display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px}
+  .cs-post{border:1px solid var(--line);background:var(--card2);border-radius:var(--r2);padding:16px 16px 14px;display:flex;flex-direction:column}
+  .cs-plat{align-self:flex-start;display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:750;color:var(--emdk);background:var(--em050);border:1px solid var(--em100);border-radius:999px;padding:3px 10px;text-transform:capitalize;margin-bottom:11px}
+  .cs-hook{font-weight:800;color:var(--ink);font-size:15px;line-height:1.35;margin:0 0 8px}
+  .cs-body{font-size:13px;color:var(--ink2);line-height:1.55;margin:0 0 8px}
+  .cs-cta{font-size:13px;color:var(--emdk);font-weight:700;margin:0 0 8px;word-break:break-word}
+  .cs-tags{font-size:12px;color:var(--em2);font-weight:600;line-height:1.5;margin:0 0 12px;word-break:break-word}
+  .cs-acts{display:flex;gap:7px;flex-wrap:wrap;margin-top:auto}
+  .cs-modal{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(16,40,28,.55);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+  .cs-sheet{width:100%;max-width:440px;background:var(--card);border:1px solid var(--line);border-radius:20px;box-shadow:var(--sh);padding:18px}
+  .cs-sheet-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+  .cs-sheet-top b{font-size:15px;color:var(--ink)}
+  .cs-canvas-wrap{background:var(--card3);border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;justify-content:center}
+  .cs-canvas-wrap canvas{width:100%;max-width:290px;height:auto;border-radius:10px;box-shadow:var(--sh-sm);display:block}
+  .cs-sheet-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:13px}
+
   @media(max-width:760px){ .statrow,.earn,.leadsum{grid-template-columns:repeat(2,1fr)} .linkrow{flex-direction:column;align-items:stretch} .qr{align-self:center} .hello{font-size:19px} .leadhead{flex-direction:column} .leadhead .btn{align-self:flex-start} }
 </style>
 </head>
@@ -427,19 +457,54 @@
       </div>
     </div>
 
-    <!-- CONTENT STUDIO (coming soon) -->
+    <!-- CONTENT STUDIO -->
     <div class="panel" data-panel="studio">
       <div class="card">
-        <div class="soon">
-          <span class="badge">Coming soon</span>
-          <h3>Atlas Content Studio</h3>
-          <p>Two ready-to-post ideas every day &mdash; captions, hooks, hashtags and Atlas-approved visuals, personalized to your audience and platform. Market Atlas daily without ever staring at a blank page.</p>
-          <div class="feat">
-            <div class="f"><div class="ico">&#128197;</div><b>Daily content package</b><span>Two fresh posts a day with caption, hook, CTA, hashtags and a suggested visual.</span></div>
-            <div class="f"><div class="ico">&#128161;</div><b>Endless idea library</b><span>Generate more ideas by category and platform &mdash; education, demos, industry tips and more.</span></div>
-            <div class="f"><div class="ico">&#127916;</div><b>Media library</b><span>Atlas-approved images, reels and demo clips, ready to preview, save and share.</span></div>
-            <div class="f"><div class="ico">&#9989;</div><b>Calendar &amp; checklist</b><span>Plan, schedule and track what you have posted, with a simple daily goal of two.</span></div>
+        <div class="cs-top">
+          <div>
+            <h2 style="margin-bottom:6px">Content Studio</h2>
+            <p style="color:var(--mut);font-size:13px;margin:0;max-width:640px">Two ready-to-post pieces every day &mdash; hook, caption, CTA and hashtags, with <b>your referral link already baked in</b>. Copy, post from your own accounts, and hit your daily goal. Market Atlas without ever staring at a blank page.</p>
           </div>
+        </div>
+        <div class="cs-goal">
+          <div class="cs-goal-main">
+            <div class="cs-goal-lbl"><span id="csGoalCount">0 of 2</span> shared today</div>
+            <div class="bar"><i id="csGoalBar" style="width:0%"></i></div>
+            <div class="cs-goal-sub" id="csGoalSub">Share today&rsquo;s two posts to start your streak.</div>
+          </div>
+          <div class="cs-streak" title="Days in a row you shared at least one post">
+            <div class="cs-flame" id="csFlame">&#128293;</div>
+            <div><div class="cs-streak-n" id="csStreak">0</div><div class="cs-streak-k">day streak</div></div>
+          </div>
+          <div class="cs-stat"><div class="cs-stat-n" id="csTotal">0</div><div class="cs-stat-k">shared all-time</div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Today&rsquo;s posts</h2>
+        <div id="csDaily"><div class="empty">Loading today&rsquo;s content&hellip;</div></div>
+      </div>
+
+      <div class="card">
+        <div class="cs-ideahead">
+          <h2 style="margin:0">More ideas</h2>
+          <button class="btn btn--sm btn--primary" id="csMoreBtn" type="button">Generate more</button>
+        </div>
+        <div class="cs-field"><div class="lbl">Theme</div><div class="chips" id="csCats"></div></div>
+        <div class="cs-field"><div class="lbl">Platform</div><div class="chips" id="csPlats"></div></div>
+        <div id="csIdeas" class="cs-grid"></div>
+      </div>
+    </div>
+
+    <!-- CONTENT STUDIO: branded-graphic maker (hidden until "Make graphic") -->
+    <div class="cs-modal" id="csModal" style="display:none">
+      <div class="cs-sheet">
+        <div class="cs-sheet-top"><b>Branded graphic</b><button class="btn btn--mini btn--ghost" id="csModalX" type="button">Close</button></div>
+        <div class="cs-canvas-wrap"><canvas id="csCanvas" width="1080" height="1080"></canvas></div>
+        <div class="cs-sheet-row"><div class="chips" id="csSizes"></div></div>
+        <div class="cs-sheet-row">
+          <a class="btn btn--sm btn--primary" id="csDownload" download="atlas-post.png">Download PNG</a>
+          <span style="font-size:12px;color:var(--mut)">On-brand, 1080px &mdash; ready for Instagram, Facebook or X.</span>
         </div>
       </div>
     </div>
@@ -508,6 +573,7 @@
     var tabs=document.querySelectorAll('.tab'); for(var i=0;i<tabs.length;i++){ tabs[i].classList.toggle('on', tabs[i].getAttribute('data-tab')===name); }
     var pans=document.querySelectorAll('.panel'); for(var j=0;j<pans.length;j++){ pans[j].classList.toggle('on', pans[j].getAttribute('data-panel')===name); }
     if(name==='leads') loadLeadsOnce();
+    if(name==='studio') loadStudioOnce();
     try{ window.scrollTo({top:0,behavior:'smooth'}); }catch(e){ window.scrollTo(0,0); }
   }
   window.navTo=navTo;
@@ -912,6 +978,133 @@
     });
   }
   wireLeads();
+
+  // ======== CONTENT STUDIO ========
+  // Ready-to-post marketing content (worker: GET /api/affiliate/content, POST /content/more, POST /content/log). The dash
+  // renders + lets the affiliate copy from their OWN accounts; a copy logs a share that advances the daily goal + streak.
+  // "Make graphic" renders a branded PNG client-side (canvas -> blob), no server/asset dependency. Content Studio carries
+  // the SAME flag as the program; the panel shows a gentle message when it is off.
+  var PLAT_ICO={instagram:'📸',tiktok:'🎵',facebook:'📘',linkedin:'💼',x:'𝕏',email:'✉️'};
+  var _studioLoaded=false,_studioData=null,_csCat='',_csPlat='',_csShown={},_csPosts={},_csLogged={},_csGraphic=null,_csSize='square';
+
+  function loadStudioOnce(){ if(!_studioLoaded) loadStudio(); }
+  function loadStudio(){
+    var box=$('csDaily'); if(box && !_studioLoaded) box.innerHTML='<div class="empty">Loading today’s content…</div>';
+    api('/api/affiliate/content').then(function(r){
+      _studioLoaded=true; var j=r.json||{};
+      if(r.status===200 && j.enabled===false){ if(box) box.innerHTML='<div class="empty">Content Studio is being switched on. Check back shortly.</div>'; return; }
+      if(r.status!==200 || !j.ok){ if(box) box.innerHTML='<div class="empty">Could not load content right now. Please try again.</div>'; return; }
+      _studioData=j; renderStudio(j);
+    }).catch(function(){ _studioLoaded=true; if(box) box.innerHTML='<div class="empty">Network error. Please try again.</div>'; });
+  }
+
+  function csState(st){
+    st=st||{}; var goal=(_studioData&&_studioData.goal)||2, done=Math.max(0,st.done_today||0);
+    var gc=$('csGoalCount'); if(gc) gc.textContent=Math.min(done,goal)+' of '+goal;
+    var gb=$('csGoalBar'); if(gb) gb.style.width=Math.max(0,Math.min(100,Math.round(done/goal*100)))+'%';
+    var sk=$('csStreak'); if(sk) sk.textContent=(st.streak||0).toLocaleString();
+    var tt=$('csTotal'); if(tt) tt.textContent=(st.total||0).toLocaleString();
+    var fl=$('csFlame'); if(fl) fl.classList.toggle('on',(st.streak||0)>0);
+    var sub=$('csGoalSub'); if(sub){
+      if(done>=goal) sub.innerHTML='Daily goal complete &mdash; nice work. Your streak is safe. &#127881;';
+      else sub.textContent=(done>0?('Just '+(goal-done)+' more to hit today’s goal.'):'Share today’s two posts to build your streak.');
+    }
+  }
+
+  function platLabel(k){ var ps=(_studioData&&_studioData.platforms)||[]; for(var i=0;i<ps.length;i++){ if(ps[i].key===k) return ps[i].label; } return k; }
+  function postCardHtml(p){
+    p=p||{}; var id=esc(p.id||''); var tags=(p.tags||[]).join(' ');
+    return '<div class="cs-post" data-post="'+id+'">'+
+      '<span class="cs-plat">'+(PLAT_ICO[p.platform]||'')+' '+esc(platLabel(p.platform))+'</span>'+
+      '<div class="cs-hook">'+esc(p.hook||'')+'</div>'+
+      (p.body?'<div class="cs-body">'+esc(p.body)+'</div>':'')+
+      (p.cta?'<div class="cs-cta">'+esc(p.cta)+'</div>':'')+
+      (tags?'<div class="cs-tags">'+esc(tags)+'</div>':'')+
+      '<textarea class="msgbox" data-full="'+id+'" spellcheck="false" style="display:none;margin-bottom:11px">'+esc(p.text||'')+'</textarea>'+
+      '<div class="cs-acts">'+
+        '<button class="btn btn--mini btn--primary" data-act="cscopy" data-id="'+id+'">Copy post</button>'+
+        '<button class="btn btn--mini" data-act="csedit" data-id="'+id+'">Edit</button>'+
+        '<button class="btn btn--mini btn--ghost" data-act="csgraphic" data-id="'+id+'">Make graphic</button>'+
+      '</div></div>';
+  }
+
+  function renderStudio(d){
+    d=d||{}; csState(d.state||{});
+    var cats=d.cats||[], plats=d.platforms||[];
+    $('csCats').innerHTML='<button type="button" class="chip'+(_csCat===''?' on':'')+'" data-cat="">All themes</button>'+
+      cats.map(function(c){ return '<button type="button" class="chip'+(_csCat===c.key?' on':'')+'" data-cat="'+esc(c.key)+'">'+(c.ico||'')+' '+esc(c.label)+'</button>'; }).join('');
+    $('csPlats').innerHTML='<button type="button" class="chip'+(_csPlat===''?' on':'')+'" data-plat="">All platforms</button>'+
+      plats.map(function(p){ return '<button type="button" class="chip'+(_csPlat===p.key?' on':'')+'" data-plat="'+esc(p.key)+'">'+(PLAT_ICO[p.key]||'')+' '+esc(p.label)+'</button>'; }).join('');
+    _csShown={}; var daily=d.daily||[];
+    $('csDaily').innerHTML=daily.length?daily.map(function(p){ _csShown[p.id]=1; _csPosts[p.id]=p; return postCardHtml(p); }).join(''):'<div class="empty">No posts available right now.</div>';
+    $('csIdeas').innerHTML='';
+  }
+
+  function csLog(id){
+    api('/api/affiliate/content/log',{method:'POST',body:{id:id}}).then(function(r){
+      var j=r.json||{}; if(r.status===200 && j.ok && j.state){ if(_studioData) _studioData.state=j.state; csState(j.state); }
+    }).catch(function(){});
+  }
+  function csMore(btn){
+    btn.disabled=true; var _t=btn.textContent; btn.textContent='Finding ideas…';
+    api('/api/affiliate/content/more',{method:'POST',body:{cat:_csCat,platform:_csPlat,exclude:Object.keys(_csShown)}}).then(function(r){
+      btn.disabled=false; btn.textContent=_t; var j=r.json||{};
+      if(r.status!==200 || !j.ok){ toast((j.error)||'Could not load more. Try again.'); return; }
+      var posts=j.posts||[]; if(!posts.length){ toast('That’s every idea for this filter — try another theme or platform.'); return; }
+      var html=''; posts.forEach(function(p){ _csShown[p.id]=1; _csPosts[p.id]=p; html+=postCardHtml(p); });
+      $('csIdeas').insertAdjacentHTML('beforeend',html);
+    }).catch(function(){ btn.disabled=false; btn.textContent=_t; toast('Network error. Try again.'); });
+  }
+
+  // ---- branded graphic (canvas) ----
+  function _csWrap(g,text,maxW){ var words=String(text||'').split(/\s+/),lines=[],cur=''; for(var i=0;i<words.length;i++){ var t=cur?cur+' '+words[i]:words[i]; if(g.measureText(t).width>maxW && cur){ lines.push(cur); cur=words[i]; } else cur=t; } if(cur) lines.push(cur); return lines; }
+  function drawGraphic(p,size){
+    var cv=$('csCanvas'); if(!cv) return; var W=1080,H=(size==='story'?1920:1080); cv.width=W; cv.height=H;
+    var g=cv.getContext('2d'); var SANS='-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif';
+    var grad=g.createLinearGradient(0,0,W,H); grad.addColorStop(0,'#0b6e46'); grad.addColorStop(1,'#15a86c'); g.fillStyle=grad; g.fillRect(0,0,W,H);
+    var rg=g.createRadialGradient(W*0.86,H*0.10,0,W*0.86,H*0.10,W*0.75); rg.addColorStop(0,'rgba(255,255,255,0.14)'); rg.addColorStop(1,'rgba(255,255,255,0)'); g.fillStyle=rg; g.fillRect(0,0,W,H);
+    var pad=92; g.textBaseline='alphabetic';
+    // wordmark: gold dot + name
+    g.fillStyle='#f2c75b'; g.beginPath(); g.arc(pad+11,pad+2,13,0,Math.PI*2); g.fill();
+    g.fillStyle='rgba(255,255,255,0.96)'; g.font='800 33px '+SANS; g.fillText('ATLAS RENTAL.IO',pad+40,pad+13);
+    // hook
+    var hook=String(p.hook||''); var fs=(hook.length>92?58:(hook.length>52?72:88)); g.font='800 '+fs+'px '+SANS; g.fillStyle='#ffffff';
+    var lines=_csWrap(g,hook,W-pad*2), lh=fs*1.16, blockH=lines.length*lh;
+    var y=Math.max(pad+176,Math.round((H-blockH)/2)-(size==='story'?150:0));
+    for(var i=0;i<lines.length;i++){ g.fillText(lines[i],pad,y+(i+1)*lh-lh*0.26); }
+    g.fillStyle='#f2c75b'; g.fillRect(pad,y+blockH+34,128,8);
+    // footer: CTA + referral link
+    var link=String((_studioData&&_studioData.referral&&_studioData.referral.link)||'atlasrental.io').replace(/^https?:\/\//,'');
+    g.fillStyle='rgba(255,255,255,0.96)'; g.font='800 32px '+SANS; g.fillText('Start free today',pad,H-pad-40);
+    g.fillStyle='#d9f5e8'; g.font='600 27px ui-monospace,"SF Mono",Menlo,Consolas,monospace'; g.fillText(link,pad,H-pad+2);
+  }
+  function refreshDownload(){ var a=$('csDownload'),cv=$('csCanvas'); if(!a||!cv) return;
+    try{ cv.toBlob(function(b){ if(!b) return; if(a._u){ try{ URL.revokeObjectURL(a._u); }catch(e){} } a._u=URL.createObjectURL(b); a.href=a._u; a.download='atlas-'+_csSize+'-'+Date.now()+'.png'; },'image/png'); }
+    catch(e){ try{ a.href=cv.toDataURL('image/png'); a.download='atlas-'+_csSize+'.png'; }catch(e2){} }
+  }
+  function openGraphic(id){ var p=_csPosts[id]; if(!p) return; _csGraphic=p; _csSize='square';
+    $('csSizes').innerHTML='<button type="button" class="chip on" data-size="square">Square &middot; feed</button><button type="button" class="chip" data-size="story">Story &middot; reel</button>';
+    drawGraphic(p,'square'); refreshDownload(); $('csModal').style.display='flex';
+  }
+  function closeGraphic(){ var m=$('csModal'); if(m) m.style.display='none'; _csGraphic=null; }
+
+  function csSetChips(box,attr,val){ var cs=box.querySelectorAll('.chip'); for(var i=0;i<cs.length;i++){ cs[i].classList.toggle('on',(cs[i].getAttribute(attr)||'')===val); } }
+  function csTa(id){ var pan=document.querySelector('.panel[data-panel="studio"]'); return pan?pan.querySelector('textarea[data-full="'+id+'"]'):null; }
+  function wireStudio(){
+    var cc=$('csCats'); if(cc) cc.addEventListener('click',function(e){ var b=e.target.closest?e.target.closest('.chip'):null; if(!b) return; _csCat=b.getAttribute('data-cat')||''; csSetChips(cc,'data-cat',_csCat); });
+    var cp=$('csPlats'); if(cp) cp.addEventListener('click',function(e){ var b=e.target.closest?e.target.closest('.chip'):null; if(!b) return; _csPlat=b.getAttribute('data-plat')||''; csSetChips(cp,'data-plat',_csPlat); });
+    var mb=$('csMoreBtn'); if(mb) mb.addEventListener('click',function(){ csMore(this); });
+    var pan=document.querySelector('.panel[data-panel="studio"]'); if(pan) pan.addEventListener('click',function(e){
+      var el=e.target.closest?e.target.closest('[data-act]'):null; if(!el) return; var act=el.getAttribute('data-act'), id=el.getAttribute('data-id'); if(!id) return;
+      if(act==='cscopy'){ var ta=csTa(id); copyText(ta?ta.value:''); toast('Post copied'); if(!_csLogged[id]){ _csLogged[id]=1; csLog(id); } return; }
+      if(act==='csedit'){ var t=csTa(id); if(t){ var hid=(t.style.display==='none'); t.style.display=hid?'block':'none'; if(hid){ try{ t.focus(); }catch(e){} } el.textContent=hid?'Done':'Edit'; } return; }
+      if(act==='csgraphic'){ openGraphic(id); return; }
+    });
+    var mx=$('csModalX'); if(mx) mx.addEventListener('click',closeGraphic);
+    var md=$('csModal'); if(md) md.addEventListener('click',function(e){ if(e.target===md) closeGraphic(); });
+    var sz=$('csSizes'); if(sz) sz.addEventListener('click',function(e){ var b=e.target.closest?e.target.closest('.chip'):null; if(!b) return; _csSize=b.getAttribute('data-size')||'square'; csSetChips(sz,'data-size',_csSize); if(_csGraphic){ drawGraphic(_csGraphic,_csSize); refreshDownload(); } });
+  }
+  wireStudio();
 
   // ======== PWA INSTALL + PUSH NOTIFICATIONS ========
   // After sign-in we prompt the affiliate to (1) add Atlas to their home screen and (2) turn on
