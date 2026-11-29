@@ -6,6 +6,14 @@
 <meta name="color-scheme" content="light">
 <meta name="robots" content="noindex,nofollow">
 <title>Atlas Affiliate Dashboard</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#15a86c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Atlas Affiliates">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="icon" href="/favicon-32.png" sizes="32x32">
 <style>
   :root{
     --bg:#eef4f1; --bg2:#e7efe9;
@@ -142,6 +150,34 @@
   .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:11px 18px;border-radius:999px;font-size:13px;box-shadow:0 10px 26px rgba(16,40,28,.22);opacity:0;pointer-events:none;transition:opacity .2s;z-index:80}
   .toast.on{opacity:1}
 
+  /* ---- PWA install + notifications banner ---- */
+  .pwa-banner{position:relative;background:linear-gradient(180deg,#fff,var(--card3));border:1px solid var(--em100);border-radius:var(--r2);box-shadow:var(--sh-sm);padding:14px 16px;margin-bottom:18px}
+  .pwa-x{position:absolute;top:8px;right:9px;background:none;border:0;color:var(--mut2);font-size:20px;line-height:1;padding:3px 8px;border-radius:8px}
+  .pwa-x:hover{background:var(--card3);color:var(--ink2)}
+  .pwa-row{display:flex;align-items:center;gap:13px;padding:8px 26px 8px 0}
+  .pwa-row + .pwa-row{border-top:1px solid var(--line)}
+  .pwa-ico{width:40px;height:40px;border-radius:11px;flex:none;display:flex;align-items:center;justify-content:center;background:var(--em050);font-size:20px}
+  .pwa-txt{flex:1;min-width:0}
+  .pwa-txt b{display:block;font-size:14px;color:var(--ink);font-weight:750}
+  .pwa-txt span{display:block;font-size:12.5px;color:var(--mut);margin-top:2px;line-height:1.45}
+  .pwa-row .btn{flex:none;white-space:nowrap}
+  .pwa-ios{font-size:12.5px;color:var(--mut);background:var(--card2);border:1px dashed var(--line2);border-radius:var(--r3);padding:10px 12px;margin:2px 0 4px;line-height:1.55;display:none}
+  .pwa-ios b{color:var(--ink2)}
+
+  /* ---- settings toggle switch ---- */
+  .switch-row{display:flex;align-items:center;justify-content:space-between;gap:16px;cursor:pointer}
+  .switch-row > span:first-child{display:flex;flex-direction:column;min-width:0}
+  .switch-row b{font-size:14px;color:var(--ink);font-weight:700}
+  .switch-sub{font-size:12px;color:var(--mut);margin-top:3px}
+  .switch{position:relative;display:inline-block;width:46px;height:27px;flex:none}
+  .switch input{position:absolute;opacity:0;width:0;height:0}
+  .switch .slider{position:absolute;inset:0;background:var(--line2);border-radius:999px;transition:background .18s}
+  .switch .slider:before{content:"";position:absolute;width:21px;height:21px;left:3px;top:3px;background:#fff;border-radius:50%;box-shadow:0 1px 3px rgba(16,40,28,.3);transition:transform .18s}
+  .switch input:checked + .slider{background:var(--em)}
+  .switch input:checked + .slider:before{transform:translateX(19px)}
+  .switch input:disabled + .slider{opacity:.5}
+  .switch input:disabled ~ *,.switch-row:has(input:disabled){cursor:not-allowed}
+
   /* ---- daily leads ---- */
   .leadhead{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap}
   .leadhead p{margin:4px 0 0;color:var(--mut);font-size:13px;max-width:580px;line-height:1.55}
@@ -230,6 +266,22 @@
         <span class="nm" id="whoName"></span>
         <span class="pill pill--active" id="whoStatus">active</span>
         <button class="btn btn--sm btn--ghost" id="logoutBtn">Sign out</button>
+      </div>
+    </div>
+
+    <!-- Post-login prompt: add to home screen + turn on notifications (shown until done or dismissed) -->
+    <div class="pwa-banner" id="pwaBanner" style="display:none">
+      <button class="pwa-x" id="pwaDismiss" type="button" aria-label="Dismiss" title="Dismiss">&times;</button>
+      <div class="pwa-row" id="pwaRowInstall" style="display:none">
+        <div class="pwa-ico">&#128241;</div>
+        <div class="pwa-txt"><b>Add Atlas to your home screen</b><span>Open your dashboard in one tap, like an app.</span></div>
+        <button class="btn btn--sm btn--primary" id="pwaInstallBtn" type="button">Add</button>
+      </div>
+      <div class="pwa-ios" id="pwaIosHint"><b>On iPhone/iPad:</b> tap the Share button in Safari, then <b>Add to Home Screen</b>. Open Atlas from that icon to finish and to turn on notifications.</div>
+      <div class="pwa-row" id="pwaRowNotif" style="display:none">
+        <div class="pwa-ico">&#128276;</div>
+        <div class="pwa-txt"><b>Turn on notifications</b><span>Get alerted about new leads, referral signups and payouts.</span></div>
+        <button class="btn btn--sm btn--primary" id="pwaNotifBtn" type="button">Turn on</button>
       </div>
     </div>
 
@@ -399,6 +451,15 @@
         <div style="margin-top:18px"><button class="btn btn--ghost btn--sm" id="logoutBtn2">Sign out</button></div>
       </div>
       <div class="card">
+        <h2>Notifications</h2>
+        <label class="switch-row" for="pushToggle">
+          <span><b>Push notifications</b><span class="switch-sub" id="pushToggleStatus">Off</span></span>
+          <span class="switch"><input type="checkbox" id="pushToggle"><span class="slider"></span></span>
+        </label>
+        <p class="finenote" id="pushHint">Get alerted on this device about new daily leads, referral signups, and when a commission or payout is approved. Turn it off anytime.</p>
+        <div class="pwa-ios" id="pwaIosHint2"><b>On iPhone/iPad:</b> add Atlas to your Home Screen first (Share &rarr; Add to Home Screen), then open it from that icon to enable notifications.</div>
+      </div>
+      <div class="card">
         <h2>Resources</h2>
         <div class="rescard"><div class="ico">&#128279;</div><div><b>Your referral link</b><p>Copy it from the Overview tab, or scan the QR to share on the spot.</p></div></div>
         <div class="rescard"><div class="ico">&#128176;</div><div><b>How you get paid</b><p>Commission on recurring Atlas subscription revenue only. Payable after the holding period; paid out manually once you pass the minimum.</p></div></div>
@@ -439,7 +500,7 @@
   (function(){ var tb=$('tabs'); if(tb) tb.addEventListener('click', function(e){ var b=e.target.closest ? e.target.closest('.tab') : null; if(b && b.getAttribute('data-tab')) navTo(b.getAttribute('data-tab')); }); })();
 
   // ---- auth gate ----
-  function showApp(data){ $('gate').style.display='none'; $('app').style.display='block'; render(data); }
+  function showApp(data){ $('gate').style.display='none'; $('app').style.display='block'; render(data); pwaAfterLogin(); }
 
   $('pwBtn').addEventListener('click', function(){
     gErr('');
@@ -810,6 +871,99 @@
     });
   }
   wireLeads();
+
+  // ======== PWA INSTALL + PUSH NOTIFICATIONS ========
+  // After sign-in we prompt the affiliate to (1) add Atlas to their home screen and (2) turn on
+  // notifications; Account > Notifications has a matching toggle. Subscriptions are stored server-side
+  // under THIS affiliate's session (POST /api/affiliate/push/subscribe); the VAPID public key comes
+  // from the public /api/push/vapid. iOS only allows web push once the PWA is installed to the Home Screen.
+  var _deferredInstall=null;
+  function _isStandalone(){ try{ return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone===true; }catch(e){ return false; } }
+  function _isIOS(){ try{ return /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1); }catch(e){ return false; } }
+  function _pushSupported(){ return ('serviceWorker' in navigator) && ('PushManager' in window) && ('Notification' in window); }
+  function _u8FromB64(s){ s=String(s||''); var pad=(4-(s.length%4))%4, p=''; for(var j=0;j<pad;j++) p+='='; var b=(s+p).replace(/-/g,'+').replace(/_/g,'/'); var raw=atob(b), arr=new Uint8Array(raw.length); for(var i=0;i<raw.length;i++) arr[i]=raw.charCodeAt(i); return arr; }
+
+  // register the service worker early (needed for push + installability); harmless if it fails
+  if('serviceWorker' in navigator){ try{ navigator.serviceWorker.register('atlas-sw.js').catch(function(){}); }catch(e){} }
+  window.addEventListener('beforeinstallprompt', function(e){ try{ e.preventDefault(); }catch(_){} _deferredInstall=e; updatePwaUI(); });
+  window.addEventListener('appinstalled', function(){ _deferredInstall=null; updatePwaUI(); });
+
+  function _swReady(){ if(!('serviceWorker' in navigator)) return Promise.reject(new Error('no sw')); return navigator.serviceWorker.register('atlas-sw.js').then(function(){ return navigator.serviceWorker.ready; }); }
+  function _hasSubscription(){ if(!('serviceWorker' in navigator) || !('PushManager' in window)) return Promise.resolve(false); return navigator.serviceWorker.ready.then(function(reg){ return reg.pushManager.getSubscription(); }).then(function(s){ return !!s; }).catch(function(){ return false; }); }
+
+  function affEnablePush(cb){
+    cb=cb||function(){};
+    if(!_pushSupported()){ toast('This browser does not support notifications.'); return cb(false); }
+    if(_isIOS() && !_isStandalone()){ toast('On iPhone/iPad, add Atlas to your Home Screen first, then open it to turn on notifications.'); updatePwaUI(); return cb(false); }
+    fetch(ATLAS_API+'/api/push/vapid').then(function(r){ return r.json(); }).then(function(v){
+      if(!(v && v.enabled && v.publicKey)){ toast('Notifications are not available right now.'); return cb(false); }
+      return Notification.requestPermission().then(function(perm){
+        if(perm!=='granted'){ toast('Allow notifications for this site, then try again.'); updatePwaUI(); return cb(false); }
+        return _swReady().then(function(reg){ return reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:_u8FromB64(v.publicKey)}); }).then(function(sub){
+          return api('/api/affiliate/push/subscribe',{method:'POST',body:{subscription:sub.toJSON()}}).then(function(rr){
+            if(rr.status===200 && rr.json && rr.json.ok){ toast('Notifications on for this device'); updatePwaUI(); return cb(true); }
+            toast('Could not save. Please try again.'); updatePwaUI(); return cb(false);
+          });
+        });
+      });
+    }).catch(function(){ toast('Could not turn on notifications.'); updatePwaUI(); return cb(false); });
+  }
+
+  function affDisablePush(cb){
+    cb=cb||function(){};
+    if(!('serviceWorker' in navigator)){ updatePwaUI(); return cb(); }
+    navigator.serviceWorker.ready.then(function(reg){ return reg.pushManager.getSubscription(); }).then(function(sub){
+      if(!sub){ updatePwaUI(); return cb(); }
+      var ep=sub.endpoint;
+      return sub.unsubscribe().catch(function(){ return true; }).then(function(){
+        return api('/api/affiliate/push/unsubscribe',{method:'POST',body:{endpoint:ep}}).then(function(){ toast('Notifications off for this device'); updatePwaUI(); return cb(); });
+      });
+    }).catch(function(){ updatePwaUI(); return cb(); });
+  }
+
+  function doInstall(){
+    if(_deferredInstall){ var d=_deferredInstall; _deferredInstall=null; try{ d.prompt(); }catch(e){} if(d.userChoice){ d.userChoice.then(function(){ updatePwaUI(); }); } return; }
+    if(_isIOS()){ var h=$('pwaIosHint'); if(h) h.style.display='block'; toast('Tap Share, then Add to Home Screen'); return; }
+    toast('Use your browser menu to Install / Add to Home Screen');
+  }
+
+  function updatePwaUI(){
+    var installed=_isStandalone(), supported=_pushSupported(), ios=_isIOS();
+    var perm=('Notification' in window)?Notification.permission:'default';
+    _hasSubscription().then(function(hasSub){
+      var pushOn=(perm==='granted' && hasSub);
+      // Account > Notifications toggle
+      var tg=$('pushToggle'); if(tg){ tg.checked=pushOn; tg.disabled=!supported || (ios && !installed); }
+      var ts=$('pushToggleStatus'); if(ts){ ts.textContent = !supported ? 'Not supported on this browser'
+        : (pushOn ? 'On for this device'
+        : (perm==='denied' ? 'Blocked in your browser settings'
+        : ((ios && !installed) ? 'Add Atlas to your Home Screen first' : 'Off'))); }
+      var ih2=$('pwaIosHint2'); if(ih2) ih2.style.display=(ios && !installed && supported)?'block':'none';
+      // post-login banner
+      var banner=$('pwaBanner'); if(!banner) return;
+      var dismissed=false; try{ dismissed=sessionStorage.getItem('pwaBannerHidden')==='1'; }catch(e){}
+      var showInstall=!installed;
+      var showNotif=supported && !pushOn && perm!=='denied' && !(ios && !installed);
+      var rowI=$('pwaRowInstall'), rowN=$('pwaRowNotif'), ih=$('pwaIosHint');
+      if(rowI) rowI.style.display=(showInstall && !ios)?'flex':'none';      // iOS can't be prompted programmatically
+      if(ih) ih.style.display=(showInstall && ios)?'block':'none';          // ...so iOS sees the Share-sheet hint instead
+      if(rowN) rowN.style.display=showNotif?'flex':'none';
+      banner.style.display=((showInstall||showNotif) && !dismissed)?'block':'none';
+    });
+  }
+  function pwaAfterLogin(){ updatePwaUI(); }
+
+  function wirePwa(){
+    var ib=$('pwaInstallBtn'); if(ib) ib.addEventListener('click', doInstall);
+    var nb=$('pwaNotifBtn'); if(nb) nb.addEventListener('click', function(){ var b=this; b.disabled=true; affEnablePush(function(){ b.disabled=false; }); });
+    var dz=$('pwaDismiss'); if(dz) dz.addEventListener('click', function(){ try{ sessionStorage.setItem('pwaBannerHidden','1'); }catch(e){} var bn=$('pwaBanner'); if(bn) bn.style.display='none'; });
+    var tg=$('pushToggle'); if(tg) tg.addEventListener('change', function(){
+      var self=this, want=self.checked; self.disabled=true;
+      if(want){ affEnablePush(function(ok){ self.disabled=false; if(!ok){ self.checked=false; } }); }
+      else { affDisablePush(function(){ self.disabled=false; }); }
+    });
+  }
+  wirePwa();
 
   // boot: try the existing cookie session first
   loadMe();
