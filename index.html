@@ -2633,7 +2633,7 @@ const Atlas = (function(){
   function _fbSel(key){ _fbPending=key||''; try{ Array.prototype.forEach.call(document.querySelectorAll('.fbpick'),function(el){ var on=el.getAttribute('data-fbkey')===key; el.style.borderColor=on?'rgba(201,169,98,.9)':'rgba(201,169,98,.25)'; el.style.boxShadow=on?'0 0 0 1px rgba(201,169,98,.6)':'none'; }); }catch(e){} var c=document.getElementById('fbpickConfirm'); if(!c) return; if(!key||!_FB_META[key]){ c.innerHTML=''; return; } c.innerHTML='<button class="btn btn--primary" style="width:100%" onclick="Atlas._fbCommit()">Make '+esc(_FB_META[key].name)+' my mark &mdash; permanently</button>'; }
   function _fbCommit(){ var key=_fbPending; if(!key||!_FB_META[key]) return; var cb=document.querySelector('#fbpickConfirm .btn'); if(cb){ cb.disabled=true; cb.textContent='Saving...'; } _api('/api/founder/badge',{method:'POST',body:{badge:key}}).then(function(res){ var j=res&&res.json; if(res.status>=200&&res.status<300&&j&&j.ok){ _founderInfo.badge=j.badge||key; try{ if(typeof S!=='undefined'&&S){ S.founderBadge=j.badge||key; save(); } }catch(e){} try{ closeModal(); }catch(e){} try{ toast('Your founder badge is set: '+((_FB_META[j.badge||key]||{}).name||'')); }catch(e){} try{ if(typeof buildApp==='function') buildApp(); }catch(e){} } else { if(cb){ cb.disabled=false; cb.textContent='Try again'; } try{ toast((j&&j.error)||'Could not save your badge.'); }catch(e){} } }).catch(function(){ if(cb){ cb.disabled=false; cb.textContent='Try again'; } try{ toast('Network error -- try again.'); }catch(e){} }); }
   /* ---- app version + owner-only feature flags (in-app upgrades) ---- */
-  var APP_VERSION='2026.11.30b';
+  var APP_VERSION='2026.11.30c';
   var APP_CHANGELOG=[
     'When a renter has signed the rental agreement, the booking now shows an unmistakable <b>AGREEMENT SIGNED</b> badge &mdash; bold and green, with who signed and when &mdash; so you can see at a glance that a booking is locked in. Your signed contracts already carry the full legal trail behind it: the exact text that was signed, a tamper-evident fingerprint, the signer&rsquo;s IP and device, and their e-signature consent.',
     'Connecting your own domain is clearer now. Every DNS record you need to add shows a one-tap <b>Copy</b> button, so the long target or verification code never has to be retyped. While a domain is still being set up it shows an honest <b>Pending DNS</b> badge instead of a premature &ldquo;Connected,&rdquo; and the exact records plus the <b>Verify &amp; connect</b> button now stay on the page if you close it and come back &mdash; so you can finish in your own time, and your site keeps running on your free address until the new one goes live.',
@@ -7475,6 +7475,7 @@ const Atlas = (function(){
       a+='<button class="btn btn--ghost btn--sm" onclick="Atlas.bkExtendFlow(\''+b.id+'\')" title="Add time to this rental and bill the extra '+esc(_perUnit())+'"><svg viewBox="0 0 16 16" width="13" height="13" fill="none" style="vertical-align:-2px"><path d="M8 4.2V8l2.6 1.5M14 8A6 6 0 112 8a6 6 0 0112 0z" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg> Extend</button>';
       a+='<button class="btn btn--sm btn--danger" onclick="Atlas.bkCancelFlow(\''+b.id+'\')">Cancel</button>';
       if(_voidEnabled()) a+='<button class="btn btn--sm" style="border-color:rgba(176,52,42,.5);color:#B0342A;background:transparent" onclick="Atlas.bkVoidFlow(\''+b.id+'\')" title="End the contract early &mdash; keep the money, free the '+esc(S.fleet.noun)+', reversible">Void</button>';
+      a+='<button class="btn btn--sm btn--danger" onclick="Atlas.deleteBooking(\''+b.id+'\')" title="Permanently remove this booking (shows a confirmation first). Does not refund money or release a hold -- use Cancel or Void for that.">Delete</button>';   // was missing on active bookings -> no way to delete a mistaken/test booking from its detail view; the confirm warns before anything is removed
     } else if(b.status==='Voided'){
       a+='<button class="btn btn--ghost btn--sm" onclick="Atlas.bkVoidReport(\''+b.id+'\')">Legal report</button>';
       a+='<button class="btn btn--ghost btn--sm" onclick="Atlas.unvoidBooking(\''+b.id+'\')">Un-void</button>';
@@ -7612,7 +7613,16 @@ const Atlas = (function(){
     b.status=st; if(st==='Completed'){ try{ _loyOnComplete(b); }catch(e){} } _upsertBooking(b); _logEvent('booking','Booking '+b.id+' marked '+st,{booking:b.id,status:st}); closeModal(); renderOverview(); renderBookings(); renderCustomers();   // fix: refresh Customers panel (Trips/Spent/last-active) live
     if(st==='Confirmed' && _prevSt!=='Confirmed' && !b.idVerified && S.idv && S.idv.enabled && (!S.idv.provider||S.idv.provider==='stripe') && S.idv.autoSendOnConfirm && typeof ATLAS_BACKEND!=='undefined' && ATLAS_BACKEND && _apiCsrf){ try{ _api('/api/bookings/'+encodeURIComponent(id)+'/idv-nudge',{method:'POST',body:{}}).then(function(){}).catch(function(){}); }catch(e){} }   // WAVE34b: auto-email the renter their portal + verify link the moment a booking is confirmed (owner opt-in in Settings > Identity verification)
     var bb=document.getElementById('bookBadge'); if(bb)bb.textContent=_bookings().filter(function(x){return x.status!=='Completed'&&x.status!=='Cancelled'&&x.status!=='Voided';}).length; toast('Booking '+st.toLowerCase()); }
-  function deleteBooking(id){ if(!_guard('bookEdit','Deleting bookings'))return; if(!confirm('Delete this booking permanently?'))return; _delBooking(id); closeModal(); renderOverview(); renderBookings(); renderCustomers(); _bkBadge(); toast('Booking deleted'); }   // fix: refresh Customers panel live
+  function deleteBooking(id){ if(!_guard('bookEdit','Deleting bookings'))return; var b=_getBooking(id);
+    // Clear, consequence-aware confirm BEFORE anything is removed. An active/signed booking gets a stronger warning that delete
+    // does NOT refund money or release a card hold (Cancel/Void do that), so a live rental is never wiped by a casual click.
+    var _active=!!(b&&b.status!=='Cancelled'&&b.status!=='Completed'&&b.status!=='Voided');
+    var _signed=!!(b&&b.portal&&b.portal.signedAt);
+    var _noun=((S&&S.fleet&&S.fleet.noun)||'asset');
+    var _msg;
+    if(_active||_signed){ _msg='Delete this booking PERMANENTLY?\n\n'+((b&&b.customer&&b.customer.name)?('Customer: '+b.customer.name+'\n'):'')+'This cannot be undone. It removes the booking record and frees the '+_noun+', but it does NOT refund any payment or release a card hold.'+(_signed?'\n\nThis booking has a signed agreement on file.':'')+'\n\nIf you need to refund or release a hold, use Cancel or Void instead.\n\nDelete anyway?'; }
+    else { _msg='Delete this booking permanently?\n\nThis removes the booking and cannot be undone.'; }
+    if(!confirm(_msg))return; _delBooking(id); closeModal(); renderOverview(); renderBookings(); renderCustomers(); _bkBadge(); toast('Booking deleted'); }   // fix: refresh Customers panel live
   // Booking G2: act on a customer's portal change-request in-app (was only visible in an email). Turn it into a charge (reuses Send a charge) or dismiss it.
   function bkReqCharge(id,ri){ if(!_guard('bookEdit'))return; var b=_getBooking(id); if(!b||!b.portal||!b.portal.requests||!b.portal.requests[ri])return; var rq=b.portal.requests[ri]; rq.status='charged'; _upsertBooking(b); save(); bkAddCharge(id); setTimeout(function(){ var l=document.getElementById('chLabel'); if(l) l.value=(rq.extra||'Requested change'); },60); }
   function bkReqDone(id,ri){ if(!_guard('bookEdit'))return; var b=_getBooking(id); if(!b||!b.portal||!b.portal.requests||!b.portal.requests[ri])return; b.portal.requests[ri].status='dismissed'; _upsertBooking(b); save(); openBooking(id); toast('Request dismissed'); }
@@ -13585,11 +13595,23 @@ const Atlas = (function(){
   function _squareDomainPayGo(){ if(_sqDomBusy||!_sqDomCard||!_sqDomParams) return; _sqDomBusy=true; var b=document.getElementById('sqDomBtn'), er=document.getElementById('sqDomErr'); if(er)er.textContent=''; if(b){ b.disabled=true; b.textContent='Processing...'; }
     var p=_sqDomParams;
     _sqDomCard.tokenize().then(function(r){ if(!r||r.status!=='OK'){ throw new Error((r&&r.errors&&r.errors[0]&&r.errors[0].message)||'Card was not accepted'); } return _api('/api/billing/square/domain-buy',{method:'POST',body:{domain:p.domain,sourceId:r.token}}); }).then(function(res){ var j=(res&&res.json)||{};
-      if(res.status>=200&&res.status<300&&j.ok){ closeModal(); _sqDomBusy=false; toast((j.domain||p.domain)+(j.status==='registered'?' is yours - connecting it now.':' - payment confirmed, setting it up.')); try{ if(typeof renderWebsite==='function') renderWebsite(); }catch(e){} try{ _reHydrateSoon(); }catch(e){} }   // the worker registers + points DNS + emails the receipt; rehydrate pulls the server-authoritative custom_domain state
+      if(res.status>=200&&res.status<300&&j.ok){ closeModal(); _sqDomBusy=false; toast((j.domain||p.domain)+(j.status==='registered'?' is yours - connecting it now.':' - payment confirmed, setting it up.')); try{ if(typeof renderWebsite==='function') renderWebsite(); }catch(e){} try{ _reHydrateSoon(); }catch(e){} try{ _domPortfolio=null; }catch(e){} try{ if(typeof webDomLoad==='function') webDomLoad(true); }catch(e){} try{ _domBuyConnectPoll(j.domain||p.domain,0); }catch(e){} }   // the worker registers + writes DNS (www CNAME + ownership TXT) + emails the receipt. FIX: force-refresh the My-domains portfolio so the new name shows IMMEDIATELY (it was only appearing after a manual Refresh), and poll /verify so the site auto-connects with no owner action (the server sweep is the hands-off backstop)
       else if(j.code==='use_stripe'){ try{ if(typeof S!=='undefined'&&S) S.payProcessor='stripe'; }catch(e){} closeModal(); _sqDomBusy=false; _billingCheckout('domain',p,true); }   // platform is actually Stripe -> switch to the Stripe domain checkout; _noSquare=true so it cannot bounce back
       else { if(er) er.textContent=String(j.error||j.message||'Payment failed'); _sqDomBusy=false; _sqDomResetCardForRetry(); }
     }).catch(function(e){ if(er) er.textContent=((e&&e.message)||'Payment failed'); _sqDomBusy=false; _sqDomResetCardForRetry(); }); }   // rebuild a fresh card element so the retry gets a new token (no reload)
   function _sqDomResetCardForRetry(){ var b=document.getElementById('sqDomBtn'); if(b){ b.disabled=true; } _sqMakeCard(_sqDomCfg,'#sqDomBox',_sqDomCard).then(function(card){ _sqDomCard=card; if(b){ b.disabled=false; b.textContent='Buy & connect '+((_sqDomParams&&_sqDomParams.domain)||''); } }).catch(function(){ _sqDomCard=null; if(b){ b.disabled=true; b.textContent='Reload the page and try again'; } }); }
+  // AUTO-CONNECT poll after an Atlas domain buy. The worker already wrote the www CNAME + the _atlas-verify TXT at purchase, so we
+  // poll /api/domain/verify until the name goes LIVE (DNS propagated + edge SSL issued) -- the site connects to the new domain with
+  // NO manual step. Bounded to ~a few minutes of active polling; anything still propagating after that is finished hands-off by the
+  // worker's domain auto-connect sweep. On success: refresh the portfolio + website so the owner sees it connected right away.
+  var _domConnPolling={};   // per-domain guard so overlapping triggers (buy success + Check-connection taps) don't stack polls
+  function _domBuyConnectPoll(domain, tries){ tries=tries||0; domain=String(domain||'');
+    if(tries===0){ if(_domConnPolling[domain]) return; _domConnPolling[domain]=true; }
+    if(tries>24 || !(ATLAS_BACKEND&&_apiCsrf)){ _domConnPolling[domain]=false; return; }
+    _api('/api/domain/verify',{method:'POST',body:{}}).then(function(res){ var j=(res&&res.json)||{};
+      if(res.status>=200&&res.status<300&&j.live){ _domConnPolling[domain]=false; try{ toast((domain||'Your domain')+' is connected and live.'); }catch(e){} try{ _domPortfolio=null; }catch(e){} try{ if(typeof webDomLoad==='function') webDomLoad(true); }catch(e){} try{ _reHydrateSoon(); }catch(e){} try{ if(typeof renderWebsite==='function') renderWebsite(); }catch(e){} try{ if(_domConn[domain]){ webDomCheckConn(domain); } }catch(e){} return; }
+      setTimeout(function(){ _domBuyConnectPoll(domain, tries+1); }, 7000);
+    }).catch(function(){ setTimeout(function(){ _domBuyConnectPoll(domain, tries+1); }, 9000); }); }
   // SQUARE one-time buys (credits / email top-up / one-time hosted website) -- the generic Square twin of the Stripe redirect in
   // _billingCheckout for the 'payment'-mode kinds. Charges the single-use card token ONCE (no card-on-file; these never renew) via
   // /api/billing/square/buy; the worker grants the entitlement (same helpers as the Stripe webhook) + emails the receipt. Falls back
@@ -13626,7 +13648,39 @@ const Atlas = (function(){
   // and bundles the full add-on into every monthly plan charge thereafter. Reached from _billingCheckout's fast-path + the
   // server-authoritative use_square handler, so every buyLocation/buySite/buyAssetBlock/buyTracking/buyEmailAddon/website-'mo'
   // funnels here on a Square account. Stripe fallback if the platform flipped mid-flow. =====
+  var _pendingAddon=null;   // CARD-ON-FILE CONFIRM: the add-on awaiting the owner's explicit Confirm (set by the quote, charged by _squareAddonConfirm)
+  // WAVE-SQADDON CONFIRM: a recurring Square add-on (website-monthly / tracking / location / site / asset / email) bills the card ON FILE.
+  // It used to charge SILENTLY (toast then POST), so a mis-click bought a subscription with no breakdown -- the accidental-$19 incident.
+  // Now we QUOTE first (charges nothing), show exactly what hits the card today + the monthly + which card, and only Confirm charges.
   function _squareAddonCheckout(kind,params){ var p=params||{}; if(_isNativeApp()){ _manageOnWeb(kind); return; }
+    var body={kind:kind,quote:true}; if(kind==='email_addon') body.pack=String(p.pack||''); if(kind==='website') body.plan='mo';
+    toast('Checking price...');
+    _api('/api/billing/square/addon',{method:'POST',body:body}).then(function(res){ var j=res.json||{};
+      if(res.status>=200&&res.status<300&&j.ok&&j.quote){ _pendingAddon={kind:kind,params:p}; _squareAddonConfirmModal(j); }
+      else if(j.code==='use_stripe'){ try{ if(typeof S!=='undefined'&&S) S.payProcessor='stripe'; }catch(e){} _billingCheckout(kind,params,true); }   // platform flipped to Stripe -> run the Stripe add-on checkout; _noSquare=true so it cannot bounce back
+      else if(j.reason==='no_plan'){ toast(j.message||'Start your plan first -- add-ons bill with your plan.'); try{if(typeof openPlans==='function')openPlans();}catch(e){} }
+      else if(j.reason==='stripe_active'){ toast(j.message||'Manage add-ons from Billing.'); }
+      else { toast((j&&(j.message||j.error))||'Could not add that add-on.'); }
+    }).catch(function(){ toast('Network error -- please try again.'); }); }
+  // The confirmation screen: the exact prorated-now amount, the recurring monthly, and which card. Nothing has been charged yet.
+  function _squareAddonConfirmModal(q){ var mo='$'+(((q.monthly)||0)/100).toFixed(2);
+    var card=(typeof S!=='undefined'&&S&&S.card&&S.card.last4)?(esc(S.card.brand||'Card')+' ending '+esc(S.card.last4)):'your card on file';
+    var hasNow=((q.prorated||0)>0), today='$'+(((q.prorated)||0)/100).toFixed(2);
+    var line=hasNow?('<b>'+today+' today</b> <span style="color:var(--muted)">(prorated for the rest of this billing period)</span>, then <b>'+mo+'/mo</b>')
+                   :('<b>Free</b> until your next bill, then <b>'+mo+'/mo</b>');
+    openModal('<div class="modal__head"><h3>Confirm subscription</h3>'+_xBtn()+'</div><div class="modal__body">'
+      +'<div class="bk-lenhint" style="margin:0 0 12px">You are about to start a <b>recurring monthly subscription</b> &mdash; nothing has been charged yet.</div>'
+      +'<div style="border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:12px;background:var(--surface)">'
+        +'<div style="font-weight:700;font-size:15px;color:var(--ink);margin-bottom:7px">'+esc(q.label||'Add-on')+'</div>'
+        +'<div style="font-size:13.5px;color:var(--body);line-height:1.5">'+line+'</div>'
+        +'<div style="font-size:12px;color:var(--muted);margin-top:9px">Charged to <b>'+card+'</b>. Renews automatically each month &mdash; cancel anytime from Billing.</div>'
+      +'</div>'
+      +'<button class="btn btn--primary btn--full btn--lg" onclick="Atlas._squareAddonConfirm()">'+(hasNow?('Confirm &amp; pay '+today):'Confirm &amp; subscribe')+'</button>'
+      +'<button class="btn btn--ghost btn--full" style="margin-top:8px" onclick="Atlas.closeModal()">Cancel</button>'
+    +'</div>'); }
+  function _squareAddonConfirm(){ var pa=_pendingAddon; _pendingAddon=null; if(!pa){ try{closeModal();}catch(e){} return; } _squareAddonCharge(pa.kind,pa.params); }
+  // The real charge -- reached ONLY from the explicit Confirm above. Response handling is byte-equivalent to the pre-confirm flow.
+  function _squareAddonCharge(kind,params){ var p=params||{};
     var body={kind:kind}; if(kind==='email_addon') body.pack=String(p.pack||''); if(kind==='website') body.plan='mo';
     _signupCheckoutActive=false; toast('Adding...');
     _api('/api/billing/square/addon',{method:'POST',body:body}).then(function(res){ var j=res.json||{};
@@ -16993,6 +17047,9 @@ body footer>div{color:var(--at-mut)!important}
     _api('/api/domain/connect-status?domain='+encodeURIComponent(name),{method:'GET'}).then(function(res){ var j=res&&res.json;
       if(!(res.status>=200&&res.status<300&&j&&(j.domain||j.cfStatus!=null||j.dns||Array.isArray(j.misconfig)))){ var b0=document.getElementById('domConn_'+k); if(b0) b0.innerHTML='<div class="bk-lenhint" style="margin:0;border-color:#C77D0A;color:#8a5200">'+esc((j&&j.error)||'Could not check this domain right now')+' &mdash; try again in a moment.</div>'; return; }
       _domConn[name]=j; _domConnRender(name);
+      // AUTO-CONNECT: for an Atlas-managed name not yet live, checking the connection also DRIVES it live -- poll /api/domain/verify
+      // (waived TXT for bought names server-side) so the moment DNS+SSL are ready the site connects, with no extra button to hunt for.
+      try{ var _dc=_domFind(name); if(_dc && /dynadot/i.test(String(_dc.registrar||'')) && _dc.connected!==true && !j.propagated){ _domBuyConnectPoll(name,0); } }catch(e){}
     }).catch(function(){ var b1=document.getElementById('domConn_'+k); if(b1) b1.innerHTML='<div class="bk-lenhint" style="margin:0;border-color:#C77D0A;color:#8a5200">Network error checking '+esc(name)+' &mdash; try again.</div>'; }); }
   function _domConnRender(name){ var box=document.getElementById('domConn_'+_domKey(name)); if(box) box.innerHTML=_domConnBodyHtml(name); }
   function _domConnBodyHtml(name){ var j=_domConn[name]; if(!j) return '';
@@ -17001,23 +17058,36 @@ body footer>div{color:var(--at-mut)!important}
     var sslChip='<span class="chip '+(j.ssl?'chip--ok':'chip--warn')+'"><span class="dot"></span>'+(j.ssl?'SSL active':'SSL pending')+'</span>';
     var propChip='<span class="chip '+(j.propagated?'chip--ok':'chip--warn')+'"><span class="dot"></span>'+(j.propagated?'DNS propagated':'Propagation pending')+'</span>';
     var dnsLine=''; if(j.dns){ var okv=(j.dns.ok===true);
-      var expv=(j.dns.expected!=null&&j.dns.expected!=='')?esc(String(j.dns.expected)):'&mdash;';
-      var fndv=(j.dns.found!=null&&j.dns.found!=='')?esc(String(j.dns.found)):'(nothing found yet)';
+      /* FIX ([object Object]): the server sends dns.expected as an ARRAY of {type,name,value} and dns.found as an OBJECT
+         {www_cname,root_cname,root_a}; String()-ing them printed "[object Object]". Format both into readable, pre-escaped text. */
+      var _fmtExp=function(ex){ if(ex==null) return ''; if(Array.isArray(ex)){ return ex.map(function(r){ if(!r) return ''; if(typeof r==='string') return esc(r); var t=(r.type?esc(String(r.type))+' ':''); var n=(r.name?esc(String(r.name)):''); var v=((r.value!=null&&r.value!=='')?(' -&gt; '+esc(String(r.value))):''); return (t+n+v).replace(/^\s+|\s+$/g,''); }).filter(Boolean).join('; '); } if(typeof ex==='object'){ return Object.keys(ex).map(function(kk){ var vv=ex[kk]; if(Array.isArray(vv)) vv=vv.join(', '); return ((vv!=null&&vv!=='')?(esc(kk.replace(/_/g,' '))+': '+esc(String(vv))):''); }).filter(Boolean).join('; '); } return esc(String(ex)); };
+      var _fmtFnd=function(fo){ if(fo==null) return ''; if(typeof fo==='object'&&!Array.isArray(fo)){ var _lab={www_cname:'www',root_cname:'root CNAME',root_a:'root A'}; var parts=[]; Object.keys(fo).forEach(function(kk){ var vv=fo[kk]; if(Array.isArray(vv)) vv=vv.filter(Boolean).join(', '); if(vv!=null&&String(vv)!=='') parts.push(esc(_lab[kk]||kk.replace(/_/g,' '))+': '+esc(String(vv))); }); return parts.join('; '); } if(Array.isArray(fo)) return esc(fo.filter(Boolean).join(', ')); return esc(String(fo)); };
+      var _expS=_fmtExp(j.dns.expected), _fndS=_fmtFnd(j.dns.found);
+      var expv=_expS?_expS:'&mdash;';
+      var fndv=_fndS?_fndS:'(nothing found yet)';
       dnsLine='<div style="display:flex;gap:8px;align-items:flex-start;margin-top:8px"><span style="color:'+(okv?'var(--ok)':'var(--warn)')+';font-weight:800;flex:none;font-size:14px">'+(okv?'&#10003;':'!')+'</span><div style="font-size:12px;color:var(--muted);min-width:0"><div>Expected: <span class="mono" style="color:var(--ink);word-break:break-all">'+expv+'</span></div><div>Found: <span class="mono" style="color:var(--ink);word-break:break-all">'+fndv+'</span></div></div></div>'; }
+    /* AUTO-CONNECT messaging: a domain BOUGHT through Atlas is Dynadot-managed -- WE write + own its DNS, so the owner must never be
+       told to "fix records at your registrar" (they have no registrar access). For a managed name, show a calm "connecting
+       automatically" panel instead of the red "needs attention / fix at registrar" card, and drop the manual per-record hints. */
+    var _d0=_domFind(name); var _mgd=!!(_d0&&/dynadot/i.test(String(_d0.registrar||'')));
     var mis=Array.isArray(j.misconfig)?j.misconfig:[]; var misHtml;
-    if(mis.length){ misHtml='<div style="margin-top:10px;border:1px solid var(--danger);border-radius:10px;padding:10px 12px;background:var(--danger-bg)">'
-        +'<div style="margin-bottom:4px"><span class="chip chip--danger"><span class="dot"></span>Needs attention</span></div>'
-        +'<div style="font-size:11.5px;color:var(--muted);margin-bottom:2px">Fix these DNS records at your registrar, then check again:</div>'
+    if(mis.length){
+      var _hdrChip=_mgd?'<span class="chip chip--warn"><span class="dot"></span>Connecting</span>':'<span class="chip chip--danger"><span class="dot"></span>Needs attention</span>';
+      var _hdrText=_mgd?'Atlas manages this domain&rsquo;s DNS and is setting these records up for you automatically &mdash; they can take a few minutes to a few hours to go live. Nothing for you to do:':'Fix these DNS records at your registrar, then check again:';
+      misHtml='<div style="margin-top:10px;border:1px solid '+(_mgd?'var(--line)':'var(--danger)')+';border-radius:10px;padding:10px 12px;background:'+(_mgd?'var(--surface)':'var(--danger-bg)')+'">'
+        +'<div style="margin-bottom:4px">'+_hdrChip+'</div>'
+        +'<div style="font-size:11.5px;color:var(--muted);margin-bottom:2px">'+_hdrText+'</div>'
         +mis.map(function(m){ m=m||{};
             var exv=(m.expected!=null&&m.expected!=='')?esc(String(m.expected)):'&mdash;';
             var fnv=(m.found!=null&&m.found!=='')?esc(String(m.found)):'(missing)';
+            var _hint=(_mgd||!m.hint)?'':('<div style="font-size:12px;color:var(--body);margin-top:3px">'+esc(String(m.hint))+'</div>');
             return '<div style="padding:6px 0;border-top:1px solid rgba(0,0,0,.06)"><b style="font-size:12.5px;color:var(--ink)">'+esc(String(m.field||'DNS record'))+'</b>'
               +'<div style="font-size:12px;color:var(--muted);margin-top:2px">Should be: <span class="mono" style="color:var(--ink);word-break:break-all">'+exv+'</span></div>'
               +'<div style="font-size:12px;color:var(--muted)">Currently: <span class="mono" style="color:var(--ink);word-break:break-all">'+fnv+'</span></div>'
-              +(m.hint?('<div style="font-size:12px;color:var(--body);margin-top:3px">'+esc(String(m.hint))+'</div>'):'')+'</div>'; }).join('')
+              +_hint+'</div>'; }).join('')
         +'</div>';
     } else { misHtml='<div style="margin-top:10px;display:flex;gap:8px;align-items:center"><span class="chip chip--ok"><span class="dot"></span>All set</span><span style="font-size:12px;color:var(--muted)">No DNS problems detected.</span></div>'; }
-    var reassure=(!j.propagated||mis.length)?'<div style="font-size:11.5px;color:var(--muted);margin-top:10px">DNS changes can take up to 15 minutes (sometimes longer) to take effect everywhere. If you just edited a record, wait a few minutes and check again.</div>':'';
+    var reassure=(!j.propagated||mis.length)?('<div style="font-size:11.5px;color:var(--muted);margin-top:10px">'+(_mgd?'Atlas set these records for you automatically &mdash; they can take a few minutes to a few hours to take effect everywhere, then your site goes live on its own. You can close this.':'DNS changes can take up to 15 minutes (sometimes longer) to take effect everywhere. If you just edited a record, wait a few minutes and check again.')+'</div>'):'';
     return '<div style="display:flex;gap:6px;flex-wrap:wrap">'+cfChip+sslChip+propChip+'</div>'+dnsLine+misHtml+reassure; }
   // DNS viewer/editor expander. GET loads records; editable=true unlocks add/edit/delete + Save (behind a confirm()).
   function webDomDns(name){ _domDnsOpen[name]=!_domDnsOpen[name]; _domPortfolioRender();
@@ -17446,7 +17516,7 @@ body footer>div{color:var(--at-mut)!important}
     openDreaming,dreamToggle,dreamConnect,dreamSaveConn,dreamDisconnect,dreamLaunch,dreamOutreach,dreamSend,setupAssistant,_suGoal,_suPhoto,_obAssetPhoto,_obAddAsset,_obDelAsset,_obFbPick,profileSet,profileRate,profileUsage,profileFuel,profileDeposit,profileDepositToggle,setupFinish,
     finish,go,goSettings,setTab,renderSet,openAio,closeAio,openNotifications,aioSend,aioAsk,aioApply,aioUndo,aioCancel,aioBundleApply,aioBundleCancel,aioDiagnose,aioFix,aioWriteCopy,dismissQuicks,toggleCouncil,toast,copyPortal,referCopy,openModal,closeModal,
     setBrandName,setBizTz,setBrandColor,setBrandColorHex,setLogo,renderSetSoft,toggleRule,setRule,removeRule,addRule,setSmartPricing,spAddSeason,spSetSeason,spRmSeason,obRefresh,setField,revOptApply,revOptAsk,setAutoPrice,autoPriceRevertAll,autoPriceRevertOne,
-    goAuth,authSubmit,authTogglePass,_refOnInput,ssoLogin,setMoneyStack,bkSaveCard,bkChargeCard,_bkChargeCardSubmit,_askModal,_askOk,_bkRecordPaySubmit,bkRecordPayment,setTipping,logout,deleteAccount,deleteAccountConfirm,_doAccountDelete,_stepUpPrompt,_stepUpSubmit,policyAccept,verifyContinue,verifyResend,verifyStartOver,forgotPassword,sendResetLink,changePassword,_changePwGo,goHome,leadSubmit,subscribe,confirmSubscribe,cancelPlan,billingPortal,_openWeb,openPlans,openCredits,buyCredits,openEmailPacks,buyEmails,buyEmailAddon,buyAddon,removeAddon,renderExtras,buyLocation,buySite,buyAssetBlock,buyTracking,_cryptoCheckout,_cryptoPlanPrompt,_cryptoPlanGo,_squarePlanCheckout,_squarePayGo,_squareDomainCheckout,_squareDomainPayGo,_squareBuyCheckout,_squareBuyPayGo,_squareAddonCheckout,_sqManageAddons,_squareAddonCancel,_sqBackupAdd,_sqBackupGo,_sqBackupRemove,_stBackupAdd,_stBackupRemove,paywallUpdatePayment,paywallChoosePlan,paywallStartTrial,paywallRetryPayment,paywallCancelPlan,showSignupPlans,_hideSignupPlans,_signupPickPlan,_founderBadgePick,_fbSel,_fbCommit,
+    goAuth,authSubmit,authTogglePass,_refOnInput,ssoLogin,setMoneyStack,bkSaveCard,bkChargeCard,_bkChargeCardSubmit,_askModal,_askOk,_bkRecordPaySubmit,bkRecordPayment,setTipping,logout,deleteAccount,deleteAccountConfirm,_doAccountDelete,_stepUpPrompt,_stepUpSubmit,policyAccept,verifyContinue,verifyResend,verifyStartOver,forgotPassword,sendResetLink,changePassword,_changePwGo,goHome,leadSubmit,subscribe,confirmSubscribe,cancelPlan,billingPortal,_openWeb,openPlans,openCredits,buyCredits,openEmailPacks,buyEmails,buyEmailAddon,buyAddon,removeAddon,renderExtras,buyLocation,buySite,buyAssetBlock,buyTracking,_cryptoCheckout,_cryptoPlanPrompt,_cryptoPlanGo,_squarePlanCheckout,_squarePayGo,_squareDomainCheckout,_squareDomainPayGo,_squareBuyCheckout,_squareBuyPayGo,_squareAddonCheckout,_sqManageAddons,_squareAddonCancel,_squareAddonConfirm,_sqBackupAdd,_sqBackupGo,_sqBackupRemove,_stBackupAdd,_stBackupRemove,paywallUpdatePayment,paywallChoosePlan,paywallStartTrial,paywallRetryPayment,paywallCancelPlan,showSignupPlans,_hideSignupPlans,_signupPickPlan,_founderBadgePick,_fbSel,_fbCommit,
     mfaSubmit,mfaResend,mfaToggleBackup,mfaCancel,
     newBooking,editBooking,bkPreview,bkSetModel,bkAssetChanged,createBooking,openBooking,bkAddCoSigner,_bkCoSignerSubmit,bkCoSignerLink,bkRmCoSigner,bkContractPdf,bkViewAgreement,bkSendAgreement,bkReceiptPdf,setBookingStatus,deleteBooking,bkReqCharge,bkReqDone,bkFilter,bkSearch,bkShowAll,bkAssign,bkSetView,bkCalNav,bkCalDay,exportBkIcs,viewCustomer,custSearch,custShowAll,exportCustomers,saveCustNote,emailCustomer,eraseCustomer,sendCustEmail,addWaitlist,saveWaitlist,editWaitlist,saveWaitlistEdit,rmWait,waitToBooking,addLead,saveLead,leadStage,leadToBooking,rmLead,bkAddCondition,bkRmCondition,bkFinalizeCondition,bkUnlockCondition,bkCompareCondition,bkAddCharge,sendCharge,bkRmCharge,portalPayCharge,
     bkLogIncident,saveIncident,bkIncidentCharge,bkRmIncident,bkCancelFlow,doCancel,bkVoidFlow,doVoid,unvoidBooking,uncancelBooking,bkVoidReport,bkEvidence,bkRebuttalLetter,_rebutCopy,_rebutPrint,bkOrphanDisputes,_orphanLink,_orphanDismiss,bkPortalLink,bkPortalRevoke,bkIdvNudge,bkSendSignLink,idvSetAutoSend,idvSetAutoCarry,bkExtendFlow,bkExtendAmt,bkExtendPreview,bkExtendSave,bkExtRemove,bkRepeat,doRepeat,bkToggleVerify,bkRejectVerify,bkClearVerify,bkRequireResign,bkSignHistory,bkActivityLog,bkPaymentPlan,savePlan,bkPlanPaid,_ppTypeChange,_ppAddRow,_ppRmRow,_ppEdit,bkMeter,saveMeter,bkMeterBill,_mtHint,_mtOverage,bkFuel,saveFuel,_flHint,bkLate,saveLate,_ltHint,bkDriver,saveDriver,bkRmDriver,bkInsurance,saveInsurance,bkBlacklistToggle,blacklistBlockToggle,holdAuth,holdRelease,holdCapture,holdReturn,doCapture,bkCheckIn,doCheckIn,bkCloseOut,doCloseOut,_coCalc,
