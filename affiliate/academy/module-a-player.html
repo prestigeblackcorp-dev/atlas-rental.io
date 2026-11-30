@@ -1,0 +1,481 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Module A Walkthrough</title>
+<meta name="description" content="Atlas Rental.io affiliate training — Module A walkthrough with Bella voiceover, a real-app phone tour and tiny toggleable captions.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700;800&display=swap">
+<style>
+  :root{
+    --bg:#060a08; --bg2:#0a110e; --surf:#0e1713; --surf2:#13201a; --line:#1d2a24; --line2:#2a3c33;
+    --ink:#eef5f0; --mut:#9db1a6; --mut2:#6f857a;
+    --em:#34d891; --em2:#1fa86c; --emdim:#0e241b;
+    --gold:#efc978;
+    --r:20px; --r2:14px;
+    --disp:"Sora",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    --sans:"Sora",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    --app:#fbfdfc;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--ink);font-family:var(--sans);line-height:1.5;-webkit-font-smoothing:antialiased;
+    background-image:radial-gradient(1200px 680px at 50% -12%,rgba(52,216,145,.10),transparent 60%);min-height:100vh}
+  .app{max-width:1080px;margin:0 auto;padding:22px 16px 56px}
+
+  header.hd{display:flex;align-items:center;gap:14px;margin-bottom:16px;flex-wrap:wrap}
+  .hd img{height:44px;width:auto;border-radius:10px;flex:none;box-shadow:0 10px 26px rgba(0,0,0,.5)}
+  .hd .ttl{display:flex;flex-direction:column;gap:2px;min-width:0}
+  .hd .eye{font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--em);font-weight:700}
+  .hd h1{font-family:var(--disp);font-size:19px;font-weight:700;margin:0;letter-spacing:-.015em;color:var(--ink)}
+
+  /* ---------- player shell ---------- */
+  .player{background:linear-gradient(180deg,var(--surf),var(--bg2));border:1px solid var(--line);border-radius:var(--r);overflow:hidden;
+    box-shadow:0 40px 100px -24px rgba(0,0,0,.65)}
+  .stage{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;background:
+      radial-gradient(1000px 560px at 72% -12%,rgba(52,216,145,.14),transparent 55%),
+      radial-gradient(760px 520px at 10% 122%,rgba(31,168,108,.12),transparent 55%),
+      linear-gradient(180deg,#070d0a,#050907)}
+
+  /* ---------- cinematic scenes (chapter 1) ---------- */
+  .scene{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    text-align:center;padding:7% 8% 14%;opacity:0;transform:translateY(14px) scale(.99);
+    transition:opacity .7s cubic-bezier(.2,.7,.2,1),transform .7s cubic-bezier(.2,.7,.2,1);pointer-events:none}
+  .scene.on{opacity:1;transform:none}
+  .scene .eye{font-size:clamp(11px,1.3vw,13px);letter-spacing:.22em;text-transform:uppercase;color:var(--em);font-weight:700;margin-bottom:14px}
+  .scene h2{font-family:var(--disp);font-weight:800;letter-spacing:-.025em;line-height:1.04;margin:0;
+    font-size:clamp(23px,4.4vw,48px);color:#fff;text-wrap:balance}
+  .scene h2 .g{color:var(--em)}
+  .scene p.sub{color:var(--mut);font-size:clamp(13px,1.7vw,18px);margin:16px 0 0;max-width:34ch}
+  .scene img.logo{width:min(56%,400px);height:auto;filter:drop-shadow(0 24px 60px rgba(0,0,0,.6))}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:22px;max-width:40ch}
+  .chip{font-size:clamp(11px,1.45vw,14px);font-weight:600;color:var(--ink);background:rgba(255,255,255,.05);
+    border:1px solid var(--line2);border-radius:999px;padding:7px 14px}
+  .fgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:24px;width:min(92%,560px)}
+  .fcell{display:flex;align-items:center;gap:9px;background:rgba(255,255,255,.04);border:1px solid var(--line2);
+    border-radius:12px;padding:11px 12px;font-size:clamp(11px,1.5vw,14px);font-weight:600;color:var(--ink);text-align:left}
+  .fcell .d{width:8px;height:8px;border-radius:50%;background:var(--em);flex:none;box-shadow:0 0 10px var(--em)}
+  .vs{display:flex;align-items:center;gap:clamp(10px,3vw,30px);width:100%;justify-content:center}
+  .vs .pile{display:grid;grid-template-columns:1fr 1fr;gap:8px;flex:1;max-width:280px}
+  .vs .ptag{font-size:clamp(9px,1.3vw,12px);font-weight:600;color:var(--mut);background:rgba(255,90,90,.06);
+    border:1px dashed rgba(255,120,120,.34);border-radius:10px;padding:9px;transform:rotate(var(--rot,0deg))}
+  .vs .arrow{font-size:clamp(18px,3vw,30px);color:var(--em);flex:none}
+  .vs .one{flex:none;width:clamp(112px,22vw,172px);background:linear-gradient(160deg,var(--em),var(--em2));
+    color:#06241a;border-radius:16px;padding:16px 12px;font-family:var(--disp);font-weight:800;
+    font-size:clamp(13px,2vw,18px);box-shadow:0 16px 38px rgba(52,216,145,.35)}
+  .earn{font-family:var(--disp);font-weight:800;color:var(--em);font-size:clamp(28px,6vw,62px);
+    text-shadow:0 0 44px rgba(52,216,145,.4);line-height:1}
+
+  /* ---------- real-app phone tour (chapter 2+) ---------- */
+  .film2{position:absolute;inset:0;opacity:0;transition:opacity .6s ease;pointer-events:none;
+    display:flex;align-items:center;gap:clamp(18px,4vw,56px);padding:clamp(18px,3.4vw,52px) clamp(20px,4.6vw,62px)}
+  .film2.on{opacity:1}
+  .film2 .copy{flex:1 1 42%;min-width:0;display:flex;flex-direction:column;justify-content:center}
+  .film2 .copy .beat{opacity:0;transform:translateY(10px);transition:opacity .55s cubic-bezier(.2,.7,.2,1),transform .55s cubic-bezier(.2,.7,.2,1)}
+  .film2 .copy .beat.in{opacity:1;transform:none}
+  .film2 .copy .eye{font-size:clamp(11px,1.15vw,13px);letter-spacing:.24em;text-transform:uppercase;color:var(--em);font-weight:700}
+  .film2 .copy .bh{font-family:var(--disp);font-weight:800;letter-spacing:-.028em;line-height:1.0;color:#fff;
+    font-size:clamp(26px,3.5vw,52px);margin:13px 0 0;text-wrap:balance}
+  .film2 .copy .bp{color:var(--mut);font-size:clamp(13.5px,1.4vw,19px);line-height:1.5;margin:15px 0 0;max-width:30ch}
+  .film2 .copy .dots{display:flex;gap:7px;margin-top:26px}
+  .film2 .copy .dots i{width:20px;height:4px;border-radius:99px;background:var(--line2);transition:background .45s ease,width .45s ease}
+  .film2 .copy .dots i.on{background:var(--em);width:34px;box-shadow:0 0 12px rgba(52,216,145,.5)}
+  .film2 .copy .brand{margin-top:24px;display:inline-flex;align-items:center;gap:8px;align-self:flex-start;
+    font-size:12px;font-weight:600;color:var(--mut2);border:1px solid var(--line2);border-radius:999px;padding:6px 13px;background:rgba(255,255,255,.03)}
+  .film2 .copy .brand b{width:7px;height:7px;border-radius:50%;background:var(--em);box-shadow:0 0 10px var(--em)}
+
+  .film2 .stageph{flex:0 0 auto;height:100%;display:flex;align-items:center;justify-content:center;position:relative}
+  /* ambient glow behind the device */
+  .film2 .stageph::before{content:"";position:absolute;width:76%;height:68%;border-radius:50%;
+    background:radial-gradient(closest-side,rgba(52,216,145,.26),transparent 72%);filter:blur(26px);z-index:0}
+
+  .phone{position:relative;z-index:1;height:97%;aspect-ratio:402/858;max-width:100%;
+    background:linear-gradient(150deg,#363c40,#0c100f 44%,#0b0f0d);border-radius:14.5% / 6.8%;padding:1.5%;
+    box-shadow:0 1px 1px rgba(255,255,255,.1) inset,0 60px 100px -28px rgba(0,0,0,.8),0 0 0 1px rgba(0,0,0,.65)}
+  .phone .screen{position:relative;width:100%;height:100%;border-radius:12.4% / 5.9%;overflow:hidden;background:var(--app);
+    display:flex;flex-direction:column}
+  .phone .island{position:absolute;top:1.7%;left:50%;transform:translateX(-50%);width:31%;height:3.3%;min-height:13px;
+    background:#05080a;border-radius:99px;z-index:7}
+  .phone .status{height:7.6%;min-height:24px;display:flex;align-items:center;justify-content:space-between;
+    padding:0 7.5% 0 8.5%;background:var(--app);color:#0e1a14;font-weight:700;font-size:clamp(9px,1.2vw,13px);flex:none;z-index:4}
+  .phone .status .sig{display:flex;align-items:center}
+  .phone .status .sig svg{height:1em;width:auto;display:block}
+  .phone .topbar{width:100%;display:block;flex:none;z-index:3}
+  .phone .vp{position:relative;flex:1 1 auto;min-height:0;overflow:hidden;background:var(--app)}
+  .phone .vp .scrollimg{position:absolute;top:0;left:0;width:100%;height:auto;display:block;will-change:transform}
+  .phone .vp .scrim{position:absolute;inset:0;pointer-events:none;z-index:2;
+    background:linear-gradient(180deg,rgba(255,255,255,.0) 0%,rgba(255,255,255,0) 82%,rgba(220,230,224,0) 100%),
+      radial-gradient(135% 58% at 50% 44%,transparent 58%,rgba(6,12,9,.10))}
+  .phone .nav{width:100%;display:block;flex:none;z-index:3;box-shadow:0 -1px 0 rgba(0,0,0,.06)}
+
+  /* caption lower-third (tiny, toggleable) */
+  .capwrap{position:absolute;left:0;right:0;bottom:0;padding:0 10px 8px;display:flex;justify-content:center;pointer-events:none;z-index:6}
+  .capwrap.off{display:none}
+  .caption{max-width:min(92%,760px);text-align:center;font-size:clamp(10.5px,1.3vw,13px);font-weight:500;color:#eafff4;
+    background:rgba(5,10,8,.62);padding:5px 12px;border-radius:9px;border:1px solid rgba(255,255,255,.08);backdrop-filter:blur(6px);
+    text-shadow:0 1px 6px rgba(0,0,0,.85);line-height:1.3;opacity:0;transition:opacity .25s;
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .caption.show{opacity:.96}
+
+  .bigplay{position:absolute;inset:0;margin:auto;width:74px;height:74px;border-radius:50%;border:none;cursor:pointer;z-index:8;
+    background:rgba(52,216,145,.94);color:#06241a;display:flex;align-items:center;justify-content:center;
+    box-shadow:0 16px 44px rgba(52,216,145,.45);transition:transform .2s,opacity .25s}
+  .bigplay:hover{transform:scale(1.06)}
+  .bigplay svg{width:30px;height:30px;margin-left:4px}
+  .bigplay.hide{opacity:0;pointer-events:none;transform:scale(.8)}
+
+  /* transport */
+  .transport{display:flex;align-items:center;gap:12px;padding:12px 16px;background:var(--bg2);border-top:1px solid var(--line)}
+  .tbtn{background:none;border:none;color:var(--ink);cursor:pointer;display:flex;align-items:center;justify-content:center;padding:6px;border-radius:9px;transition:background .15s,color .15s}
+  .tbtn:hover{background:rgba(255,255,255,.07);color:var(--em)}
+  .tbtn svg{width:20px;height:20px}
+  .tbtn.pp svg{width:24px;height:24px}
+  .scrub{flex:1;height:6px;background:#17231d;border-radius:99px;cursor:pointer;position:relative;overflow:hidden}
+  .scrub .fill{position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(90deg,var(--em2),var(--em));border-radius:99px}
+  .time{font-variant-numeric:tabular-nums;font-size:12px;color:var(--mut);min-width:86px;text-align:right}
+  .tbtn.cc{font-family:var(--disp);font-weight:800;font-size:12px;letter-spacing:.03em;border:1px solid var(--line2);border-radius:8px;padding:5px 9px;color:var(--em);line-height:1}
+  .tbtn.cc.off{color:var(--mut2);border-color:var(--line);background:none}
+
+  /* chapter list */
+  .chapters{margin-top:20px;display:grid;grid-template-columns:repeat(auto-fill,minmax(232px,1fr));gap:10px}
+  .ch{display:flex;align-items:center;gap:11px;background:var(--surf);border:1px solid var(--line);border-radius:13px;
+    padding:12px 13px;cursor:pointer;transition:border-color .15s,background .15s,transform .05s;text-align:left}
+  .ch:hover{border-color:var(--line2);background:var(--surf2)}
+  .ch.active{border-color:var(--em);box-shadow:0 0 0 1px var(--em) inset,0 12px 30px rgba(52,216,145,.12)}
+  .ch.lock{opacity:.55;cursor:default}
+  .ch.lock:hover{border-color:var(--line);background:var(--surf)}
+  .ch .num{width:28px;height:28px;flex:none;border-radius:9px;display:flex;align-items:center;justify-content:center;
+    font-family:var(--disp);font-weight:800;font-size:13px;background:var(--emdim);color:var(--em);border:1px solid var(--line2)}
+  .ch.active .num{background:linear-gradient(160deg,var(--em),var(--em2));color:#06241a}
+  .ch .cmeta{min-width:0;flex:1}
+  .ch .cname{font-size:13px;font-weight:650;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ch .cstat{font-size:11px;color:var(--mut2);margin-top:1px;display:flex;align-items:center;gap:5px}
+  .ch .live{color:var(--em);font-weight:700}
+  .ch .dot{width:6px;height:6px;border-radius:50%;background:var(--em);box-shadow:0 0 8px var(--em)}
+
+  .note{margin-top:18px;font-size:12.5px;color:var(--mut);background:var(--surf);border:1px solid var(--line);border-radius:13px;padding:14px 16px;line-height:1.6}
+  .note b{color:var(--ink)}
+
+  /* ---------- responsive: phone-first ---------- */
+  @media(max-width:900px){
+    .stage{aspect-ratio:3/4}
+    .film2{flex-direction:column;gap:9px;padding:12px 12px 10px}
+    .film2 .copy{flex:none;width:100%;align-items:center;text-align:center}
+    .film2 .copy .beat{display:flex;flex-direction:column;align-items:center}
+    .film2 .copy .bh{font-size:clamp(17px,4.4vw,25px);margin-top:3px}
+    .film2 .copy .bp{display:none}
+    .film2 .copy .dots{margin-top:9px}
+    .film2 .copy .brand{display:none}
+    .film2 .stageph{flex:1 1 auto;width:100%;min-height:0}
+    .phone{height:100%}
+  }
+  @media(max-width:560px){
+    .app{padding:16px 11px 44px}
+    .stage{aspect-ratio:9/13}
+    .hd img{height:38px}
+    .fgrid{grid-template-columns:repeat(2,1fr)}
+    .film2 .copy .eye{font-size:10px;letter-spacing:.2em}
+    .time{min-width:72px}
+    .chapters{grid-template-columns:1fr 1fr}
+  }
+  @media(prefers-reduced-motion:reduce){
+    .scene,.film2,.caption,.bigplay,.film2 .copy .beat{transition:none!important}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="hd">
+    <img src="aff-logo.png" alt="Atlas Rental.io Affiliate Dashboard">
+    <div class="ttl">
+      <span class="eye">Affiliate Training &middot; Module A</span>
+      <h1>Know What You're Marketing</h1>
+    </div>
+  </header>
+
+  <div class="player">
+    <div class="stage" id="stage">
+      <div id="scenes"></div>
+      <div class="capwrap" id="capwrap"><div class="caption" id="caption"></div></div>
+      <button class="bigplay" id="bigplay" aria-label="Play">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5v14l12-7z"/></svg>
+      </button>
+    </div>
+    <div class="transport">
+      <button class="tbtn" id="prev" aria-label="Previous chapter"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 6h2v12H7zM19 6v12l-9-6z"/></svg></button>
+      <button class="tbtn pp" id="pp" aria-label="Play"><svg id="ppi" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></button>
+      <button class="tbtn" id="next" aria-label="Next chapter"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M15 6h2v12h-2zM5 6l9 6-9 6z"/></svg></button>
+      <div class="scrub" id="scrub"><div class="fill" id="fill"></div></div>
+      <div class="time" id="time">0:00 / 0:00</div>
+      <button class="tbtn cc" id="cc" aria-label="Toggle captions" aria-pressed="true" title="Toggle captions">CC</button>
+    </div>
+  </div>
+
+  <div class="chapters" id="chapters"></div>
+  <div class="note" id="note"></div>
+</div>
+
+<audio id="audio" preload="metadata"></audio>
+
+<script>
+(function(){
+  "use strict";
+  var $=function(id){return document.getElementById(id);};
+  var REDUCE=false; try{ REDUCE=window.matchMedia("(prefers-reduced-motion:reduce)").matches; }catch(e){}
+
+  /* ---- chapter 1: cinematic scenes ---- */
+  var ASSET_CHIPS=["Cars","Boats","Trailers","Equipment","Event gear","Cameras","Luxury"];
+  var FEATURES=["Bookings","Pricing","Contracts","Deposits","Payments","Website","Messaging","GPS tracking","AI assistant"];
+  function ch1Scenes(){
+    return [
+      {t:0.00, h:'<img class="logo" src="aff-logo.png" alt=""><p class="sub" style="margin-top:22px">The complete walkthrough &mdash; so you can sell it like you built it.</p>'},
+      {t:0.17, h:'<div class="eye">The difference</div><h2>Anyone can paste a link.<br>The best affiliates <span class="g">understand the product.</span></h2>'},
+      {t:0.37, h:'<div class="eye">What Atlas is</div><h2>The Operating System for the <span class="g">Rental Economy</span></h2><div class="chips">'+ASSET_CHIPS.map(function(c){return '<span class="chip">'+c+'</span>';}).join('')+'</div>'},
+      {t:0.50, h:'<div class="eye">One platform runs all of it</div><div class="fgrid">'+FEATURES.map(function(f){return '<div class="fcell"><span class="d"></span>'+f+'</div>';}).join('')+'</div>'},
+      {t:0.63, h:'<div class="eye">It replaces the chaos</div><div class="vs"><div class="pile"><span class="ptag" style="--rot:-3deg">Booking app</span><span class="ptag" style="--rot:2deg">Payment tool</span><span class="ptag" style="--rot:-1deg">PDF contract</span><span class="ptag" style="--rot:3deg">Spreadsheet</span></div><span class="arrow">&rarr;</span><div class="one">ATLAS<br>One system</div></div>'},
+      {t:0.80, h:'<div class="eye">Your upside</div><div class="earn">You earn<br>every month</div><p class="sub">Recurring commission for as long as they stay &mdash; and they stay.</p>'},
+      {t:0.93, h:'<h2>Let&rsquo;s open <span class="g">the app.</span></h2>'}
+    ];
+  }
+
+  /* ---- chapter 2: real-app phone tour ---- */
+  var PH={ full:"ov-full.jpg", fullW:1099, fullH:3749, topbar:"ov-topbar.png", nav:"ov-nav.png" };
+  var SIG='<svg viewBox="0 0 74 22" fill="#0e1a14" aria-hidden="true">'+
+    '<rect x="0" y="12" width="4" height="9" rx="1"/><rect x="7" y="8" width="4" height="13" rx="1"/>'+
+    '<rect x="14" y="4" width="4" height="17" rx="1"/><rect x="21" y="0" width="4" height="21" rx="1"/>'+
+    '<path d="M33 5c4.2-4 11.3-4 15.5 0l-2 2.1c-3.1-3-8.4-3-11.5 0z"/><circle cx="40.7" cy="11.3" r="2.3"/>'+
+    '<rect x="55" y="3" width="14" height="9" rx="2.4" fill="none" stroke="#0e1a14" stroke-width="1.6"/>'+
+    '<rect x="56.7" y="4.7" width="8.3" height="5.6" rx="1.2"/><rect x="70" y="5.6" width="1.8" height="3.8" rx=".9"/></svg>';
+  // c = fraction of the full image to bring to the viewport centre
+  function ch2Beats(){ return [
+    {at:0.00, c:0.045, eye:"The Overview",  h:"Mission control",            p:"The health of the whole business, the moment an owner signs in."},
+    {at:0.14, c:0.085, eye:"Key numbers",   h:"Revenue vs Collected",       p:"Booked money and cash in hand — Atlas never blurs the two."},
+    {at:0.29, c:0.205, eye:"Key numbers",   h:"Every number that matters",  p:"Upcoming, averages, deposits, add-ons, balance owed — all live."},
+    {at:0.42, c:0.370, eye:"Momentum",      h:"Revenue & bookings",         p:"Eight weeks at a glance — climbing, or cooling off."},
+    {at:0.54, c:0.490, eye:"Utilization",   h:"Earning vs idle",            p:"Which assets make money, and which sit still."},
+    {at:0.66, c:0.700, eye:"Atlas.io AI",   h:"Revenue optimizer",          p:"The AI surfaces money left on the table — here, +$277,020/mo."},
+    {at:0.80, c:0.880, eye:"Bookings",      h:"Recent bookings",            p:"Each one already priced by the owner's own money rules."},
+    {at:0.93, c:0.045, eye:"The takeaway",  h:"One screen, every morning",  p:"The owner always knows exactly where the business stands."}
+  ]; }
+  function phoneHTML(c){
+    var dots=c.beats.map(function(){return '<i></i>';}).join('');
+    return '<div class="film2" id="film2">'+
+      '<div class="copy"><div class="beat in" id="beatbox"><div class="eye"></div><div class="bh"></div><div class="bp"></div></div>'+
+        '<div class="dots" id="beatdots">'+dots+'</div>'+
+        '<span class="brand"><b></b>Azure Elite Yachts &middot; live data</span></div>'+
+      '<div class="stageph"><div class="phone"><div class="screen">'+
+        '<div class="island"></div>'+
+        '<div class="status"><span>9:41</span><span class="sig">'+SIG+'</span></div>'+
+        '<img class="topbar" src="'+PH.topbar+'" alt="">'+
+        '<div class="vp" id="phvp"><img class="scrollimg" id="phimg" src="'+PH.full+'" alt="Atlas Overview — live">'+
+          '<div class="scrim"></div></div>'+
+        '<img class="nav" src="'+PH.nav+'" alt="">'+
+      '</div></div></div>'+
+    '</div>';
+  }
+
+  var CAP1=[
+    "Welcome.","You’ve decided to do something smart — earn recurring income by introducing rental owners to Atlas Rental.io.",
+    "Before you send a single message, let’s make sure you understand what you’re putting your name next to.",
+    "Anyone can paste a link.","The affiliates who earn real, repeatable commission are the ones who understand the product.",
+    "Over the next hour, I’ll walk you through every tab, every button, every feature an owner pays for.",
+    "Not a sales pitch — the real product, the way an owner sees it.",
+    "Atlas Rental.io is the operating system for the rental economy.",
+    "Cars, boats, trailers, equipment, event gear, cameras, luxury items —",
+    "— one platform that runs the entire business.",
+    "Bookings, pricing, contracts, payments, a website, messaging, GPS tracking, accounting, and an AI assistant.",
+    "All of it, in one place.","Most owners today duct-tape their business together.",
+    "A booking app. A separate payment tool. A contract emailed as a PDF. A spreadsheet. An old website.",
+    "It’s chaos, it leaks money, and it eats their time.","Atlas replaces the whole stack.",
+    "Your job: find those owners, show them a better way, and let Atlas do the rest.",
+    "Every month they stay, you earn.",
+    "Atlas even speaks each owner’s language — vessels, units, or vehicles — automatically.",
+    "Alright. Let’s open the app."
+  ];
+  var CAP2=[
+    "The first thing an owner sees is the Overview.","Mission control — the health of the whole business, at a glance.",
+    "A personal greeting, and a date range: today, this week, month, quarter, or all time.",
+    "Then the row owners fall in love with — the key numbers.","Revenue — total earned for the period.",
+    "Collected — the cash actually in hand.","Booked money and received money are not the same thing — Atlas never blurs that line.",
+    "Upcoming bookings. Total bookings. Average booking value.","Repeat customers. Expenses and other income.",
+    "Deposits held. Uncollected deposits. Reserves collected. Balance owed.","And add-on revenue — the extra earned from upsells.",
+    "Every tile is tappable.","Touch Revenue, and Atlas drills into exactly which bookings made that number.",
+    "A revenue-and-bookings chart shows the last eight weeks of momentum.",
+    "Asset utilization shows which assets are earning — and which sit idle.","An idle asset is money burning. Atlas shows owners where to push.",
+    "A Revenue optimizer card — the AI, finding money left on the table.","Here it spots over $277,000 a month in idle time, and offers to fix it in one tap.",
+    "And recent bookings — each already priced by the owner’s money rules.",
+    "For an owner who’s been flying blind, this screen is often the moment they switch.",
+    "Imagine opening one screen each morning and knowing exactly how your business is doing.","That’s the Overview."
+  ];
+
+  var CAP3=["Next is the Fleet tab — though remember, Atlas calls it whatever the business rents.","This is where every asset an owner rents out lives, in one organized place.","Adding an asset is effortless.","There's an Add asset button where an owner enters the details — name, type, daily rate, photos,","description.","But watch this: there's also an Import CSV button.","If an owner already has their inventory in a spreadsheet — and most do —","they can bulk-import the entire fleet in one move.","Fifty cars, a hundred pieces of equipment, uploaded in seconds.","For a growing business, that removes the single most annoying part of switching platforms.","You can tell a hesitant prospect, you won't retype anything —","your whole inventory comes over from your spreadsheet.","If a business operates from more than one location — multiple lots, branches, marinas —","Atlas handles that too.","Assets are organized by location, so an owner always knows what's where.","Then there's the maintenance and blocked-days module.","This is the quiet feature that saves owners from disasters.","An asset needs an oil change, a repair,","a deep clean, or it's simply reserved for the owner's own use —","they block those days, and Atlas makes that asset un-bookable for that window.","No double-bookings.","No renting out a boat that's in the shop.","One button: Block days.","Below that is the asset grid — a clean card for every asset, showing its photo,","its rate, and its current status at a glance.","Available, booked, in maintenance.","An owner sees their entire operation in one scroll.","And tied to assets is something owners love for protecting their gear — damage protection plans.","An owner can offer renters optional coverage,","like a basic plan with a higher deductible or a premium plan with a lower one.","The renter gets peace of mind, and the owner earns extra revenue while reducing their own risk.","That's a feature a lot of rental owners have wished for and never had a clean way to offer.","Here's the affiliate angle for this tab.","A rental owner's assets are their livelihood — their cars, their boats,","their equipment are the business.","When you show them that Atlas keeps every asset, every photo, every rate,","every maintenance window, and every location in one organized system —","And that their existing spreadsheet imports in seconds —","you're speaking directly to their biggest daily headache: staying on top of their stuff.","Owners feel that one immediately.","So when a prospect says, I've got thirty units across two yards and I can barely keep track,","you now know exactly what to show them.","The Fleet tab, the import, the locations, and the maintenance blocks.","That's the answer."];
+  var CAP4=["Now we get to the heartbeat of the whole platform — Bookings.","This is where reservations come in, get priced, get paid, and get managed from start to finish.","At the top, there's a New booking button and a little How it works guide,","because Atlas is built so that even a brand-new user is never lost.","When an owner creates a booking, they pick the asset, the dates, and the customer —","And here's the magic — Atlas prices it automatically, using the owner's own money rules.","The daily rate, the deposit, the taxes, the fees, any discounts, any add-ons.","The owner doesn't pull out a calculator.","The quote is correct, every time, instantly.","Think about what that prevents.","No more undercharging because someone did the math wrong at the counter.","No more forgetting the deposit.","No more I think it's around this much.","Every booking is priced consistently and professionally,","which protects the owner's margins on every single transaction.","As bookings pile up, owners need to find things fast.","So there are filters along the top — by status, like confirmed, pending, or completed —","And a powerful search that looks across customer name, email, booking ID, and asset.","An owner can find any reservation in seconds, even with thousands in the system.","Let me walk you through the life of a booking, because this is the story you'll tell owners.","A reservation comes in — maybe from the owner's own website,","which we'll see later, or entered at the counter.","Atlas prices it.","The customer gets a professional quote.","They pay a deposit or a reserve to lock it in.","They sign the rental contract electronically — no paper.","They pay the balance.","They pick up the asset.","They return it.","The deposit is released or a damage claim is handled.","And the whole time, every step is tracked, timestamped, and visible.","That is an enormous deal.","Most rental owners are managing that entire lifecycle across text messages, paper forms,","a card reader, and their memory.","Atlas turns it into one clean, guided flow where nothing falls through the cracks.","And because every booking carries its real financial detail — what was quoted,","what was collected, what's still owed, what the deposit status is —","all those numbers roll straight up into the Overview and Analytics we talked about.","The booking isn't just a calendar entry.","It's the financial truth of the business, captured automatically.","Here's how you use this as an affiliate.","When a prospect describes their current process — and they will, because it's painful —","listen for the chaos.","I write bookings in a notebook.","I chase people for the balance.","Half my deposits I forget to collect.","Every one of those is Atlas's Bookings tab solving their problem out loud.","You don't have to oversell it.","You just have to connect their specific pain to this specific screen.","That's what makes a referral land."];
+  var CAP5=["I told you every booking is priced automatically.","Now let me show you the engine behind that, because this is one of the most powerful —","And most persuasive — parts of Atlas.","It's called Money rules, and it lives in Settings.","Money rules is where an owner sets, once, how their business charges —","And then never has to think about it again.","Let's go through what they control.","Rates — the base pricing for their assets, daily or by whatever period they rent.","Deposits — the security they hold on each rental, as a flat amount or a percentage.","Taxes — set correctly for their region, so every quote is compliant.","Fees — things like a cleaning fee or a card-processing fee, which an owner can switch on,","mark as taxable or not, and apply automatically.","And discounts — for longer rentals, repeat customers, or promotions.","Here's why this matters so much.","An owner configures their pricing logic one time, and from then on, every quote,","on every booking, on their website and at their counter, is calculated the same correct way.","Their pricing becomes consistent, professional, and defensible.","No leaks.","No guesswork.","No awkward let me get back to you on the price.","Now, the part owners get genuinely excited about — add-ons and upgrades.","This is how Atlas helps owners earn more on every booking without finding a single new customer.","Atlas lets owners offer extras at checkout.","Delivery and pickup — we'll bring it to you.","Setup and teardown — our team handles it.","Damage protection — that coverage we talked about.","Rush or same-day service.","Cleaning.","Each one has a price the owner sets, and each one is offered automatically during booking.","Think about the math for an owner.","If the average booking is a few hundred dollars, and a quarter of customers add delivery or protection,","that's real money stacked on top of revenue they were already getting.","Atlas even tracks it as its own number — add-on revenue —","right there on the dashboard, so owners can see exactly how much extra the platform is generating for them.","This is one of my favorite talking points for you as an affiliate,","because it flips the conversation.","Atlas isn't a cost.","It's a tool that makes the owner more money per booking than they were making before.","When you can say, this doesn't just organize your business —","it actively increases what you earn on every rental,","you've changed how the owner thinks about the price of the software entirely.","And it all comes together in the quote.","When a customer books, they see a clear, itemized breakdown — the rate, any add-ons they chose,","the fees, the tax, the deposit, the total, and what's due now versus later.","It's transparent, it's trustworthy, and it looks like it came from a serious company.","That professionalism reflects on the owner, and it's one more reason customers come back.","So, money rules plus add-ons.","One is about protecting every dollar an owner should be charging.","The other is about adding dollars they weren't charging at all.","Together, they're the financial backbone of Atlas — and a big part of why owners stay for years."];
+  var CAP6=["Let's talk about the people who make an owner's business run — their customers —","And one of the features that genuinely sets Atlas apart: the branded member portal.","The Customers tab is, first, a complete customer database.","Every renter, with their contact details, their booking history, their notes,","their lifetime value to the business.","An owner can search by name, email, or phone, and export the whole list anytime.","For an owner who's been keeping customers in their phone contacts and their memory,","having a real customer record is a step-change.","But here's the feature that makes prospects lean in — the member portal.","Every Atlas business gets its own branded, self-service portal for customers,","at their own web address.","The owner can preview it and copy the link with one tap.","From that portal, an owner's customers can do almost everything themselves.","See their bookings.","View and sign their contracts.","Make payments and see what they owe.","Message the business.","All under the owner's brand — their name, their look — not Atlas's.","Stop and think about what that does for an owner.","Every rental business lives on repetitive customer questions.","When's my pickup?","Can you resend the contract?","How much do I still owe?","Can I pay now?","Each of those is a phone call or a text that interrupts the owner's day.","The portal answers all of them automatically, around the clock,","without the owner lifting a finger.","It's like giving every customer a self-service app — and giving the owner their time back.","And because it's branded, it makes a small rental business look like a polished,","established operation.","A customer who logs into a clean portal with the company's name on it trusts that business more.","That trust turns into repeat rentals and referrals — which, again,","shows up in the owner's numbers.","Here's your affiliate angle.","Two kinds of owners light up at this feature.","The first is the owner who's drowning in customer messages — the portal is their relief.","The second is the owner who wants to look bigger and more professional than they are —","the portal makes them look like a national brand overnight.","So when a prospect complains, I spend half my day answering the same questions, or when they say,","I want to look more legit, more established — you know exactly what to show them.","Atlas gives every one of your customers their own branded portal.","They answer their own questions, sign their own contracts, and pay their own balances —","And your business looks like a major player while they do it.","That's not a feature.","That's the owner's phone finally going quiet and their brand finally looking the part.","Powerful stuff to be able to describe."];
+  var CAP7=["Now, contracts — because in the rental world,","the contract is what protects the owner when something goes wrong.","And historically, it's been the most painful, most-skipped part of the process.","Atlas fixes that completely.","In the Contracts and Legal settings, an owner sets up their rental agreement — their terms,","their conditions, their liability language.","Once it's set, Atlas attaches it to every booking automatically.","And here's the part that changes behavior — electronic signatures.","The customer signs the agreement right on their phone or computer,","before they pick up the asset.","No printer.","No paper.","No I'll sign it when I get there, which really means I never signed it.","Atlas tracks the status of every agreement — signed, or uploaded — so an owner can see,","at a glance, which bookings are properly protected and which still need a signature.","Let me be direct about why this is a big deal.","A huge number of small rental businesses operate with no signed contract at all, or a paper one that gets lost.","That means when a customer damages an asset, returns it late, or disputes a charge,","the owner has nothing to stand on.","They eat the loss.","Atlas makes a signed, timestamped,","legally meaningful agreement the default on every single booking —","which means the owner is protected every time, automatically.","There's real peace of mind in that, and peace of mind is something owners will pay for happily.","You're not just selling convenience here.","You're selling protection.","You're telling an owner, the next time a renter tries to walk away from damage they caused,","you'll have a signed contract with a timestamp — every time,","without you having to remember to get it.","For you as an affiliate, this is an easy and emotionally resonant topic,","because almost every rental owner has a horror story —","the renter who trashed something and refused to pay,","the dispute they lost because they had nothing in writing.","When a prospect tells you that story, you don't need to sell.","You just say, that's exactly what Atlas prevents.","Every booking comes with a contract your customer signs before they ever get the keys.","Watch how fast that lands with someone who's been burned before."];
+  var CAP8=["Let's follow the money — literally —","because Atlas doesn't just help owners decide what to charge.","It actually processes the payments and manages the cash.","This is the Money Center.","When a business runs payments through Atlas, customers can pay online — their deposit,","their reserve to hold a booking, and their balance — with a card,","through that branded experience we talked about.","The money flows to the owner through Atlas's payment processing, and the Money Center shows them everything: what's been processed,","what's being paid out, and when.","Deposits get special care, because deposits are where owners lose track most often.","Atlas shows deposits held — the security money an owner is currently holding —","And it flags uncollected deposits, so an owner never hands over an asset without the protection they meant to collect.","When a rental ends cleanly, the deposit is released; when there's damage,","it's there to cover it.","Nothing is forgotten, because the system is watching it, not the owner's memory.","Then there's a more advanced capability that bigger operations love — broker and owner payouts.","A lot of rental businesses don't own every asset outright.","They manage assets for other owners, or they work with brokers, and they owe those partners a share of the revenue.","Atlas calculates and tracks those payouts automatically.","For a business like that,","this feature alone can replace hours of painful spreadsheet reconciliation every month.","Here's the significance for an owner.","Most rental businesses are stitching together a separate payment tool,","a separate way to track deposits, and a manual process for paying partners.","Atlas folds all of it into the same system that already holds their bookings and their customers.","The money and the operation finally live in one place —","which means the numbers are always right, and reconciliation mostly disappears.","For you as an affiliate, payments is where you talk to the more serious, higher-volume owners —","the ones processing real money who feel the pain of scattered tools and messy deposit tracking.","When a prospect says,","I use one app for bookings and a totally separate thing for payments, and I'm always reconciling, or I manage cars for other owners and paying them out is a nightmare,","you've found a perfect Atlas fit.","The Money Center is your answer, and it's the kind of feature that turns a casual prospect into a long-term,","high-value customer — which is exactly the kind of referral that pays you the most,","for the longest."];
+  var CAP9=["This is a feature that, on its own, makes a lot of owners say yes — Atlas builds them a complete,","professional, bookable website.","Let me set the stage.","Most small rental businesses either have no website, or they have an old one that looks dated and can't actually take a booking.","So customers call,","text, or message on social media, and the owner plays phone tag to close every rental.","They're losing business to anyone who makes it easier to book.","Atlas hands them a real website — designed, branded, and ready to take reservations and payments —","built right into the platform.","In the Website tab, an owner customizes it to their brand: their logo, their colors,","their photos, their copy.","They can add pages, a frequently-asked-questions section,","even a blog for attracting search traffic.","And this isn't a brochure.","It's a living booking engine.","A customer lands on the site, browses the available assets, picks their dates, sees a real price —","calculated by the money rules we talked about — chooses add-ons,","pays a deposit, and signs the contract.","The entire booking lifecycle we covered earlier happens right on the owner's own website,","automatically, while the owner is asleep.","Owners can connect their own custom domain, so the site lives at their business's web address —","not a generic one.","And for owners who advertise,","Atlas includes the tools to measure it: a field for Google Analytics, and fields for a Meta or TikTok advertising pixel.","That means when an owner runs ads, they can actually see which ads produce bookings.","For a serious marketer, that closes the loop between spending on ads and earning from rentals.","Then they hit Publish, and they're live.","Let me make sure you feel the weight of this one.","You are telling a rental owner that Atlas will give them a professional website that takes bookings and payments 24 hours a day —","a site that would cost them thousands of dollars and weeks of work to have a developer build, and that still wouldn't connect to their bookings,","pricing, contracts, and payments the way this one does.","With Atlas, it's included, it's branded to them, and it's wired into everything else in minutes.","For you as an affiliate, the website is one of the easiest wow moments you have.","Pull up a prospect's current situation —","maybe they're taking bookings through social-media messages,","maybe their site can't take a payment.","Then describe what Atlas gives them: a website with your name on it, that shows your assets,","takes the booking, collects the deposit, and gets the contract signed — all by itself,","even at two in the morning.","Owners understand websites.","They know they should have a better one.","And when they realize a better one comes free inside a tool that also runs their whole business,","the value becomes obvious.","This is a chapter worth knowing cold, because it closes deals."];
+  var CAP10=["Now a feature that makes certain owners' eyes go wide — live GPS tracking, on a real-time map,","right inside Atlas.","If a business rents out things that move — cars, trucks, boats, trailers, heavy equipment —","knowing where those assets are at any moment is both a security blessing and, frankly,","a source of constant anxiety.","Atlas gives owners a live map that shows the real-time position of their connected assets.","And I want to be precise here,","because it's a point of pride in the product: nothing on this map is simulated.","These are live positions from real trackers.","If an owner hasn't connected a tracker yet, the map honestly tells them so,","rather than showing fake dots.","Atlas connects to the trackers owners already use.","There's one-tap syncing for the major GPS platforms — names like Bouncie, Samsara, Geotab, Vyncs,","Zubie, Motive, Verizon Connect, Spytec, Tracki, and more.","And for anything else,","there's a universal connector that can pull in live location from almost any other GPS platform.","So an owner doesn't have to rip out hardware they've already paid for.","Atlas works with what they have.","Let me explain why this matters so deeply to the right owner.","For a car-rental or equipment-rental business, assets going missing —","stolen, or simply not returned — is a real and expensive threat.","Being able to open one screen and see every asset's location is security,","recovery, and peace of mind, all at once.","And it's one more thing an owner no longer needs a separate app for,","because it's folded into the same platform that holds the booking tied to that asset.","For you as an affiliate, tracking is a targeted, high-impact topic.","You won't lead with it for every prospect — a party-supply rental may not need it.","But for anyone renting vehicles or expensive movable equipment,","this can be the feature that seals the deal.","When a prospect mentions worrying about where their assets are, or tells you about an asset that once went missing,","you have a precise, powerful answer: Atlas puts every one of your assets on a live map,","using the trackers you already have.","You'll always know where everything is.","For the right owner, that's not a nice-to-have.","That's the reason they sign up."];
+  var CAP11=["If the Overview is the daily glance, Analytics is the deep, honest,","complete financial picture of the business.","This is where Atlas stops being a booking tool and becomes the thing an owner runs their company on.","Let me take you through it, because the depth here genuinely surprises people.","It starts with a forecast — Atlas projects where the business is heading,","based on its real trailing history.","An owner can see what's likely coming, not just what already happened.","Then income and expenses.","Atlas tracks the money coming in and the money going out, and there's a dedicated place to log expenses —","an Add expense button — so fuel, repairs,","insurance, and supplies all live in the same system as the revenue.","That matters, because the moment both sides are in one place,","Atlas can do something most owners have never had: a real profit-and-loss statement.","The Profit and Loss view shows the owner what they're actually making after costs.","And then it goes one level deeper — per-asset P&L.","Atlas can tell an owner which specific assets are their most profitable and which are quietly losing money.","Imagine learning that one of your trucks earns like a champion and another barely covers its own upkeep.","That single insight can change what an owner buys, sells, and promotes.","Most owners have never seen their business at that resolution in their lives.","There's a utilization heatmap —","a thirty-day grid showing exactly which days each asset was booked.","Dense and full means a healthy, well-used fleet.","Lots of empty squares means idle assets and opportunity.","An owner can see their demand patterns instantly.","Revenue by source shows where the bookings actually came from — which channels,","which lead sources, are producing income.","Top performers highlights the best assets and the best customers.","And then there's customer analytics — cohorts, retention, and lifetime value —","So an owner understands not just what a customer paid once, but what they're worth over time.","That's the kind of number that changes how an owner treats their best customers.","There's a reviews and ratings section, so an owner can track their reputation.","And then, a feature owners quietly love every spring — reports and tax documents.","Atlas can produce the financial reports and tax documentation an owner needs, across this month,","this quarter, this year, or all time.","When tax season comes, instead of a shoebox of receipts and a weekend of dread, it's a few taps.","There are even broker and owner payout reports, and a complete activity log of everything that's happened in the account,","downloadable anytime.","Here's what I want you to take away.","The Analytics tab is proof that Atlas isn't a lightweight booking app —","it's serious business software that happens to be easy to use.","For an owner who's ambitious, who wants to grow, who's tired of guessing —","this is the tab that convinces them Atlas is built for someone like them.","As an affiliate, you don't have to recite every chart.","You just need to be able to say, with confidence, Atlas doesn't just take your bookings —","it shows you your real profit, asset by asset,","forecasts where you're headed, and generates your tax reports at the end of the year.","For the right owner, that sentence is worth more than any discount you could offer.","It tells them this platform respects their business as a real business."];
+  var CAP12=["Let's talk about how Atlas itself is structured for the owner — the Extras and add-ons tab —","because understanding this helps you set the right expectations with prospects.","This tab is where an owner sees their current plan,","their live usage, and everything they can add.","Atlas offers tiers that scale with the size of the business —","from a starter plan for a smaller operation with a handful of assets,","up through plans built for larger fleets across multiple locations.","As a business grows, the plan grows with it.","An owner is never boxed in; they simply move up a tier when they're ready for more assets,","more locations, more sites, or more capacity.","The usage meters are a nice touch —","an owner can see exactly how much of their plan they're using, so there are no surprises.","And if they need more of something specific,","they can buy more of it directly, or power up with add-ons,","without having to jump to a whole new plan if they don't need to.","There are also credits in the system —","these power the premium AI features we're about to talk about in the next chapter.","An owner can see their credit balance and top up when they want more of the smart,","assisted features.","For you as an affiliate, here's the key mindset.","You don't need to memorize every price —","prices can change, and you should always point owners to the current, live pricing.","What you need to communicate is the shape of it: Atlas is affordable to start,","it scales fairly as the business grows, and the owner only pays for what they need.","That's a reassuring message for a cautious prospect who's worried about getting locked into something expensive.","And remember the bigger frame we built earlier — for most owners,","Atlas replaces several separate tools they're already paying for.","The booking app, the payment tool, the website, the contract service, the tracking app.","When you help a prospect add up what they're spending across all of those,","Atlas very often costs less than the sum of the things it replaces —","while doing all of it better, in one place.","That's the value conversation, and this tab is where it becomes concrete."];
+  var CAP13=["As a rental business grows past the owner doing everything alone, they hire help —","a front-desk person, an operations manager, a yard crew.","And the moment that happens, the owner needs to control who can see and do what.","That's the Team tab.","An owner invites a teammate by email, and that person gets their own secure login.","No sharing passwords.","No giving everyone the keys to everything.","And the control here is genuinely granular.","An owner decides which parts of the business each teammate can even see — bookings, customers,","the fleet, analytics, the website, and so on.","And separately, what they can do — create and edit bookings, change pricing and money rules,","edit customer records, build the website, manage billing, or manage the team itself.","Atlas also provides sensible role presets, so an owner doesn't have to build permissions from scratch.","A manager role, an operations role, a front-desk role —","each with a thoughtful default set of access.","For example,","a front-desk employee might be able to create bookings and help customers, but not change pricing or see the full financials.","The owner keeps the sensitive controls — the money, the billing, the pricing —","to themselves or their trusted managers.","Here's why this matters to an owner.","Control and trust.","They can delegate the day-to-day without exposing their pricing strategy,","their financials, or their billing to every employee.","They can let a new hire start taking bookings on day one without worrying that person can accidentally change a rate or see the company's profit.","That's the difference between a business that can grow and one where the owner is afraid to let go of anything.","For you as an affiliate, Team is the feature that speaks to the growing owner —","the one who's starting to hire, or who's frustrated that they can't safely hand off tasks.","When a prospect says, I'd love to bring someone on, but I don't want them seeing everything —","that's your cue.","Atlas lets you give each person exactly the access they need, and nothing more.","It's a simple,","reassuring answer to a real fear, and it signals that Atlas is built to grow alongside their business."];
+  var CAP14=["Now the feature that makes Atlas feel like it's from the future — the built-in AI assistant,","named Atlas.io.","This isn't a gimmick bolted on.","It's woven through the entire platform, and it's one of your most exciting things to talk about.","Atlas.io is an AI assistant that knows the owner's business — their bookings, their assets,","their customers, their numbers — and helps them run it and grow it.","An owner can simply ask.","How's my revenue this month?","Which assets are underperforming?","Write a description for this new listing.","Add a question to my website's FAQ.","Draft a blog post about weekend rentals.","The assistant can answer questions and actually take actions inside the business, not just chat.","Remember that revenue optimizer back on the Overview?","That's the AI being proactive — studying the business and suggesting concrete ways to earn more.","Raise this rate because demand is high.","Fill this gap in the calendar.","Promote this idle asset.","It's like having a smart business advisor looking over the owner's shoulder, every day,","pointing at opportunities they'd otherwise miss.","And then there's something special, called the Council.","For bigger decisions, an owner can ask the Atlas Council — and instead of one answer,","they get the perspective of multiple AI advisors working together,","weighing a question from different angles.","It's a thoughtful way to get richer,","more considered guidance on the choices that really matter to the business.","The AI's premium capabilities run on credits — the ones we saw in the Extras tab —","So an owner can use the assistant as much as their plan allows and top up when they want more.","That keeps the powerful features available to everyone while scaling fairly with how much they use.","Here's the frame for you as an affiliate.","Every industry is being changed by AI right now, and most small rental owners have no idea how to actually use it in their business.","Atlas hands it to them, already connected to their real data, already knowing their business,","ready to help from day one.","You can say,","Atlas comes with an AI assistant that knows your business and helps you make more money —","it'll tell you which assets to promote,","write your listings and your website content, and answer questions about your own numbers,","just by asking.","For a certain kind of owner — the forward-looking one who wants an edge —","this is the feature that makes Atlas feel not just useful, but essential.","It positions the owner as modern and ahead of their competition.","And it positions you as the person who introduced them to it."];
+  var CAP15=["We've covered the big tabs.","Let me close the tour with Settings —","because Settings is where the owner tailors Atlas to be unmistakably their business —","And then I'll pull the whole thing together for you.","Settings is organized into clear sections.","Branding — the owner's logo, colors, and identity, which flow through the whole platform,","the website, and the portal.","Money rules — which we covered, the pricing engine.","Bookings — the owner's booking preferences.","Add-ons and upgrades — their upsell catalog.","Contracts and Legal — their agreement and e-sign.","Messaging — how the business communicates with customers,","the automated emails and notifications that go out at the right moments.","Integrations — connecting outside tools, like their analytics and advertising pixels.","The Member portal settings.","Team.","Security — protecting the account.","Plan and billing — their subscription.","And Help and feedback, so support is always one tap away.","I'll call out Messaging specifically, because it's quietly powerful.","Atlas can automatically email customers at the right moments — a booking confirmation,","a reminder, a receipt, a thank-you.","That automated,","professional communication keeps customers informed and makes the business look buttoned-up,","without the owner writing a single message.","It's one more way Atlas gives owners back their time while making them look more professional.","Now let's bring it all together,","because you just learned the entire platform, and I want you to hold the whole picture in your mind.","Atlas Rental.io takes a rental business — which usually runs on a mess of disconnected apps,","paper, and memory — and puts the entire thing into one platform.","Bookings that price themselves.","A pricing engine that protects every dollar.","Add-ons that earn extra on every rental.","A customer database and a branded self-service portal.","Contracts that get signed every time.","Payments, deposits, and payouts, handled.","A professional website that books customers around the clock.","Live GPS tracking.","Deep analytics with real profit, per asset, and tax-ready reports.","Team controls that let an owner grow safely.","And an AI assistant that helps them make more money.","One login.","One system.","One source of truth.","That is what you're marketing.","Not a feature.","A transformation — from a stressed owner duct-taping their business together,","to a confident owner running a real, professional, profitable company from one screen.","And here's your role in that, one more time.","You find the owners living in the chaos.","You listen for their specific pain — the lost deposits, the missing contracts,","the phone that never stops, the website that can't book, the numbers they're guessing at.","And you connect that exact pain to the exact part of Atlas that solves it.","You don't need to be pushy.","You just need to understand the product — which, now, you do.","Every owner you bring in, you earn from, every month they stay.","And they stay a long time, because once a business runs on Atlas, it doesn't want to go back.","Go introduce them.","You know exactly what you're talking about now.","That's Module A.","I'll see you in Module B, where we'll look at your affiliate dashboard and the Content Studio —","the tools that help you do all of this."];
+  function titleCard(n,h2html,sub,chips){
+    var ch='';
+    if(chips&&chips.length){ ch='<div class="chips">'+chips.map(function(c){return '<span class="chip">'+c+'</span>';}).join('')+'</div>'; }
+    return [
+      {t:0.00,h:'<div class="eye">Chapter '+n+'</div><h2>'+h2html+'</h2>'+(sub?'<p class="sub">'+sub+'</p>':'')},
+      {t:0.46,h:'<div class="eye">What you&rsquo;ll see in this chapter</div>'+ch}
+    ];
+  }
+  var CHAPTERS=[
+    {n:1,title:"Welcome & why it matters",audio:"a01.mp3",captions:CAP1,kind:"scenes",scenes:ch1Scenes()},
+    {n:2,title:"The Overview dashboard",audio:"a02.mp3",captions:CAP2,kind:"phone",beats:ch2Beats()},
+    {n:3,title:"Fleet & assets",audio:"a03.mp3",captions:CAP3,kind:"phone",ph:{full:"t03-full.jpg",fullW:764,fullH:3835,topbar:"t03-top.png",nav:"t03-nav.png"},beats:[{at:0.0,c:0.02,eye:"The Fleet",h:"Every asset, one place",p:"Whatever the business rents — cars, boats, gear — organized in a single tab."},{at:0.07,c:0.035,eye:"Add asset",h:"On in a tap",p:"Name, type, daily rate, photos — an owner adds an asset in seconds."},{at:0.14,c:0.035,eye:"Import CSV",h:"Bring the whole spreadsheet",p:"Inventory already in a sheet? Bulk-import the entire fleet in one move."},{at:0.28,c:0.11,eye:"Locations",h:"Know what's where",p:"Multiple lots, branches or marinas — assets grouped by location, always."},{at:0.37,c:0.2,eye:"Maintenance",h:"Block days, no disasters",p:"Oil change, repair, or the owner's own use — block the dates and it can't be booked."},{at:0.53,c:0.3,eye:"Asset grid",h:"The operation, one scroll",p:"A card for every asset — photo, rate and live status at a glance."},{at:0.64,c:0.55,eye:"Damage protection",h:"Cover the gear, earn more",p:"Offer renters optional coverage — peace of mind for them, extra revenue, less risk."},{at:0.77,c:0.02,eye:"The affiliate angle",h:"Their livelihood, organized",p:"Every asset, photo, rate and location in one system — the headache you solve first."}]},
+    {n:4,title:"Bookings",audio:"a04.mp3",captions:CAP4,kind:"phone",ph:{full:"t04-full.jpg",fullW:764,fullH:3835,topbar:"t04-top.png",nav:"t04-nav.png"},beats:[{at:0.0,c:0.015,eye:"Bookings",h:"The heartbeat",p:"Reservations come in, get priced, get paid and get managed — start to finish."},{at:0.05,c:0.05,eye:"New booking",h:"Never lost",p:"A New booking button and a How-it-works guide, so even a first-timer flies."},{at:0.12,c:0.09,eye:"Auto-pricing",h:"Priced by your rules",p:"Rate, deposit, taxes, fees, discounts, add-ons — the quote is right, every time."},{at:0.32,c:0.14,eye:"Find anything",h:"Filter and search",p:"By status — confirmed, pending, completed — or search name, email, ID or asset."},{at:0.44,c:0.33,eye:"The lifecycle",h:"Nothing slips",p:"Quote, deposit, e-sign, balance, pickup, return — every step tracked and timestamped."},{at:0.63,c:0.58,eye:"Financial truth",h:"It all rolls up",p:"What was quoted, collected and still owed flows straight into Overview and Analytics."},{at:0.8,c:0.8,eye:"The affiliate angle",h:"Name their chaos",p:"\"I write bookings in a notebook, I chase the balance\" — this screen is the answer."}]},
+    {n:5,title:"Money rules & add-ons",audio:"a05.mp3",captions:CAP5,kind:"scenes",scenes:titleCard(5,"Money rules &amp; <span class=\"g\">add-ons</span>","Set pricing once; then earn more on every booking with automatic upsells.",["Rates","Deposits","Taxes","Fees","Discounts","Add-on revenue"])},
+    {n:6,title:"Customers & member portal",audio:"a06.mp3",captions:CAP6,kind:"phone",ph:{full:"t06-full.jpg",fullW:764,fullH:3835,topbar:"t06-top.png",nav:"t06-nav.png"},beats:[{at:0.0,c:0.015,eye:"Customers",h:"The people who pay",p:"A real customer database — contacts, booking history, notes and lifetime value."},{at:0.1,c:0.045,eye:"Member portal",h:"Branded, self-service",p:"Every business gets its own portal at its own address — preview and copy the link."},{at:0.24,c:0.05,eye:"Self-service",h:"They do it themselves",p:"Customers see bookings, sign contracts, pay balances and message — under your brand."},{at:0.44,c:0.22,eye:"The database",h:"Search and export",p:"Every renter by name, email or phone, with full spend history — exportable anytime."},{at:0.58,c:0.48,eye:"Look bigger",h:"Trust on tap",p:"A clean, branded portal makes a small operation look like a national brand."},{at:0.76,c:0.72,eye:"The affiliate angle",h:"Two owners light up",p:"The one drowning in \"how much do I owe?\" — and the one who wants to look legit."}]},
+    {n:7,title:"Contracts & e-sign",audio:"a07.mp3",captions:CAP7,kind:"scenes",scenes:titleCard(7,"Contracts &amp; <span class=\"g\">e-sign</span>","A signed, timestamped agreement on every booking, attached automatically.",["Rental agreement","E-signature","Auto-attached","Signed status","Real protection"])},
+    {n:8,title:"Payments & Money Center",audio:"a08.mp3",captions:CAP8,kind:"scenes",scenes:titleCard(8,"Payments &amp; <span class=\"g\">Money Center</span>","Process payments, track deposits and pay partners, all in one place.",["Online payments","Deposits held","Uncollected flags","Broker payouts","Reconciliation"])},
+    {n:9,title:"Website builder",audio:"a09.mp3",captions:CAP9,kind:"phone",ph:{full:"t09-full.jpg",fullW:764,fullH:7670,topbar:"t09-top.png",nav:"t09-nav.png"},beats:[{at:0.0,c:0.035,eye:"Website",h:"A real site, built in",p:"Atlas hands every owner a complete, professional, bookable website — designed and branded to them."},{at:0.12,c:0.14,eye:"Not a brochure",h:"A living booking engine",p:"Customers land, browse the real fleet and book — this isn't a dead brochure site."},{at:0.26,c:0.3,eye:"Browse & price",h:"Real assets, real prices",p:"Every asset with a live price from the owner's money rules — pick dates, add extras, see the total."},{at:0.38,c:0.44,eye:"The whole lifecycle",h:"Deposit + e-sign, at 2am",p:"Pay a deposit, sign the contract — the entire booking lifecycle runs on their own site while they sleep."},{at:0.52,c:0.55,eye:"It's live",h:"And it's measured",p:"Real visitors, booking requests and conversion — the owner sees exactly how the site performs."},{at:0.66,c:0.67,eye:"Your own domain",h:"Their web address",p:"Connect a custom domain so the site lives at their business's address — not a generic one."},{at:0.8,c:0.85,eye:"Make it theirs",h:"Brand, or one-of-one",p:"Their logo, colors, fonts and copy — or have Atlas design a cinematic one-of-one site."},{at:0.92,c:0.96,eye:"The affiliate wow",h:"Then hit Publish",p:"\"A site that books and takes payment 24/7 — that a developer would charge thousands for.\" Included."}]},
+    {n:10,title:"Live map & GPS",audio:"a10.mp3",captions:CAP10,kind:"phone",ph:{full:"t10-full.jpg",fullW:764,fullH:1360,topbar:"t10-top.png",nav:"t10-nav.png"},beats:[{at:0.0,c:0.02,eye:"Live map",h:"Every asset, in real time",p:"Live GPS for cars, boats, trailers and equipment — right inside Atlas."},{at:0.14,c:0.18,eye:"Real positions",h:"Nothing simulated",p:"Live positions from real trackers — and if none is connected, it says so honestly."},{at:0.32,c:0.52,eye:"One-tap sync",h:"Works with what they have",p:"Bouncie, Samsara, Geotab, Motive and more — no ripping out paid-for hardware."},{at:0.52,c:0.8,eye:"Universal connector",h:"42+ providers",p:"A universal connector pulls live location from almost any other GPS platform."},{at:0.74,c:0.18,eye:"The affiliate angle",h:"Seals the right deal",p:"For anyone renting vehicles or pricey gear: \"you'll always know where everything is.\""}]},
+    {n:11,title:"Analytics & P&L",audio:"a11.mp3",captions:CAP11,kind:"phone",ph:{full:"t11-full.jpg",fullW:764,fullH:3835,topbar:"t11-top.png",nav:"t11-nav.png"},beats:[{at:0.0,c:0.02,eye:"Analytics",h:"The honest picture",p:"The deep, complete financial truth — where Atlas becomes what owners run on."},{at:0.12,c:0.2,eye:"Forecast",h:"Where it's headed",p:"Atlas projects the business from its real trailing history — not just the past."},{at:0.28,c:0.26,eye:"Money Center",h:"Income and expenses",p:"Revenue in, costs out, logged in one place — fuel, repairs, insurance, supplies."},{at:0.44,c:0.42,eye:"Profit & Loss",h:"What they really make",p:"A real P&L after costs — this month, this year, last 12 months or all time."},{at:0.6,c:0.6,eye:"Per-asset P&L",h:"Which assets earn",p:"Down to each asset type — the champion earners and the quiet money-losers."},{at:0.74,c:0.82,eye:"Trends & tax",h:"Reports in a few taps",p:"A 12-month profit trend, utilization, and tax documents instead of a shoebox."},{at:0.88,c:0.02,eye:"The affiliate angle",h:"Respects their business",p:"\"It shows your real profit, asset by asset, and does your tax reports\" — that lands."}]},
+    {n:12,title:"Extras & plans",audio:"a12.mp3",captions:CAP12,kind:"phone",ph:{full:"t12-full.jpg",fullW:764,fullH:1534,topbar:"t12-top.png",nav:"t12-nav.png"},beats:[{at:0.0,c:0.04,eye:"Extras & add-ons",h:"How Atlas is built",p:"One tab shows an owner their plan, their live usage, and everything they can add."},{at:0.14,c:0.1,eye:"Current plan",h:"Tiers that scale",p:"From a starter plan to large multi-location fleets — the plan grows as the business grows."},{at:0.33,c:0.22,eye:"Live usage",h:"No surprises",p:"Meters show exactly how much of the plan is used — and owners buy more of anything without switching plans."},{at:0.48,c:0.45,eye:"Credits & add-ons",h:"Power the AI",p:"Credits fuel the premium AI features in the next chapter — top up anytime, no new plan needed."},{at:0.61,c:0.58,eye:"Affiliate mindset",h:"Don't sell the price",p:"Prices change — always point owners to live pricing. Sell the shape: affordable to start, scales fairly."},{at:0.79,c:0.69,eye:"The value frame",h:"One bill, not five",p:"For most owners Atlas replaces the booking app, payments, website, contracts and tracking combined."},{at:0.92,c:0.86,eye:"Make it concrete",h:"The value conversation",p:"Add up what they already pay across tools — Atlas often costs less, and does all of it better."}]},
+    {n:13,title:"Team & roles",audio:"a13.mp3",captions:CAP13,kind:"phone",ph:{full:"t13-full.jpg",fullW:764,fullH:1483,topbar:"t13-top.png",nav:"t13-nav.png"},beats:[{at:0.0,c:0.03,eye:"Team & roles",h:"Control who sees what",p:"The moment an owner hires help, they decide exactly who can see and do what."},{at:0.12,c:0.15,eye:"Invite by email",h:"Their own secure login",p:"A teammate joins by email with their own login — no shared passwords, no keys to everything."},{at:0.26,c:0.24,eye:"Role presets",h:"Don't build from scratch",p:"Start from a sensible preset — manager, operations, front desk — then fine-tune."},{at:0.4,c:0.4,eye:"Can see",h:"Only the right areas",p:"Pick exactly which parts each person can even open — fleet, bookings, customers, analytics."},{at:0.56,c:0.68,eye:"Can do",h:"And what they can touch",p:"Separately, what each person can do — take bookings, yes; change pricing or see billing, no."},{at:0.72,c:0.85,eye:"Owner keeps control",h:"The money stays private",p:"Pricing, financials and billing stay with the owner and trusted managers — not every hire."},{at:0.88,c:0.96,eye:"The affiliate angle",h:"\"Give them only what they need\"",p:"For the owner afraid to hand off: each person gets exactly the access they need, nothing more."}]},
+    {n:14,title:"Atlas.io AI & Council",audio:"a14.mp3",captions:CAP14,kind:"scenes",scenes:titleCard(14,"Atlas.io <span class=\"g\">AI</span> &amp; Council","An AI that knows the business, takes action and finds money left on the table.",["Ask anything","Takes actions","Revenue optimizer","The Council","Credits"])},
+    {n:15,title:"Settings & the pitch",audio:"a15.mp3",captions:CAP15,kind:"scenes",scenes:titleCard(15,"Settings &amp; <span class=\"g\">the pitch</span>","Where the owner makes Atlas unmistakably theirs, plus the full-tour recap.",["Branding","Messaging","Integrations","Security","Plan & billing","The pitch"])},
+  ];
+
+  var audio=$("audio"), cur=-1, capTimes=[], curCap=-1, lastBeat=-1;
+
+  function fmt(s){ if(!isFinite(s)||s<0)s=0; var m=Math.floor(s/60),x=Math.floor(s%60); return m+":"+(x<10?"0":"")+x; }
+
+  function buildChapterList(){
+    var box=$("chapters"); box.innerHTML="";
+    CHAPTERS.forEach(function(c,i){
+      var live=!!c.ready;
+      var el=document.createElement(live?"button":"div");
+      el.className="ch"+(live?"":" lock");
+      el.innerHTML='<span class="num">'+c.n+'</span><div class="cmeta"><div class="cname">'+c.title+'</div>'+
+        '<div class="cstat">'+(live?'<span class="dot"></span><span class="live">Live &middot; Bella voiceover</span>':'Generates on approval')+'</div></div>';
+      if(live){ el.addEventListener("click",function(){ load(i,true); }); }
+      box.appendChild(el);
+    });
+  }
+  function markActive(){ var it=$("chapters").children; for(var i=0;i<it.length;i++) it[i].classList.toggle("active",i===cur); }
+
+  function renderScenes(c){
+    var host=$("scenes"); host.innerHTML="";
+    if(c.kind==="phone"){ if(c.ph){PH=c.ph;} host.innerHTML=phoneHTML(c); startPhone(); return; }
+    c.scenes.forEach(function(s){ var d=document.createElement("div"); d.className="scene"; d.dataset.t=s.t; d.innerHTML=s.h; host.appendChild(d); });
+  }
+
+  function computeCapTimes(){
+    var c=CHAPTERS[cur], dur=audio.duration||0, caps=c.captions||[];
+    var total=0, lens=caps.map(function(t){var L=t.length+6; total+=L; return L;});
+    var acc=0; capTimes=lens.map(function(L){ var st=(acc/total)*dur; acc+=L; return st; });
+  }
+
+  /* ----- phone continuous-scroll engine ----- */
+  var phRAF=null, phCur=0, phTargetC=0.045;
+  function phoneGeom(){
+    var vp=$("phvp"); if(!vp) return null;
+    var r=vp.getBoundingClientRect(); if(r.width<2) return null;
+    var displayH=r.width*PH.fullH/PH.fullW;
+    return {vpH:r.height, maxScroll:Math.max(0,displayH-r.height), displayH:displayH};
+  }
+  function phDesired(){
+    var g=phoneGeom(); if(!g) return phCur;
+    return Math.max(0, Math.min(g.maxScroll, phTargetC*g.displayH - g.vpH/2));
+  }
+  function phoneTick(){
+    var img=$("phimg"); if(!img){ phRAF=null; return; }
+    var des=phDesired();
+    if(REDUCE){ phCur=des; } else { phCur += (des-phCur)*0.075; if(Math.abs(des-phCur)<0.4) phCur=des; }
+    img.style.transform="translateY("+(-phCur)+"px)";
+    phRAF=requestAnimationFrame(phoneTick);
+  }
+  function startPhone(){ phTargetC=0.045; var d=phDesired(); phCur=d; if(!phRAF) phRAF=requestAnimationFrame(phoneTick); }
+  function stopPhone(){ if(phRAF){ cancelAnimationFrame(phRAF); phRAF=null; } }
+
+  function updateBeat(b,idx){
+    var box=$("beatbox"); if(box){
+      box.classList.remove("in"); void box.offsetWidth;
+      box.querySelector(".eye").textContent=b.eye; box.querySelector(".bh").textContent=b.h; box.querySelector(".bp").textContent=b.p;
+      box.classList.add("in");
+    }
+    var dots=$("beatdots"); if(dots){ var ii=dots.children; for(var k=0;k<ii.length;k++) ii[k].classList.toggle("on",k===idx); }
+  }
+
+  function setScene(frac){
+    var c=CHAPTERS[cur];
+    if(c.kind==="phone"){
+      var film=$("film2"); if(film) film.classList.add("on");
+      var b=c.beats, bi=0; for(var i=0;i<b.length;i++){ if(frac>=b[i].at) bi=i; }
+      phTargetC=b[bi].c;
+      if(bi!==lastBeat){ lastBeat=bi; updateBeat(b[bi],bi); }
+      return;
+    }
+    var scenes=$("scenes").children, idx=0;
+    for(var j=0;j<scenes.length;j++){ if(frac>=parseFloat(scenes[j].dataset.t)) idx=j; }
+    for(var k=0;k<scenes.length;k++) scenes[k].classList.toggle("on",k===idx);
+  }
+
+  function setCaption(tsec){
+    var idx=-1; for(var i=0;i<capTimes.length;i++){ if(tsec>=capTimes[i]) idx=i; }
+    if(idx!==curCap){
+      curCap=idx; var el=$("caption");
+      if(idx<0){ el.classList.remove("show"); return; }
+      el.classList.remove("show");
+      requestAnimationFrame(function(){ el.textContent=CHAPTERS[cur].captions[idx]; el.classList.add("show"); });
+    }
+  }
+
+  function load(i,autoplay){
+    if(i<0||i>=CHAPTERS.length||!CHAPTERS[i].ready) return;
+    stopPhone();
+    cur=i; curCap=-1; capTimes=[]; lastBeat=-1;
+    markActive(); renderScenes(CHAPTERS[i]);
+    $("caption").classList.remove("show"); $("caption").textContent="";
+    audio.src=CHAPTERS[i].audio; audio.load();
+    setScene(0);
+    if(autoplay){ audio.play().catch(function(){}); }
+  }
+
+  audio.addEventListener("loadedmetadata",function(){ computeCapTimes(); $("time").textContent="0:00 / "+fmt(audio.duration); });
+  audio.addEventListener("timeupdate",function(){
+    var d=audio.duration||0, t=audio.currentTime, f=d?t/d:0;
+    $("fill").style.width=(f*100)+"%";
+    $("time").textContent=fmt(t)+" / "+fmt(d);
+    setScene(f); setCaption(t);
+  });
+  function setPlayIcon(p){ $("ppi").innerHTML = p ? '<path d="M7 5h4v14H7zM13 5h4v14h-4z"/>' : '<path d="M8 5v14l11-7z"/>'; $("bigplay").classList.toggle("hide",p); }
+  audio.addEventListener("play",function(){ setPlayIcon(true); });
+  audio.addEventListener("pause",function(){ setPlayIcon(false); });
+  audio.addEventListener("ended",function(){ setPlayIcon(false); var nx=cur+1; if(nx<CHAPTERS.length && CHAPTERS[nx].ready){ load(nx,true); } });
+
+  function toggle(){ if(audio.paused) audio.play().catch(function(){}); else audio.pause(); }
+  $("pp").addEventListener("click",toggle);
+  $("bigplay").addEventListener("click",toggle);
+  $("prev").addEventListener("click",function(){ var p=cur-1; while(p>=0&&!CHAPTERS[p].ready)p--; if(p>=0)load(p,true); });
+  $("next").addEventListener("click",function(){ var nx=cur+1; while(nx<CHAPTERS.length&&!CHAPTERS[nx].ready)nx++; if(nx<CHAPTERS.length)load(nx,true); });
+  $("scrub").addEventListener("click",function(e){ var r=this.getBoundingClientRect(); var f=(e.clientX-r.left)/r.width; if(audio.duration) audio.currentTime=Math.max(0,Math.min(1,f))*audio.duration; });
+  document.addEventListener("keydown",function(e){ if(e.code==="Space"){ e.preventDefault(); toggle(); } });
+
+  var ccOn=true; try{ ccOn = localStorage.getItem("atlasCC")!=="0"; }catch(e){}
+  function applyCC(){ var w=$("capwrap"), b=$("cc"); w.classList.toggle("off",!ccOn); b.classList.toggle("off",!ccOn); b.setAttribute("aria-pressed",ccOn?"true":"false"); }
+  $("cc").addEventListener("click",function(){ ccOn=!ccOn; try{localStorage.setItem("atlasCC",ccOn?"1":"0");}catch(e){} applyCC(); });
+  applyCC();
+
+  $("note").innerHTML='<b>This is the real experience.</b> Every chapter is scripted with the Bella voiceover and synced captions (tap <b>CC</b> to hide them). Chapters light up automatically as each voiceover renders; Chapter 2 shows the real Atlas app inside a phone, and chapters 3-15 upgrade from these title cards to the same real-app tour once approved. Press play, or pick a chapter below.';
+
+  function probeReady(cb){fetch("manifest.json",{cache:"no-store"}).then(function(r){return r.ok?r.json():[];}).catch(function(){return [];}).then(function(list){var set={};(list||[]).forEach(function(f){set[f]=1;});CHAPTERS.forEach(function(c){c.ready=!!(c.audio&&set[c.audio]);});cb();});}
+  function showStatic(i){ stopPhone(); cur=i; curCap=-1; capTimes=[]; lastBeat=-1; markActive(); renderScenes(CHAPTERS[i]); setScene(0); $("time").textContent="0:00 / 0:00"; }
+  probeReady(function(){ buildChapterList(); var fi=-1; for(var i=0;i<CHAPTERS.length;i++){ if(CHAPTERS[i].ready){ fi=i; break; } } if(fi>=0) load(fi,false); else showStatic(0); });
+})();
+</script>
+</body>
+</html>
