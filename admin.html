@@ -1458,12 +1458,21 @@ function delMember(tid){
 /* ===== #30f: owner fix for a stuck / 522 custom domain -- re-provisions the hostname at our edge (cert + routing). Infra-only: never touches the tenant's bookings/business data. ===== */
 function fixMemberDomain(tid){ var L=DATA.members||[], m=null; for(var i=0;i<L.length;i++){ if(L[i].tenant_id===tid){ m=L[i]; break; } } if(!m) return;
   var dom=m.custom_domain||''; if(!dom){ toast('No custom domain on this account'); return; }
-  if(!confirm('Re-provision '+dom+' at the edge?\n\nThis rebuilds the certificate and routing for this domain (fixes a stuck / 522 custom domain). The site may be briefly unavailable while the certificate re-issues (about 15 minutes), then it reconnects automatically.')) return;
-  toast('Re-provisioning '+dom+'...');
-  api('/api/admin/domain/reprovision',{method:'POST',body:{tenant_id:tid,domain:dom}}).then(function(res){ var j=res.json||{};
-    if(res.status===200&&j.ok){ toast(j.message||('Re-provisioning '+dom)); }
-    else { toast(j.error||'Could not re-provision that domain'); }
-  }).catch(function(){ toast('Network error re-provisioning domain'); });
+  if(!confirm('Fix '+dom+' at the edge?\n\nThis checks + re-asserts the Cloudflare fallback origin (the zone-level setting every custom domain routes through), shows you its status, then rebuilds this domain certificate + routing. The site may be briefly unavailable while the cert re-issues, then it reconnects automatically.')) return;
+  toast('Checking edge routing for '+dom+'...');
+  api('/api/admin/domain/edge-diag',{method:'POST',body:{domain:dom,fix:true}}).then(function(res){ var j=res.json||{};
+    if(!(res.status>=200&&res.status<300&&j.ok)){ alert('Could not read edge diagnostics: '+((j&&j.error)||('HTTP '+res.status))); return; }
+    var fo=j.fallbackOrigin||{}, foA=j.fallbackOriginAfter||null, lines=[];
+    lines.push('Edge diagnostics for '+dom); lines.push('SAAS target (expected origin): '+(j.saasTarget||'?'));
+    lines.push(''); lines.push('Fallback origin: '+(fo.origin||'(NONE SET)')+'   status: '+(fo.status||'?'));
+    if('fixApplied' in j){ lines.push('Re-assert fallback origin -> '+(j.fixApplied?'OK':'FAILED')); if(!j.fixApplied) lines.push('  (the API token likely cannot set it -- fix it in the Cloudflare dashboard: SSL/TLS > Custom Hostnames > Fallback Origin -> set to '+(j.saasTarget||'saas.atlasrental.io')+', Save)'); if(j.fixErrors) lines.push('  errors: '+JSON.stringify(j.fixErrors).slice(0,180)); if(foA) lines.push('Fallback origin now: '+(foA.origin||'(none)')+'   status: '+(foA.status||'?')); }
+    if(j.hostname&&j.hostname.www){ var w=j.hostname.www; lines.push(''); lines.push('Hostname www.'+dom+': found='+(!!w.found)+' status='+(w.status||'?')+' ssl='+(w.ssl||'?')); }
+    if(j.origin&&('customOrigin' in j.origin)){ lines.push('Per-hostname origin override: '+(j.origin.customOrigin||'(none -- routes via the zone fallback above, correct)')); if(j.origin.customOrigin) lines.push('  ^^ THIS stale override is the 522 cause -- the rebuild below clears it.'); }
+    lines.push(''); lines.push('Next: rebuilding the hostname so it picks up the fallback origin. Watch the site for ~1-15 min.');
+    alert(lines.join('\n'));
+    toast('Re-provisioning '+dom+'...');
+    api('/api/admin/domain/reprovision',{method:'POST',body:{tenant_id:tid,domain:dom}}).then(function(r2){ var j2=r2.json||{}; toast((r2.status===200&&j2.ok)?(j2.message||('Re-provisioning '+dom)):((j2.error)||'Could not re-provision')); }).catch(function(){ toast('Network error re-provisioning'); });
+  }).catch(function(){ toast('Network error running edge diagnostics'); });
 }
 /* ================= grant / comp ================= */
 var _grant = {id:null, action:'tier', tier:'pro', credits:500, days:7, webGrant:true};
@@ -1537,7 +1546,7 @@ $('scrim').addEventListener('click', function(e){ if(e.target===$('scrim')) clos
 /* ================= AI Command Center ================= */
 var _xI='<svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
 function _mdLite(s){ return esc(s).replace(/\n{2,}/g,'<br><br>').replace(/\n/g,'<br>').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/(Do this first:)/i,'<b style="color:var(--gold2)">$1</b>'); }
-var ATLAS_EXPECT_BUILD='2026.11.30f';
+var ATLAS_EXPECT_BUILD='2026.11.30g';
 function renderBuildBanner(){ var el=$('buildBanner'); if(!el) return; var c=DATA.aiCfg||{}; if(c.build===ATLAS_EXPECT_BUILD){ el.innerHTML=''; return; } if(!c.build){ el.innerHTML='<div style="background:rgba(224,180,80,.12);border:1px solid rgba(224,180,80,.5);border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:13px;color:#d0a53f">Your live worker is <b>out of date</b>. Competitor delete, Deep-read, Generate-brief and the newest features will not work until you paste the latest <b>worker.js</b> into Cloudflare, then reload this page.</div>'; return; } el.innerHTML='<div style="background:rgba(224,180,80,.10);border:1px solid rgba(224,180,80,.4);border-radius:10px;padding:9px 14px;margin-bottom:14px;font-size:12.5px;color:#d0a53f">Live worker build <b>'+esc(c.build)+'</b>; this dashboard expects <b>'+ATLAS_EXPECT_BUILD+'</b>. Paste the latest worker.js to update.</div>'; }
 /* ===== Atlas Counsel: what deserves your attention today ===== */
 function loadCounsel(){ return api('/api/admin/counsel').then(function(r){ if(r.status===404){ DATA.counsel={needsDeploy:true}; } else { DATA.counsel=r.json||{}; } renderCounsel(); }).catch(function(){ var el=$('cxBody'); if(el) el.innerHTML='<div class="mut">Could not reach the platform.</div>'; }); }
