@@ -3265,8 +3265,9 @@ const Atlas = (function(){
     }
     var _mkey=(function(){ var d=new Date(); return d.getFullYear()+'-'+(d.getMonth()+1); })();   // fix: monthly allowance was cumulative-forever -> reset the counter when the month rolls over so the cap renews
     if(cm.sentMonth!==_mkey){ cm.sentThisMonth=0; if(cm.sms) cm.sms.sentThisMonth=0; cm.sentMonth=_mkey; }
-    var plan=EMAIL_PLANS.filter(function(p){return p.id===cm.plan;})[0]||EMAIL_PLANS[0];
-    if(emailN && cm.sentThisMonth+emailN>plan.cap){ toast('That would pass your '+plan.name+' email limit ('+plan.cap.toLocaleString()+'/mo). Upgrade to send.'); openEmailPlans(); return; }
+    /* T15: gate on the authoritative tier allowance + non-expiring top-ups (_emailMeter), not the legacy Free-500 EMAIL_PLANS table (which blocked paid/comp tenants at 500) */
+    var _gm=_emailMeter(), _gt=_curTier();
+    if(emailN && _gm.allowance!==Infinity && emailN>((_gm.remaining)||0)){ toast('That would pass your email allowance ('+(((_gt&&typeof _gt.emails==='number'&&_gt.emails!==Infinity)?_gt.emails:_gm.allowance)||0).toLocaleString()+'/mo on '+((_gt&&_gt.name)||'your plan')+'). Buy more to send.'); if(typeof openEmailPacks==='function'){ openEmailPacks(); } return; }
     // ---- what will ACTUALLY send this campaign: EMAIL (client list) and/or SMS (worker-derived consented list) ----
     var _live=(typeof ATLAS_BACKEND!=='undefined' && ATLAS_BACKEND && _apiCsrf);
     var doEmail = emailN>0;                                   // email recipients minus opt-outs
@@ -10647,6 +10648,20 @@ const Atlas = (function(){
           <div style="display:flex;align-items:center;gap:8px;margin-top:9px"><input type="color" value="${esc(S.brand.color||'#0f172a')}" oninput="Atlas.setBrandColor(this.value)" title="Custom color" style="width:44px;height:36px;padding:0;border:1px solid var(--line);border-radius:9px;background:none;cursor:pointer"><input type="text" class="input" value="${esc(S.brand.color||'')}" maxlength="7" placeholder="#RRGGBB" oninput="Atlas.setBrandColorHex(this.value)" spellcheck="false" style="width:120px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;text-transform:uppercase"><span class="desc" style="margin:0">Any color &mdash; type a hex or use the picker.</span></div></div>
         <div class="field" style="margin:0"><label>Logo</label><div class="logo-drop" onclick="document.getElementById('setLogo').click()"><div class="logo-drop__prev">${S.brand.logo?`<img src="${esc(S.brand.logo)}" alt="business logo">`:`<span>${S.brand.initial}</span>`}</div><div><b style="color:var(--ink);font-size:14px">Replace logo</b><div style="font-size:12.5px;color:var(--muted)">PNG or SVG</div></div></div><input type="file" id="setLogo" accept="image/*" class="hidden" onchange="Atlas.setLogo(this)"></div>
       </div>
+      <div class="set-block"><h3>Contact &amp; social</h3><div class="desc">Shown on your public site &mdash; Contact page, home page and About &mdash; and used for search. Leave any blank to hide it.</div>
+        <div class="row2"><div class="field"><label>Public phone</label><input class="input" type="tel" value="${esc((S.brand&&S.brand.phone)||'')}" onchange="Atlas.setBrandContact('phone',this.value)" placeholder="(305) 555-0123"></div>
+        <div class="field"><label>Public email</label><input class="input" type="email" value="${esc((S.brand&&S.brand.email)||'')}" onchange="Atlas.setBrandContact('email',this.value)" placeholder="bookings@yourbusiness.com"></div></div>
+        <div class="field"><label>Street address <span style="color:var(--muted);font-weight:400;font-size:12px">(optional)</span></label><input class="input" value="${esc((S.brand&&S.brand.address)||'')}" onchange="Atlas.setBrandContact('address',this.value)" placeholder="123 Main St, Miami, FL 33139"><div class="desc" style="margin-top:4px">Add this only if you want a full street address on your Contact page. City and ZIP above already cover local search.</div></div>
+        <div class="field"><label>Opening hours</label><input class="input" value="${esc((S.brand&&S.brand.hours)||'')}" onchange="Atlas.setBrandContact('hours',this.value)" placeholder="Mon-Sat 9am-6pm"></div>
+        <div class="field" style="margin:0"><label>Social links <span style="color:var(--muted);font-weight:400;font-size:12px">(full URL or @handle)</span></label>
+          <div class="row2" style="margin-top:2px"><input class="input" value="${esc((S.brand&&S.brand.social&&S.brand.social.instagram)||'')}" onchange="Atlas.setBrandSocial('instagram',this.value)" placeholder="Instagram" aria-label="Instagram">
+          <input class="input" value="${esc((S.brand&&S.brand.social&&S.brand.social.facebook)||'')}" onchange="Atlas.setBrandSocial('facebook',this.value)" placeholder="Facebook" aria-label="Facebook"></div>
+          <div class="row2" style="margin-top:8px"><input class="input" value="${esc((S.brand&&S.brand.social&&S.brand.social.tiktok)||'')}" onchange="Atlas.setBrandSocial('tiktok',this.value)" placeholder="TikTok" aria-label="TikTok">
+          <input class="input" value="${esc((S.brand&&S.brand.social&&S.brand.social.x)||'')}" onchange="Atlas.setBrandSocial('x',this.value)" placeholder="X (Twitter)" aria-label="X"></div>
+          <div class="row2" style="margin-top:8px"><input class="input" value="${esc((S.brand&&S.brand.social&&S.brand.social.youtube)||'')}" onchange="Atlas.setBrandSocial('youtube',this.value)" placeholder="YouTube" aria-label="YouTube">
+          <input class="input" value="${esc((S.brand&&S.brand.social&&S.brand.social.linkedin)||'')}" onchange="Atlas.setBrandSocial('linkedin',this.value)" placeholder="LinkedIn" aria-label="LinkedIn"></div>
+        </div>
+      </div>
       <div class="set-block"><h3>External links</h3><div class="desc">Optional. If you already run your own website or customer portal outside Atlas, add them here &mdash; Atlas links out to these instead of its built-in pages.</div>
         <div class="field"><label>Your live website URL</label><input class="input" value="${esc((S.brand&&S.brand.externalSite)||'')}" onchange="Atlas.S().brand.externalSite=this.value.trim();Atlas.save2();Atlas.renderSet()" placeholder="https://yourbusiness.com">${(S.brand&&/^https?:\/\//i.test(S.brand.externalSite||''))?`<a class="btn btn--ghost btn--sm" href="${esc(S.brand.externalSite)}" target="_blank" rel="noopener noreferrer" style="margin-top:8px;display:inline-block">Open my website</a>`:''}</div>
         <div class="field" style="margin:0"><label>Your customer portal URL</label><input class="input" value="${esc((S.brand&&S.brand.externalPortal)||'')}" onchange="Atlas.S().brand.externalPortal=this.value.trim();Atlas.save2();Atlas.renderSet()" placeholder="https://yourbusiness.com/portal"><div class="desc" style="margin-top:4px">When set, &ldquo;Preview portal&rdquo; and your portal link open your own portal.</div>${(S.brand&&/^https?:\/\//i.test(S.brand.externalPortal||''))?`<a class="btn btn--ghost btn--sm" href="${esc(S.brand.externalPortal)}" target="_blank" rel="noopener noreferrer" style="margin-top:8px;display:inline-block">Open my portal</a>`:''}</div>
@@ -10877,8 +10892,14 @@ const Atlas = (function(){
       // transient _pendingResend once (only while empty + not yet connected) so the owner can Connect & test to move it
       // off S.comms; a successful connect deletes cm.resendKey. Never copy it back the other way.
       if(!cm.resendConnected && cm.resendKey && !_pendingResend){ _pendingResend=cm.resendKey; }
-      var plan=EMAIL_PLANS.filter(function(p){return p.id===cm.plan;})[0]||EMAIL_PLANS[0];
-      var sub=(S.brand.subdomain||'yourcompany'); var usage=Math.min(100,Math.round(cm.sentThisMonth/Math.max(1,plan.cap)*100));
+      var sub=(S.brand.subdomain||'yourcompany');
+      /* T15: email allowance is tier-based + non-expiring top-ups (authoritative _emailMeter), never the legacy Free-500 EMAIL_PLANS table -- stays honest for paid/comp/unlimited tiers and after a usage top-up */
+      var _em=_emailMeter(), _emT=_curTier(), _emUnlim=(_em.allowance===Infinity);
+      var _emAllow=_emUnlim?0:(((_emT&&typeof _emT.emails==='number'&&_emT.emails!==Infinity)?_emT.emails:_em.allowance)||0);
+      var _emRem=_emUnlim?0:((_em.remaining)||0), _emUsed=_emUnlim?0:Math.max(0,(_em.used)||0);
+      var _emPct=_emUnlim?100:Math.min(100,Math.round(_emUsed/Math.max(1,_emAllow)*100));
+      var _emAddon=(_em.addon>0)?(' &middot; +'+_em.addon.toLocaleString()+' add-on'):'';
+      var _emPur=(_em.purchased>0)?(' &middot; '+_em.purchased.toLocaleString()+' top-up left'):'';
       var html='<div class="set-block" style="border-color:var(--brand)"><h3>Booking alerts to you</h3><div class="desc">Get pinged the instant a booking comes in &mdash; on this device, even when your dashboard is closed. Works on your phone and your computer.</div>'
         +'<div class="auto-row" id="pushRow" style="display:none"><label class="switch"><input type="checkbox" id="pushToggle" onchange="Atlas.togglePush(this.checked)"><span class="switch__t"></span></label><div style="flex:1;min-width:0"><b style="color:var(--ink);font-size:14px">Push on this device</b><div style="font-size:12.5px;color:var(--muted)" id="pushHint">A new booking or sale reaches you even when the dashboard is closed. Tap and allow notifications when your browser asks.</div></div></div>'
         +'<div id="pushUnavail" class="bk-lenhint" style="margin:0;display:none">Push is not available in this browser &mdash; open your dashboard in Chrome, Edge, Firefox or Safari (or add it to your phone\'s home screen) to turn it on. Your booking emails still arrive.</div>'
@@ -10896,9 +10917,9 @@ const Atlas = (function(){
         +'</div>'
         +'<div class="field"><label>Your inbox (replies + anything received forward here)</label><input class="input" type="email" value="'+esc(cm.replyTo)+'" placeholder="you@yourbusiness.com" onchange="Atlas.setCommsField(\'replyTo\',this.value)"></div>'
         +'<label class="cfg-check"><input type="checkbox" '+(cm.inboundForward?'checked':'')+' onchange="Atlas.setCommsField(\'inboundForward\',this.checked)">Forward replies and inbound email to my inbox</label>'
-        +'<div class="usage-box"><div style="display:flex;justify-content:space-between;align-items:baseline"><b style="color:var(--ink);font-size:14px">'+plan.name+' &middot; '+cm.sentThisMonth.toLocaleString()+' / '+plan.cap.toLocaleString()+' emails this month</b><span class="link" style="cursor:pointer" onclick="Atlas.openEmailPlans()">Change plan</span></div>'
-          +'<div class="bar" style="margin-top:8px"><i style="width:'+usage+'%"></i></div>'
-          +'<div style="font-size:12px;color:var(--muted);margin-top:7px">'+(plan.price?('$'+plan.price+'/mo'):'Free')+' &middot; '+Math.max(0,plan.cap-cm.sentThisMonth).toLocaleString()+' left this month</div></div>'
+        +'<div class="usage-box"><div style="display:flex;justify-content:space-between;align-items:baseline"><b style="color:var(--ink);font-size:14px">'+(_emUnlim?('Unlimited emails &middot; included with '+esc(_emT.name)):(esc(_emT.name)+' &middot; '+_emRem.toLocaleString()+' of '+_emAllow.toLocaleString()+' emails left this month'))+'</b>'+(_emUnlim?'':'<span class="link" style="cursor:pointer" onclick="Atlas.openEmailPacks()">Buy emails</span>')+'</div>'
+          +(_emUnlim?'':('<div class="bar" style="margin-top:8px"><i style="width:'+_emPct+'%"></i></div>'))
+          +'<div style="font-size:12px;color:var(--muted);margin-top:7px">'+(_emUnlim?('Unlimited on your '+esc(_emT.name)+' plan'):(_emRem.toLocaleString()+' left &middot; '+_emAllow.toLocaleString()+'/mo on '+esc(_emT.name)+_emAddon+_emPur))+'</div></div>'
         +'<button class="btn btn--ghost btn--sm" style="margin-top:12px" onclick="Atlas.sendTestEmail(\'setup\')">Send myself a test email</button>';
       } else {
         html+='<div class="field" style="margin-top:14px"><label>Resend API key</label><input class="input mono" type="password" autocomplete="off" value="'+esc(_pendingResend)+'" placeholder="re_..." onchange="Atlas.setPendingResend(this.value)"></div>'
@@ -14809,7 +14830,14 @@ const Atlas = (function(){
   function _webCopyTemplate(w){
     w.headline='Rent with '+S.brand.name;
     w.tagline='Premium '+_adNouns()+', booked online in minutes.';
-    w.about=S.brand.name+' offers '+DATA.assets.length+' '+(DATA.assets.length===1?_adNoun():_adNouns())+' with transparent pricing and instant online booking. Reserve yours today.';
+    /* T14: a RICH, grounded starter (mirrors the worker _aboutText) instead of the old dry one-liner. The live site
+       regenerates this dynamically from current settings (the worker treats this machine-written seed as not-authored),
+       so the asset count / city never go stale; the owner can still type their own About to override it. */
+    var _gWho=S.brand.name||'We', _gBiz=!!(S.brand&&S.brand.name), _gPl=_adNouns(), _gNoun=_adNoun(), _gN=DATA.assets.length, _gCity=((S.brand&&S.brand.city)||'').trim(), _gWhere=_gCity?(_gCity+' '):'';
+    w.about=_gWho+(_gBiz?' is your ':' are your ')+_gWhere+'destination for '+_gPl+'. '
+      +'Browse '+(_gN?(_gN+' '+(_gN===1?_gNoun:_gPl)):('our '+_gPl))+', each listed with photos, specs and live, up-front pricing, so you know exactly what you are getting and what it costs. '
+      +'Booking takes minutes: choose your '+_gNoun+', pick your dates, check live availability, and see your exact total before you reserve. '
+      +'After you book, you get a private link to review and e-sign your agreement, add extras, and pay securely, all in one place.';
   }
   function _buildWebsiteFinish(w,msg){ w.built=true; w.domain.mode='sub'; w.domain.status='live'; save(); renderWebsite(); toast(msg); }
   // Flag-ON path: try the live LLM, but ALWAYS seed the template first so a slow / failed / empty AI call leaves the
@@ -17551,12 +17579,16 @@ body footer>div{color:var(--at-mut)!important}
   function setBrandColor(c){if(!_canMod('settings'))return;S.brand.color=c;save();applyBrand();renderSet();buildApp();}
   function setBrandColorHex(v){if(!_canMod('settings'))return;var h=_normHex(v);if(h){S.brand.color=h;save();applyBrand();buildApp();}}   // no renderSet() -> keeps the hex field focused while typing
   function setLogo(inp){if(!_canMod('settings'))return;const f=inp.files[0];if(!f)return;const r=new FileReader();r.onload=e=>{S.brand.logo=e.target.result;save();buildApp();renderSet();toast('Logo updated');};r.readAsDataURL(f);}
-  // Business hours / phone / contact email -- no dedicated Settings field exists for these yet, so these three
-  // tiny setters exist mainly so Atlas.io (AIO_ACTIONS profile.setHours/setPhone/setEmail) has a real setter to
-  // call, matching the setBrandName pattern. Self-gated (RBAC) since nothing else guards them today.
+  /* Business hours / phone / contact email / street address + social links. These back BOTH the AIO_ACTIONS
+     (profile.setHours/setPhone/setEmail) and the dedicated Settings > Branding "Contact & social" fields (T12).
+     Self-gated (RBAC). The public site (contact page, home contact, about, SEO) reads these via the worker's
+     _seoLoc(), so they surface on the tenant's live site. setBrandContact/setBrandSocial use save2() (no settings
+     re-render) so a form field keeps focus while the owner tabs between inputs. */
   function setBrandHours(v){ if(!_canMod('settings'))return; S.brand=S.brand||{}; S.brand.hours=String(v||'').slice(0,120); save(); try{buildSettings();}catch(e){} }
   function setBrandPhone(v){ if(!_canMod('settings'))return; S.brand=S.brand||{}; S.brand.phone=String(v||'').slice(0,40); save(); try{buildSettings();}catch(e){} }
   function setBrandEmail(v){ if(!_canMod('settings'))return; S.brand=S.brand||{}; S.brand.email=String(v||'').slice(0,254); save(); try{buildSettings();}catch(e){} }
+  function setBrandContact(k,v){ if(!_canMod('settings'))return; S.brand=S.brand||{}; var _k=String(k), _v=String(v||'').trim(); if(_k==='phone')_v=_v.slice(0,40); else if(_k==='email')_v=_v.slice(0,254); else if(_k==='hours')_v=_v.slice(0,120); else if(_k==='address')_v=_v.slice(0,160); else return; S.brand[_k]=_v; save2(); }
+  function setBrandSocial(k,v){ if(!_canMod('settings'))return; S.brand=S.brand||{}; S.brand.social=S.brand.social||{}; if(['instagram','facebook','tiktok','x','youtube','linkedin'].indexOf(String(k))<0)return; S.brand.social[String(k)]=String(v||'').trim().slice(0,200); save2(); }
 
   function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
   function _jsAttr(x){ return esc(String(x==null?'':x).replace(/\\/g,'\\\\').replace(/'/g,"\\'")); }   /* re-audit LOW: correct escape for a JS single-quoted string inside a double-quoted HTML attribute -- JS-escape (backslash, quote) FIRST, then HTML-escape, so a quote survives HTML-decoding as an ESCAPED quote. Replaces the broken esc(X).replace(/'/g,...) idiom (esc turned the quote into &#39; first, leaving the replace dead so a quote could break out of onclick). */
@@ -17709,7 +17741,7 @@ body footer>div{color:var(--at-mut)!important}
     playFilm,closeFilm,filmMute,filmSeek,filmTapStop,
     openDreaming,dreamToggle,dreamConnect,dreamSaveConn,dreamDisconnect,dreamLaunch,dreamOutreach,dreamSend,setupAssistant,_suGoal,_suPhoto,_obAssetPhoto,_obAddAsset,_obDelAsset,_obFbPick,profileSet,profileRate,profileUsage,profileFuel,profileDeposit,profileDepositToggle,setupFinish,
     finish,go,goSettings,setTab,renderSet,openAio,closeAio,openNotifications,aioSend,aioAsk,aioApply,aioUndo,aioCancel,aioBundleApply,aioBundleCancel,aioDiagnose,aioFix,aioWriteCopy,dismissQuicks,toggleCouncil,toast,copyPortal,referCopy,openModal,closeModal,
-    setBrandName,setBizTz,setBrandColor,setBrandColorHex,setLogo,renderSetSoft,toggleRule,setRule,removeRule,addRule,setSmartPricing,spAddSeason,spSetSeason,spRmSeason,obRefresh,setField,revOptApply,revOptAsk,setAutoPrice,autoPriceRevertAll,autoPriceRevertOne,
+    setBrandName,setBizTz,setBrandColor,setBrandColorHex,setBrandContact,setBrandSocial,setLogo,renderSetSoft,toggleRule,setRule,removeRule,addRule,setSmartPricing,spAddSeason,spSetSeason,spRmSeason,obRefresh,setField,revOptApply,revOptAsk,setAutoPrice,autoPriceRevertAll,autoPriceRevertOne,
     goAuth,authSubmit,authTogglePass,_refOnInput,ssoLogin,setMoneyStack,bkSaveCard,bkChargeCard,_bkChargeCardSubmit,_askModal,_askOk,_bkRecordPaySubmit,bkRecordPayment,setTipping,logout,deleteAccount,deleteAccountConfirm,_doAccountDelete,_stepUpPrompt,_stepUpSubmit,policyAccept,verifyContinue,verifyResend,verifyStartOver,forgotPassword,sendResetLink,changePassword,_changePwGo,goHome,leadSubmit,subscribe,confirmSubscribe,cancelPlan,billingPortal,_openWeb,openPlans,openCredits,buyCredits,openEmailPacks,buyEmails,buyEmailAddon,buyAddon,removeAddon,renderExtras,buyLocation,buySite,buyAssetBlock,buyTracking,_cryptoCheckout,_cryptoPlanPrompt,_cryptoPlanGo,_squarePlanCheckout,_squarePayGo,_squareDomainCheckout,_squareDomainPayGo,_squareBuyCheckout,_squareBuyPayGo,_squareAddonCheckout,_sqManageAddons,_squareAddonCancel,_squareAddonConfirm,_sqBackupAdd,_sqBackupGo,_sqBackupRemove,_stBackupAdd,_stBackupRemove,paywallUpdatePayment,paywallChoosePlan,paywallStartTrial,paywallRetryPayment,paywallCancelPlan,showSignupPlans,_hideSignupPlans,_signupPickPlan,_founderBadgePick,_fbSel,_fbCommit,
     mfaSubmit,mfaResend,mfaToggleBackup,mfaCancel,
     newBooking,editBooking,bkPreview,bkSetModel,bkAssetChanged,createBooking,openBooking,bkAddCoSigner,_bkCoSignerSubmit,bkCoSignerLink,bkRmCoSigner,bkContractPdf,bkViewAgreement,bkSendAgreement,bkReceiptPdf,setBookingStatus,deleteBooking,bkReqCharge,bkReqDone,bkFilter,bkSearch,bkShowAll,bkAssign,bkSetView,bkCalNav,bkCalDay,exportBkIcs,viewCustomer,custSearch,custShowAll,exportCustomers,saveCustNote,emailCustomer,eraseCustomer,sendCustEmail,addWaitlist,saveWaitlist,editWaitlist,saveWaitlistEdit,rmWait,waitToBooking,addLead,saveLead,leadStage,leadToBooking,rmLead,bkAddCondition,bkRmCondition,bkFinalizeCondition,bkUnlockCondition,bkCompareCondition,bkAddCharge,sendCharge,bkRmCharge,portalPayCharge,
