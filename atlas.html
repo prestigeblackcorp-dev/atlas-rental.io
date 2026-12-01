@@ -17205,7 +17205,11 @@ body footer>div{color:var(--at-mut)!important}
       _domConn[name]=j; _domConnRender(name);
       // AUTO-CONNECT: for an Atlas-managed name not yet live, checking the connection also DRIVES it live -- poll /api/domain/verify
       // (waived TXT for bought names server-side) so the moment DNS+SSL are ready the site connects, with no extra button to hunt for.
-      try{ var _dc=_domFind(name); if(_dc && /dynadot/i.test(String(_dc.registrar||'')) && _dc.connected!==true && !j.propagated){ _domBuyConnectPoll(name,0); } }catch(e){}
+      /* T5 (status inconsistency): drive promotion for ANY not-yet-connected domain -- was Dynadot-only AND only while un-propagated,
+         so a domain already propagated + cert-active but still 'pending' (the exact "custom domain not set" case) was never promoted.
+         Opening Check-connection now POSTs /api/domain/verify, which enforces the right gate server-side (bought -> www alone; external
+         -> needs the _atlas-verify TXT). Bounded + harmless if not yet eligible (verify returns live:false; the poll stops after 24 tries). */
+      try{ var _dc=_domFind(name); if(_dc && _dc.connected!==true){ _domBuyConnectPoll(name,0); } }catch(e){}
     }).catch(function(){ var b1=document.getElementById('domConn_'+k); if(b1) b1.innerHTML='<div class="bk-lenhint" style="margin:0;border-color:#C77D0A;color:#8a5200">Network error checking '+esc(name)+' &mdash; try again.</div>'; }); }
   function _domConnRender(name){ var box=document.getElementById('domConn_'+_domKey(name)); if(box) box.innerHTML=_domConnBodyHtml(name); }
   function _domConnBodyHtml(name){ var j=_domConn[name]; if(!j) return '';
