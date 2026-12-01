@@ -17209,7 +17209,7 @@ body footer>div{color:var(--at-mut)!important}
        GET  /api/domain/dns?domain=          -> {records:[{type,name,value,ttl}],editable,notes:[]}
        POST /api/domain/dns  {domain,records} -> {ok,applied} | {ok:false,available:false}
      All state is in module vars so a re-render (mode switch / manage toggle) rebuilds from cache -- no refetch, no lost edits. ---- */
-  var _domPortfolio=null, _domManageOpen='', _domConn={}, _domDnsData={}, _domDnsOpen={};
+  var _domPortfolio=null, _domManageOpen='', _domConn={}, _domDnsData={}, _domDnsOpen={}, _domEmailOpen='';   /* T2: _domEmailOpen = the domain whose pending email-DNS records are expanded in MY DOMAINS */
   var _DOM_DNS_TYPES=['A','AAAA','CNAME','ANAME','TXT','MX'];
   function _domKey(d){ return String(d||'').replace(/[^a-z0-9]/gi,'_'); }
   function _domFind(name){ var ds=(_domPortfolio&&_domPortfolio.domains)||[]; name=String(name||''); for(var i=0;i<ds.length;i++){ if(ds[i]&&String(ds[i].domain||'')===name) return ds[i]; } return null; }
@@ -17255,7 +17255,16 @@ body footer>div{color:var(--at-mut)!important}
       +'<div style="min-width:0"><div class="mono" style="font-size:13.5px;font-weight:700;color:var(--ink);word-break:break-all">'+esc(name)+'</div>'+(meta?('<div style="margin-top:2px">'+meta+'</div>'):'')+'</div>'
       +'<button class="btn btn--ghost btn--sm" style="flex:none" onclick="Atlas.webDomManage(\''+_domArg(name)+'\')">'+(open?'Close':'Manage')+'</button></div>'
       +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">'+connChip+sslChip+arChip+'</div>';
-    return '<div style="border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px;background:var(--bg)">'+top+(open?_domManagePanelHtml(name):'')+'</div>'; }
+    /* T2: single-active ON/OFF toggles -- "Use as my website" (site domain) + "Send email from this domain" (main-account email). Turning one ON toggles any other active one OFF (site: one custom_domain slot; email: one main-slug row, server-enforced). State is read from the authoritative client state so only ONE row ever shows ON. */
+    var w0=_web(); var _normD=function(x){ return String(x||'').toLowerCase().replace(/^https?:\/\//,'').replace(/\/.*$/,'').replace(/^www\./,''); };
+    var _siteOn=!!(w0&&w0.domain&&w0.domain.mode==='custom'&&w0.domain.custom&&_normD(w0.domain.custom)===_normD(name));
+    var _emd=_emailDomainFor(ATLAS_MAIN_SLUG); var _emailOn=!!(_emd&&_emd.domain&&_normD(_emd.domain)===_normD(name)); var _emailPend=_emailOn&&_emd&&_emd.status!=='verified';
+    var bindings='<div style="margin-top:10px;padding-top:10px;border-top:1px dashed var(--line);display:flex;flex-direction:column;gap:10px">'
+      +'<div style="display:flex;align-items:center;justify-content:space-between;gap:10px"><div style="min-width:0"><div style="font-size:12.5px;font-weight:700;color:var(--ink)">Use as my website</div><div style="font-size:11px;color:var(--muted)">'+(_siteOn?('Your booking site is live at '+esc(name)):'Point your booking site at this domain')+'</div></div><label class="switch" style="flex:none" title="'+(_siteOn?'Switch your site back to the free subdomain':'Make this your website address')+'"><input type="checkbox" '+(_siteOn?'checked':'')+' onchange="Atlas.webDomSiteToggle(\''+_domArg(name)+'\',this.checked)"><span class="switch__t"></span></label></div>'
+      +'<div style="display:flex;align-items:center;justify-content:space-between;gap:10px"><div style="min-width:0"><div style="font-size:12.5px;font-weight:700;color:var(--ink)">Send email from this domain</div><div style="font-size:11px;color:var(--muted)">'+(_emailOn?(_emailPend?('Pending DNS &mdash; bookings@'+esc(name)):('Sending from bookings@'+esc(name))):('Send booking email from bookings@'+esc(name)))+'</div></div><label class="switch" style="flex:none" title="'+(_emailOn?'Stop sending from this domain':'Send your booking email from this domain')+'"><input type="checkbox" '+(_emailOn?'checked':'')+' onchange="Atlas.webDomEmailToggle(\''+_domArg(name)+'\',this.checked)"><span class="switch__t"></span></label></div>'
+      +((_emailOn&&_emailPend&&_domEmailOpen===name)?('<div style="margin-top:2px;border-top:1px dashed var(--line);padding-top:10px"><div style="font-size:11.5px;color:var(--muted);margin-bottom:8px">Add these records (DKIM + SPF) at your DNS host so email sends from this domain:</div>'+_emailDomRecsHtml((_emd&&_emd.records)||[])+'<button class="btn btn--primary btn--sm" onclick="Atlas.webDomEmailVerify()">I added them -- verify</button></div>'):'')
+      +'</div>';
+    return '<div style="border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px;background:var(--bg)">'+top+bindings+(open?_domManagePanelHtml(name):'')+'</div>'; }
   function _domManagePanelHtml(name){ var k=_domKey(name); var dnsOpen=!!_domDnsOpen[name];
     var conn='<div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line-2)"><button class="btn btn--ghost btn--sm" onclick="Atlas.webDomCheckConn(\''+_domArg(name)+'\')">Check connection</button>'
       +'<div id="domConn_'+k+'" style="margin-top:10px">'+(_domConn[name]?_domConnBodyHtml(name):'')+'</div></div>';
@@ -17300,6 +17309,53 @@ body footer>div{color:var(--at-mut)!important}
       _domPortfolioRender(); toast(on?('Auto-renew on &mdash; '+name+' will keep renewing'):('Auto-renew off &mdash; '+name+' lapses at period end'));
     }).catch(function(){ if(box) box.style.opacity=''; toast('Network error - please try again'); _domPortfolioRender(); }); }
   function webDomManage(name){ _domManageOpen=(_domManageOpen===name)?'':name; _domPortfolioRender(); }
+  /* ===== T2: single-active domain toggles in MY DOMAINS. webDomSiteToggle = pick the live WEBSITE domain (server replaces the one custom_domain slot + frees the old -> single-active); OFF reverts to the free subdomain. webDomEmailToggle = pick the main account's SENDING domain (reuses the T1 /api/email/domain/* flow under ATLAS_MAIN_SLUG; server now single-active per slug); OFF reverts to Atlas Mail. Both re-render the portfolio so only ONE row ever shows ON. ===== */
+  function webDomSiteToggle(name, on){ name=String(name||''); if(!(ATLAS_BACKEND&&_apiCsrf)){ toast('Sign in and go online to change your website domain'); _domPortfolioRender(); return; }
+    if(!_canMod('settings')){ _domPortfolioRender(); return; }
+    if(!on){ webDomDisconnect(name); return; }   /* OFF = disconnect to the free subdomain (existing flow, with its own confirm + state reset) */
+    toast('Connecting '+name+' as your website...');
+    _api('/api/domain/connect',{method:'POST',body:{domain:name}}).then(function(res){
+      if(res.status===402 && res.json && res.json.error==='website_addon_required'){ toast('Add the website add-on or upgrade to Enterprise to connect a custom domain'); try{ buyWebsiteAddon(); }catch(e){} _domPortfolioRender(); return; }
+      if(!(res.json&&res.json.ok)){ toast((res.json&&res.json.error)||'Could not connect that domain'); _domPortfolioRender(); return; }
+      var w=_web(); w.domain.mode='custom'; w.domain.custom=res.json.domain; w.domain.status='pending'; w.domain._pending=res.json.domain;
+      var recs=res.json.records||[]; var _dsp=_domSplit(res.json.domain||name); var _cnameHost=_dsp.isSub?_dsp.host:'www';
+      if(_dsp.isSub){ recs=recs.filter(function(r){ return r.type!=='Forward'; }).map(function(r){
+          if(r.type==='CNAME') return {type:'CNAME',host:_dsp.host,value:r.value,primary:true,label:'Point '+_dsp.full+' at your Atlas booking site',note:'Add this CNAME at the DNS host for '+_dsp.root+'. Host/Name is just "'+_dsp.host+'" (your DNS editor fills in the '+_dsp.root+' part). Your existing website on '+_dsp.root+' is NOT touched.'};
+          if(r.type==='TXT') return {type:'TXT',host:_dsp.txtHost,value:r.value,primary:true,label:'Prove you own '+_dsp.full+' (required)',note:'Add this TXT at the same DNS host. Going live needs BOTH this TXT and the CNAME above.'};
+          return r; }); }
+      w.domain._records=recs; w.domain._cnameHost=_cnameHost; w.domain._full=(res.json.domain||name); w.domain._isSub=!!_dsp.isSub; w._ui='sub'; save();
+      /* single-active: reflect it immediately -- only the new domain is the live site */
+      var _ds=(_domPortfolio&&_domPortfolio.domains)||[]; for(var i=0;i<_ds.length;i++){ if(_ds[i]) _ds[i].connected=false; } var dd=_domFind(name); if(dd){ dd.connected=true; dd.status='pending'; }
+      try{ renderWebsite(); }catch(e){}
+      toast(name+' set as your website -- add the DNS record'+(recs.length===1?'':'s')+' shown below, then Verify.');
+    }).catch(function(){ toast('Network error'); _domPortfolioRender(); }); }
+  function webDomEmailToggle(name, on){ name=String(name||''); if(!(ATLAS_BACKEND&&_apiCsrf)){ toast('Sign in and go online to change your email domain'); _domPortfolioRender(); return; }
+    if(!_canMod('settings')){ _domPortfolioRender(); return; }
+    if(!on){ var cur=_emailDomainFor(ATLAS_MAIN_SLUG); if(!cur){ _domEmailOpen=''; _domPortfolioRender(); return; }
+      if(!confirm('Stop sending email from '+(cur.domain||name)+'? Your booking emails go back to the shared Atlas address.')){ _domPortfolioRender(); return; }
+      _api('/api/email/domain/disconnect',{method:'POST',body:{site_slug:ATLAS_MAIN_SLUG}}).then(function(){ _emailDomains=_emailDomains.filter(function(x){return x.site_slug!==ATLAS_MAIN_SLUG;}); _domEmailOpen=''; toast('Reverted to Atlas Mail'); _domPortfolioRender(); }).catch(function(){ toast('Could not update -- try again'); });
+      return; }
+    toast('Setting up email on '+name+'...');
+    var _setEmail=function(j){ _emailDomains=_emailDomains.filter(function(x){return x.site_slug!==ATLAS_MAIN_SLUG;}); _emailDomains.push({domain:j.domain,site_slug:ATLAS_MAIN_SLUG,status:j.status||'pending',records:j.records||[]}); _domEmailOpen=name; };
+    _api('/api/email/domain/activate',{method:'POST',body:{site_slug:ATLAS_MAIN_SLUG,domain:name}}).then(function(res){ var j=(res&&res.json)||{};
+      if(j&&j.reason==='not_managed'){ _api('/api/email/domain/connect',{method:'POST',body:{site_slug:ATLAS_MAIN_SLUG,domain:name}}).then(function(r2){ var j2=(r2&&r2.json)||{};
+          if(!(j2&&j2.ok)){ toast(j2.error||'Could not set up email -- try again'); _domPortfolioRender(); return; }
+          _setEmail(j2); toast('Email domain added -- add the DNS records below, then verify'); _domPortfolioRender();
+        }).catch(function(){ toast('Network error'); _domPortfolioRender(); }); return; }
+      if(!(j&&j.ok)){ toast(j.error||'Could not set up email -- try again'); _domPortfolioRender(); return; }
+      _setEmail(j);
+      if(j.autoApplied){ toast('DNS configured automatically -- verifying...'); _domPortfolioRender(); _domEmailPoll(0); }
+      else { toast('Email domain added -- add the DNS records below, then verify'); _domPortfolioRender(); }
+    }).catch(function(){ toast('Network error'); _domPortfolioRender(); }); }
+  function webDomEmailVerify(){ if(!(ATLAS_BACKEND&&_apiCsrf)){ toast('Sign in to verify'); return; } toast('Checking DNS...');
+    _api('/api/email/domain/verify',{method:'POST',body:{site_slug:ATLAS_MAIN_SLUG}}).then(function(res){ var j=(res&&res.json)||{}; var d=_emailDomainFor(ATLAS_MAIN_SLUG); if(d){ d.status=j.status||d.status; if(j.records)d.records=j.records; }
+      if(j.verified){ _domEmailOpen=''; toast('Verified -- your emails now send from your domain!'); } else { toast('Not verified yet -- DNS can take minutes to hours. Check the records and try again.'); }
+      _domPortfolioRender(); }).catch(function(){ toast('Could not check right now.'); }); }
+  function _domEmailPoll(tries){ tries=tries||0; if(tries>22){ _domPortfolioRender(); return; }
+    _api('/api/email/domain/verify',{method:'POST',body:{site_slug:ATLAS_MAIN_SLUG}}).then(function(res){ var j=(res&&res.json)||{}; var d=_emailDomainFor(ATLAS_MAIN_SLUG); if(d){ d.status=j.status||d.status; if(j.records)d.records=j.records; }
+      if(j.verified){ _domEmailOpen=''; toast('Email domain active!'); _domPortfolioRender(); return; }
+      setTimeout(function(){ _domEmailPoll(tries+1); },6000);
+    }).catch(function(){ setTimeout(function(){ _domEmailPoll(tries+1); },6000); }); }
   // Connection health: cfStatus + SSL + propagation + a plain-English "Needs attention" list of each misconfigured record.
   function webDomCheckConn(name){ if(!(ATLAS_BACKEND&&_apiCsrf)){ toast('Sign in to check your connection'); return; }
     var k=_domKey(name); var box=document.getElementById('domConn_'+k); if(box) box.innerHTML='<div class="bk-lenhint" style="margin:0">Checking '+esc(name)+'&hellip;</div>';
@@ -17831,7 +17887,7 @@ body footer>div{color:var(--at-mut)!important}
     importAssets,_impFile,previewImport,doImportAssets,exportSetup,exportMyData,importSetup,doImportSetup,
     drillKpi,ovCustomizeKpis,ovCustomizeAna,ovKpiToggle,ovKpiMove,ovKpiSave,ovKpiDragStart,ovKpiDrop,drillDeposits,drillUnpaid,drillCancelLoss,drillAddons,setOvRange,setOvScope,_anaDrillSet,gsDismiss,drillLog,drillLedger,logLedger,saveLedger,rmLedger,editLedger,saveLedgerEdit,logIncome,logExpense,openBudgets,saveBudgets,assetBlock,saveAssetBlock,assetUnblock,blockDaysQuick,maintUnblock,channelAddModal,_channelAddGo,channelSyncNow,channelRemove,channelFeedGet,
     _ldPhotoPick,_ldPhotoClear,_ldRecToggle,pnlSetPeriod,pnlSetKind,pnlMarginDrill,pnlRevDrill,pnlNetDrill,pnlExpDrill,pnlMonthDrill,pnlMonthBookings,heatRowDrill,assetPnlSetPeriod,renderPnl,
-    renderWebsite,goDomain,buildWebsite,setWebField,_webInlineEdit,_webInlineKey,toggleWebSection,setWebFont,setWebTemplate,setWebAccent,setWebDesign,setWebMood,setAtelierHome,webFaqAdd,webFaqSet,webFaqRemove,webPostAdd,webPostSet,webPostRemove,webPostToggle,webPostAddFromForm,webPageAdd,webPageSet,webPageRemove,webPageToggle,webPageNavToggle,webPageSectionAdd,webPageSectionSet,webPageSectionRemove,webPageSectionMove,webSecReorder,webSecDragStart,webSecDragOver,webSecDragLeave,webSecDrop,webSecDragEnd,webPageSectionListSet,webPageSectionListAdd,webPageSectionListRemove,webSecImgUpload,webSecGalleryUpload,webPageAddFromForm,webPageStarterLanding,webEditPage,webPagesBack,aiDesignSite,aiEditPage,webSetHomePage,webFleetPriceSet,webFleetPickSet,webFleetFilterToggle,webSetDevice,webShowLive,webUndoDesign,webViewLegal,webBookNow,_wbQuote,webSubmitBooking,publishBookingSite,copyBookingLink,webScopedLinkPick,copyScopedLink,_saveEmbedCfg,_publishThenEmbed,webSiteCreate,webAutoSites,webSiteEdit,webSiteSave,webSitePubToggle,webSiteDelete,webSiteCopy,webSiteDomainModal,webSiteDomainConnect,webSiteDomainVerify,webSiteDomainDisconnect,webEmailDomainModal,webEmailDomainConnect,webEmailDomainVerify,webEmailDomainDisconnect,webEmailDomainActivate,copyEmbed,testConnection,webDomainMode,webRevertDomain,webConnectDomain,webVerifyDomain,webSearchDomain,webBuyDomain,confirmDomainBuy,domainClaimModal,_domClaimGo,webDomLoad,webDomManage,webDomAutoRenew,webDomCheckConn,webDomReconnect,webDomDisconnect,webDomDns,webDomDnsReload,webDomDnsAdd,webDomDnsDel,webDomDnsSet,webDomDnsSave,webDomDnsStandard,webDomDnsResync,_domCopy,buyWebsiteAddon,confirmWebsiteAddon,seoHealthLoad,seoHealthJump,webLoadSiteStats,webMetaImageUpload,
+    renderWebsite,goDomain,buildWebsite,setWebField,_webInlineEdit,_webInlineKey,toggleWebSection,setWebFont,setWebTemplate,setWebAccent,setWebDesign,setWebMood,setAtelierHome,webFaqAdd,webFaqSet,webFaqRemove,webPostAdd,webPostSet,webPostRemove,webPostToggle,webPostAddFromForm,webPageAdd,webPageSet,webPageRemove,webPageToggle,webPageNavToggle,webPageSectionAdd,webPageSectionSet,webPageSectionRemove,webPageSectionMove,webSecReorder,webSecDragStart,webSecDragOver,webSecDragLeave,webSecDrop,webSecDragEnd,webPageSectionListSet,webPageSectionListAdd,webPageSectionListRemove,webSecImgUpload,webSecGalleryUpload,webPageAddFromForm,webPageStarterLanding,webEditPage,webPagesBack,aiDesignSite,aiEditPage,webSetHomePage,webFleetPriceSet,webFleetPickSet,webFleetFilterToggle,webSetDevice,webShowLive,webUndoDesign,webViewLegal,webBookNow,_wbQuote,webSubmitBooking,publishBookingSite,copyBookingLink,webScopedLinkPick,copyScopedLink,_saveEmbedCfg,_publishThenEmbed,webSiteCreate,webAutoSites,webSiteEdit,webSiteSave,webSitePubToggle,webSiteDelete,webSiteCopy,webSiteDomainModal,webSiteDomainConnect,webSiteDomainVerify,webSiteDomainDisconnect,webEmailDomainModal,webEmailDomainConnect,webEmailDomainVerify,webEmailDomainDisconnect,webEmailDomainActivate,copyEmbed,testConnection,webDomainMode,webRevertDomain,webConnectDomain,webVerifyDomain,webSearchDomain,webBuyDomain,confirmDomainBuy,domainClaimModal,_domClaimGo,webDomLoad,webDomManage,webDomSiteToggle,webDomEmailToggle,webDomEmailVerify,webDomAutoRenew,webDomCheckConn,webDomReconnect,webDomDisconnect,webDomDns,webDomDnsReload,webDomDnsAdd,webDomDnsDel,webDomDnsSet,webDomDnsSave,webDomDnsStandard,webDomDnsResync,_domCopy,buyWebsiteAddon,confirmWebsiteAddon,seoHealthLoad,seoHealthJump,webLoadSiteStats,webMetaImageUpload,
     setFleetType,fleetAlsoToggle,setCustomNoun,setCustomNounSolo,_customNounPreview,demoBig,demoPick,fleetLoc,fleetSearch,fleetStatusFilter,fleetShowAll,
     openPerm,setRolePreset,setPerm,setMemberField,inviteMember,_renderInviteModal,_inviteSet,_invitePreset,_invitePerm,saveInvite,resendInvite,copyInviteLink,teamRetryLoad,removeMember,previewAs,exitPreview,addShift,saveShift,rmShift,schedBuildAI,editShift,saveShiftEdit,schedSetRate,schedView,schedPublish,schedQuickAdd,schedWeekNav,
     search,searchGo,_searchClose,
