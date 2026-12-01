@@ -856,9 +856,9 @@ function centsUSD(c){ c=Number(c)||0; return '$'+(c/100).toLocaleString('en-US',
 function centsUSD0(c){ c=Number(c)||0; return '$'+Math.round(c/100).toLocaleString('en-US'); }
 function nfmt(n){ return (Number(n)||0).toLocaleString('en-US'); }
 function ago(ts){ if(!ts) return ''; var s=Math.floor((Date.now()-ts)/1000); if(s<60)return s+'s ago'; var m=Math.floor(s/60); if(m<60)return m+'m ago'; var h=Math.floor(m/60); if(h<24)return h+'h ago'; var d=Math.floor(h/24); return d+'d ago'; }
-function dstr(ts){ if(!ts) return '--'; try{ return new Date(ts).toLocaleDateString('en-US',{timeZone:'America/Chicago',month:'short',day:'numeric',year:'numeric'}); }catch(e){ return '--'; } }
+function dstr(ts){ if(!ts) return '--'; try{ return new Date(ts).toLocaleDateString('en-US',{timeZone:'America/Chicago',month:'2-digit',day:'2-digit',year:'numeric'}); }catch(e){ return '--'; } }
 /* Central-time timestamp (owner's zone) + the account's OWN zone/local time. */
-function tsCT(ts){ if(!ts) return '--'; try{ return new Date(ts).toLocaleString('en-US',{timeZone:'America/Chicago',month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'})+' CT'; }catch(e){ return dstr(ts); } }
+function tsCT(ts){ if(!ts) return '--'; try{ return new Date(ts).toLocaleString('en-US',{timeZone:'America/Chicago',month:'2-digit',day:'2-digit',year:'numeric',hour:'numeric',minute:'2-digit'})+' CT'; }catch(e){ return dstr(ts); } }
 function tsTheir(ts,tz){ if(!ts||!tz) return ''; try{ var loc=new Date(ts).toLocaleString('en-US',{timeZone:tz,hour:'numeric',minute:'2-digit',timeZoneName:'short'}); var city=String(tz).split('/').pop().replace(/_/g,' '); return city+' '+loc; }catch(e){ return String(tz); } }
 function daysLeft(ts){ if(!ts) return null; return Math.ceil((ts-Date.now())/86400000); }
 function toast(msg){ var t=$('toast'); t.innerHTML='<svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M13 4.5 6.5 11 3 7.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'+esc(msg); t.classList.add('on'); clearTimeout(t._t); t._t=setTimeout(function(){ t.classList.remove('on'); },2600); }
@@ -1518,7 +1518,7 @@ function grantBody(){ var h='';
 function doGrant(){ var body={tenant_id:_grant.id, action:_grant.action}; if(_grant.action==='tier')body.tier=_grant.tier; else if(_grant.action==='credits')body.credits=_grant.credits; else if(_grant.action==='trial')body.days=_grant.days; else if(_grant.action==='website')body.grant=(_grant.webGrant!==false);
   var _act=_grant.action, _dys=_grant.days;
   api('/api/admin/grant',{method:'POST',body:body}).then(function(r){ if(r.json&&r.json.ok){ closeModal();
-      if(_act==='trial'){ var _nb=r.json.next_bill||r.json.trial_ends, _d=_nb?new Date(Number(_nb)):null, _s=(_d&&isFinite(_d.getTime()))?_d.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}):''; toast('Trial +'+(r.json.days||_dys)+'d'+(_s?(' -- first charge '+_s):' applied')); }
+      if(_act==='trial'){ var _nb=r.json.next_bill||r.json.trial_ends, _d=_nb?new Date(Number(_nb)):null, _s=(_d&&isFinite(_d.getTime()))?dstr(Number(_nb)):''; toast('Trial +'+(r.json.days||_dys)+'d'+(_s?(' -- first charge '+_s):' applied')); }
       else if(_act==='website'){ var _w=r.json.website; toast(_w==='granted'?'Website tab granted':_w==='revoked'?'Website grant revoked':_w==='already'?'Already has website access':_w==='none'?'No manual grant to revoke':'Website updated'); }
       else toast('Grant applied');
       loadAll(true); }
@@ -1558,7 +1558,7 @@ $('scrim').addEventListener('click', function(e){ if(e.target===$('scrim')) clos
 /* ================= AI Command Center ================= */
 var _xI='<svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
 function _mdLite(s){ return esc(s).replace(/\n{2,}/g,'<br><br>').replace(/\n/g,'<br>').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/(Do this first:)/i,'<b style="color:var(--gold2)">$1</b>'); }
-var ATLAS_EXPECT_BUILD='2026.12.01j';
+var ATLAS_EXPECT_BUILD='2026.12.01k';
 function renderBuildBanner(){ var el=$('buildBanner'); if(!el) return; var c=DATA.aiCfg||{}; if(c.build===ATLAS_EXPECT_BUILD){ el.innerHTML=''; return; } if(!c.build){ el.innerHTML='<div style="background:rgba(224,180,80,.12);border:1px solid rgba(224,180,80,.5);border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:13px;color:#d0a53f">Your live worker is <b>out of date</b>. Competitor delete, Deep-read, Generate-brief and the newest features will not work until you paste the latest <b>worker.js</b> into Cloudflare, then reload this page.</div>'; return; } el.innerHTML='<div style="background:rgba(224,180,80,.10);border:1px solid rgba(224,180,80,.4);border-radius:10px;padding:9px 14px;margin-bottom:14px;font-size:12.5px;color:#d0a53f">Live worker build <b>'+esc(c.build)+'</b>; this dashboard expects <b>'+ATLAS_EXPECT_BUILD+'</b>. Paste the latest worker.js to update.</div>'; }
 /* ===== Atlas Counsel: what deserves your attention today ===== */
 function loadCounsel(){ return api('/api/admin/counsel').then(function(r){ if(r.status===404){ DATA.counsel={needsDeploy:true}; } else { DATA.counsel=r.json||{}; } renderCounsel(); }).catch(function(){ var el=$('cxBody'); if(el) el.innerHTML='<div class="mut">Could not reach the platform.</div>'; }); }
@@ -1953,7 +1953,7 @@ function renderCompetitors(){ var el=$('compList'); if(!el) return; var list=DAT
 }
 function _compChips(arr,cls){ return (arr||[]).slice(0,10).map(function(x){ return '<span class="pill '+cls+'" style="margin:2px 3px 2px 0;display:inline-block;white-space:normal">'+esc(String(x))+'</span>'; }).join('')||'<span class="mut">-</span>'; }
 function _compProfileHtml(it){ if(!it) return '<div class="mut">No profile yet.</div>'; var p=it.profile||it; var pr=p.pricing||{};
-  return '<div style="margin-bottom:7px"><span class="pill gray">'+(it.pages||1)+' pages read</span>'+(it.at?(' <span class="mut" style="font-size:11px">'+new Date(it.at).toLocaleDateString()+'</span>'):'')+'</div>'
+  return '<div style="margin-bottom:7px"><span class="pill gray">'+(it.pages||1)+' pages read</span>'+(it.at?(' <span class="mut" style="font-size:11px">'+dstr(it.at)+'</span>'):'')+'</div>'
     +(p.summary?'<div class="ai-md" style="margin-bottom:9px">'+_mdLite(String(p.summary))+'</div>':'')
     +'<div style="font-size:12px;margin-bottom:8px"><b>Pricing</b> '+esc(pr.model||'')+(pr.notes?(' <span class="mut">- '+esc(pr.notes)+'</span>'):'')+'<br>'+_compChips(pr.points,'active')+'</div>'
     +'<div style="font-size:12px;margin-bottom:8px"><b style="color:#3ecb8f">Customers like</b><br>'+_compChips(p.likes,'active')+'</div>'
@@ -2262,7 +2262,7 @@ function purCSV(){ var rows=_purFiltered(); if(!rows.length){ toast('Nothing to 
 var _payMode='atlas';
 function togglePayMode(){ _payMode=(_payMode==='atlas')?'stripe':'atlas'; var b=$('purModeBtn'); if(b) b.textContent=(_payMode==='stripe')?'Atlas records':'All payments'; if(_payMode==='stripe'){ if(!DATA.payLedger) loadPayLedger(); else renderPayLedger(); } else { renderPurchases(); } }
 function loadPayLedger(){ var tbl=$('purTbl'); if(tbl) tbl.innerHTML='<tbody><tr><td class="mut" style="padding:16px">Loading every payment from Stripe...</td></tr></tbody>'; api('/api/admin/payments-ledger').then(function(r){ var j=r.json||{}; if(!j||!j.ok){ if(tbl) tbl.innerHTML='<tbody><tr><td class="mut" style="padding:16px">'+esc((j&&j.note)||'Could not load payments')+'</td></tr></tbody>'; return; } DATA.payLedger=j; renderPayLedger(); }).catch(function(){ if(tbl) tbl.innerHTML='<tbody><tr><td class="mut" style="padding:16px">Network error</td></tr></tbody>'; }); }
-function _payFmtDay(ms){ if(!ms) return ''; try{ return new Date(ms).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}); }catch(e){ return ''; } }
+function _payFmtDay(ms){ if(!ms) return ''; try{ return new Date(ms).toLocaleDateString('en-US',{month:'2-digit',day:'2-digit',year:'numeric'}); }catch(e){ return ''; } }
 function _payItem(r){ var lbl=({plan:'Subscription',trial:'Trial',website:'Website',domain:'Domain',credits:'Credits',email_pack:'Email pack',email_addon:'Email add-on',asset_unlock:'Asset unlock',location_addon:'Extra location',site_addon:'Extra booking site',asset_addon:'Asset-cap block',tracking:'Live GPS tracking',platform_test:'Test'})[r.billing]||''; if(!lbl) lbl=r.desc||'Payment'; var ex=r.tier||r.pack||r.domain||''; var base=lbl+(ex?(' - '+ex):''); var per=(r.period_start&&r.period_end)?(' <span class="mut" style="font-size:11px">'+esc(_payFmtDay(r.period_start))+' - '+esc(_payFmtDay(r.period_end))+'</span>'):''; return esc(base)+per; }
 function _payPill(r){ var m={succeeded:['#3ecb8f','Succeeded'],refunded:['#e0a94a','Refunded'],disputed:['#e0736f','Disputed'],failed:['#e0736f','Declined'],pending:['#8a99aa','Pending']}; var s=m[r.status]||['#8a99aa',r.status||'-']; return '<span style="display:inline-block;padding:1px 7px;border-radius:20px;font-size:11px;font-weight:700;color:'+s[0]+';border:1px solid '+s[0]+'55">'+esc(s[1])+'</span>'+(r.decline?('<div class="mut" style="font-size:10.5px">'+esc(r.decline)+'</div>'):''); }
 function renderPayLedger(){ var j=DATA.payLedger||{}; var items=j.items||[]; var q=(_purQ||'').toLowerCase(); var rows=items.filter(function(r){ if(q){ var hay=((r.email||'')+' '+(r.tier||'')+' '+(r.pack||'')+' '+(r.domain||'')+' '+(r.billing||'')+' '+(r.status||'')).toLowerCase(); if(hay.indexOf(q)<0) return false; } return true; }); var ps=$('purSub'); if(ps) ps.textContent=(j.mode||'')+' mode / '+nfmt(rows.length)+' payments'; var pt=$('purTotals'); if(pt) pt.innerHTML='<span class="mut" style="font-size:12px">Every charge from Stripe in <b>'+esc(j.mode||'')+'</b> mode - real status, method + billing period. Switches with your LIVE/TEST payment mode.</span>'; var tbl=$('purTbl'); if(!tbl) return; if(!rows.length){ tbl.innerHTML='<tbody><tr><td class="mut" style="padding:16px">No payments in Stripe for this mode yet. Charges appear here the moment they happen.</td></tr></tbody>'; return; } tbl.innerHTML='<thead><tr><th>Date (CT)</th><th>Account</th><th>Item</th><th>Method</th><th>Status</th><th style="text-align:right">Amount</th></tr></thead><tbody>'+rows.map(function(r){ return '<tr class="row"><td class="num" style="white-space:nowrap">'+esc(tsCT(r.created))+'</td><td><b>'+esc(r.email||'-')+'</b></td><td>'+_payItem(r)+'</td><td class="mut" style="font-size:12px;white-space:nowrap">'+esc(r.method||'')+'</td><td>'+_payPill(r)+'</td><td class="money num" style="text-align:right'+(r.refunded?';text-decoration:line-through;opacity:.6':'')+'">'+centsUSD(r.amount||0)+'</td></tr>'; }).join('')+'</tbody>'; }
@@ -2393,7 +2393,7 @@ function loadWebhookHealth(force){ var el=$('webhookHealth'); if(!el) return;
     var title, body;
     if(state==='ok'){ title='Stripe webhooks: delivering &middot; '+esc(mode)+' mode';
       body='Signed events reach the worker, so every paid checkout records a transaction, emails a branded receipt, grants the plan/add-on/credits, and auto-renews each month.';
-      if(wh.kind==='verified_by_received_event'&&wh.last_event_at){ body+=' Last signed event received '+esc(new Date(wh.last_event_at).toISOString().slice(0,10))+'.'; }
+      if(wh.kind==='verified_by_received_event'&&wh.last_event_at){ body+=' Last signed event received '+esc(dstr(wh.last_event_at))+'.'; }
       if(mode==='test'){ body+=' <b>Before go-live:</b> add the same endpoint in your <b>LIVE</b> Stripe environment too (webhooks are per-environment).'; } }
     else if(state==='warn'){ title='Stripe webhooks: endpoint live, but MISSING required events &middot; '+esc(mode)+' mode';
       body='The endpoint receives signed events, but these <b>required</b> events are not subscribed, so that part of the money loop silently breaks: <code style="color:var(--fg)">'+esc(miss.join(', '))+'</code>. In Stripe &rarr; Developers &rarr; Webhooks, edit this endpoint and add them (or choose &ldquo;receive all events&rdquo;), then Recheck.'; }
@@ -2739,7 +2739,7 @@ function _trapIntent(action){
 function _tcBuildReport(email,rows){
   rows=(rows||[]).slice();
   var E=function(s){ return String(s==null?'':s).replace(/[&<>]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c];}); };
-  var W=function(t){ try{ return new Date(t).toLocaleString('en-US',{timeZone:'America/Chicago'})+' CT'; }catch(e){ return String(t); } };
+  var W=function(t){ try{ return new Date(t).toLocaleString('en-US',{timeZone:'America/Chicago',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'})+' CT'; }catch(e){ return String(t); } };
   var U=function(t){ try{ return new Date(t).toISOString().replace('T',' ').replace(/\.\d+Z$/,'Z'); }catch(e){ return String(t); } };
   var ips={},locs={},orgs={},devices={},vpn=0,first=null,last=null,nEsc=0,nExp=0,nAuth=0,nMod=0,nSens=0;
   rows.forEach(function(e){

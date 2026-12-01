@@ -5838,7 +5838,7 @@ const Atlas = (function(){
     var maxV=cats.length?(byCat[cats[0]]||1):1;
     var bars=cats.length?('<div style="margin-top:12px;display:flex;flex-direction:column;gap:8px">'+cats.map(function(c){ var pct=Math.max(5,Math.round((byCat[c]||0)/maxV*100)); return '<div style="display:flex;align-items:center;gap:10px"><span style="flex:0 0 132px;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(c)+'</span><div style="flex:1;height:8px;background:var(--surface-2);border-radius:5px;overflow:hidden"><div style="width:'+pct+'%;height:100%;background:var(--brand);border-radius:5px"></div></div><b class="tnum" style="flex:0 0 auto;font-size:12.5px;min-width:64px;text-align:right">'+money(byCat[c])+'</b></div>'; }).join('')+'</div>'):'<div class="bk-lenhint" style="margin:10px 0 0">Nothing logged yet this month.</div>';
     var recent=exps.slice().sort(function(a,b){ return (Number(b.date)||0)-(Number(a.date)||0); }).slice(0,6);
-    var list='<div style="margin-top:14px">'+recent.map(function(x){ var d=new Date(Number(x.date)||0), ds=isNaN(d.getTime())?'':d.toLocaleDateString(undefined,{month:'short',day:'numeric'}); return '<div style="display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)"><div style="flex:1;min-width:0"><div style="font-size:13.5px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(x.label||x.category||'Expense')+(x.recurring?' <span class="chip chip--muted" style="font-size:10px;padding:0 6px;vertical-align:1px">recurs</span>':'')+'</div><div style="font-size:11.5px;color:var(--muted)">'+esc(ds)+(x.category?(' &middot; '+esc(x.category)):'')+'</div></div><b class="tnum" style="color:var(--danger);white-space:nowrap">'+money(x.amount)+'</b></div>'; }).join('')+'</div>';
+    var list='<div style="margin-top:14px">'+recent.map(function(x){ var d=new Date(Number(x.date)||0), ds=isNaN(d.getTime())?'':_mdy(d);   /* T19: MM/DD/YYYY */ return '<div style="display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)"><div style="flex:1;min-width:0"><div style="font-size:13.5px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(x.label||x.category||'Expense')+(x.recurring?' <span class="chip chip--muted" style="font-size:10px;padding:0 6px;vertical-align:1px">recurs</span>':'')+'</div><div style="font-size:11.5px;color:var(--muted)">'+esc(ds)+(x.category?(' &middot; '+esc(x.category)):'')+'</div></div><b class="tnum" style="color:var(--danger);white-space:nowrap">'+money(x.amount)+'</b></div>'; }).join('')+'</div>';
     return '<div style="display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap"><div><div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px">This month</div><div class="tnum" style="font-size:26px;font-weight:800">'+money(monthTotal)+'</div></div><span style="flex:1"></span><button class="btn btn--ghost btn--sm" onclick="Atlas.drillLedger(\'expense\')">View all ('+exps.length+')</button></div>'+bars+list;
   }
   function _renderExpensesModule(){ var el=document.getElementById('expModuleBody'); if(el) el.innerHTML=_expensesModuleHtml(); }
@@ -5886,7 +5886,7 @@ const Atlas = (function(){
     var kh=kpis.map(function(k){return '<div style="flex:1;min-width:118px;border:1px solid var(--line);border-radius:10px;padding:10px 12px"><div style="font-size:11px;color:var(--muted)">'+esc(k[0])+'</div><div style="font-size:18px;font-weight:700'+(k[2]?(';color:'+k[2]):'')+'">'+k[1]+'</div></div>';}).join('');
     var carry = owed>0 ? '<div style="margin:10px 0;padding:9px 12px;border:1px solid #f5c6cb;background:#fdecea;border-radius:8px;color:#8a1c1c;font-size:12.5px"><b>Carried fee '+mc(owed)+'</b> from a refund/chargeback will be added to your next payment. Atlas fees are non-refundable.</div>' : '';
     var TYPE={succeeded:'Payment',failed:'Declined',refunded:'Refund',chargeback:'Chargeback',fee:'Atlas fee',payout:'Payout'};
-    var rows=(j.events||[]).slice(0,60).map(function(e){ var d=new Date(Number(e.at)||0); var ds=isNaN(d.getTime())?'':(d.toLocaleDateString()+' '+d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})); var amt=(e.type==='succeeded'||e.type==='payout')?e.gross:(e.net||e.gross); var col=(e.type==='refunded'||e.type==='chargeback'||e.type==='failed')?'#b91c1c':(e.type==='succeeded'?'var(--brand)':'var(--ink)'); return '<tr><td style="padding:6px 8px;white-space:nowrap;color:var(--muted);font-size:12px">'+esc(ds)+'</td><td style="padding:6px 8px">'+esc(TYPE[e.type]||e.type)+(e.booking?(' <span style="color:var(--muted);font-size:11px">'+esc(e.booking)+'</span>'):'')+'</td><td style="padding:6px 8px;text-align:right;font-weight:600;color:'+col+'">'+mc(amt)+'</td><td style="padding:6px 8px;text-align:right;color:var(--muted);font-size:12px">'+(e.atlasFee?('fee '+mc(e.atlasFee)):'')+'</td></tr>';}).join('');
+    var rows=(j.events||[]).slice(0,60).map(function(e){ var d=new Date(Number(e.at)||0); var ds=isNaN(d.getTime())?'':_mdyt(d);   /* T19: MM/DD/YYYY, h:mm AM/PM */ var amt=(e.type==='succeeded'||e.type==='payout')?e.gross:(e.net||e.gross); var col=(e.type==='refunded'||e.type==='chargeback'||e.type==='failed')?'#b91c1c':(e.type==='succeeded'?'var(--brand)':'var(--ink)'); return '<tr><td style="padding:6px 8px;white-space:nowrap;color:var(--muted);font-size:12px">'+esc(ds)+'</td><td style="padding:6px 8px">'+esc(TYPE[e.type]||e.type)+(e.booking?(' <span style="color:var(--muted);font-size:11px">'+esc(e.booking)+'</span>'):'')+'</td><td style="padding:6px 8px;text-align:right;font-weight:600;color:'+col+'">'+mc(amt)+'</td><td style="padding:6px 8px;text-align:right;color:var(--muted);font-size:12px">'+(e.atlasFee?('fee '+mc(e.atlasFee)):'')+'</td></tr>';}).join('');
     var table = rows ? '<div style="overflow-x:auto;margin-top:12px"><table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr style="text-align:left;color:var(--muted);font-size:11px"><th style="padding:6px 8px">When</th><th style="padding:6px 8px">Event</th><th style="padding:6px 8px;text-align:right">Amount</th><th style="padding:6px 8px;text-align:right">Atlas fee</th></tr></thead><tbody>'+rows+'</tbody></table></div>' : '<p style="color:var(--muted);font-size:13px;margin-top:12px">No Atlas-processed payments yet. Every payment, decline, refund, dispute and payout will appear here with a full breakdown.</p>';
     var _setup=(!j.connected||!j.charges_enabled)?'<div style="margin:0 0 12px;padding:11px 13px;border:1px solid var(--brand);border-radius:10px;background:var(--surface2)"><div style="font-weight:600;margin-bottom:3px">Finish your payout setup</div><div style="font-size:12.5px;color:var(--muted);margin-bottom:8px">Connect your bank with Stripe so Atlas can pay you out &mdash; about 2 minutes.</div><button class="btn btn--brand btn--sm" onclick="Atlas.connectAtlas()">'+(j.connected?'Continue payout setup':'Set up payouts')+'</button></div>':'';
     var _passHtml='<label style="display:flex;gap:8px;align-items:center;font-size:12.5px;margin:10px 0;cursor:pointer"><input type="checkbox" '+(j.pass_fee?'checked':'')+' onchange="Atlas.setPassFee(this.checked)"> Add the '+bps.toFixed(2)+'% Atlas fee to the customer\'s total (you keep the full price)</label>';
@@ -6418,7 +6418,7 @@ const Atlas = (function(){
     inp.click(); }
   /* ---- real-time e-signature: what the client sees, the pad, submit, view, download ---- every step timestamped ---- */
   var _sig={drawing:false,ink:false,ctx:null,canvas:null};
-  function _stamp(ts){ if(!ts)return''; try{ return new Date(ts).toLocaleString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'}); }catch(e){ return ''; } }
+  function _stamp(ts){ if(!ts)return''; return _mdyt(ts); }   /* T19: MM/DD/YYYY, h:mm AM/PM */
   // Signing IP is stamped server-side (the Worker records the real CF-Connecting-IP) at go-live. The client does NOT
   // fabricate an IP -- an invented address presented as legal evidence is worse than none. Device UA + timestamp are real.
   function _signIp(){ return ''; }
@@ -6671,7 +6671,7 @@ const Atlas = (function(){
     cal.innerHTML='<div class="bkcal__hd"><b>'+base.toLocaleDateString(undefined,{month:'long',year:'numeric'})+'</b><div class="bkcal__nav"><button onclick="Atlas.bkCalNav(-1)" aria-label="Previous month">&#8249;</button><button onclick="Atlas.bkCalNav(0)">Today</button><button onclick="Atlas.bkCalNav(1)" aria-label="Next month">&#8250;</button></div></div><div class="bkcal__grid">'+cells+'</div>'; }
   function bkCalDay(key){ var evs=(_bkCalByDay&&_bkCalByDay[key])||[]; if(!evs.length)return; var parts=String(key).split('-'); var dt=new Date(Number(parts[0]),Number(parts[1]),Number(parts[2]));   // WAVE75: "+N more" opens that day's full booking list (was a dead, unclickable label)
     var rows=evs.map(function(b){ return '<div class="doc-log-row" style="cursor:pointer" onclick="Atlas.closeModal();Atlas.openBooking(\''+b.id+'\')"><div style="min-width:0"><b style="color:var(--ink);font-size:13.5px">'+esc(b.cust||b.id)+'</b><div style="font-size:12px;color:var(--muted)">'+esc(b.asset||'')+(b.status?(' &middot; '+esc(b.status)):'')+'</div></div><span class="chip" style="background:'+(_bkStColor[b.status]||'#6B7660')+';color:#fff;flex:none">'+esc(b.status||'')+'</span></div>'; }).join('');
-    openModal('<div class="modal__head"><h3>'+esc(dt.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'}))+' &middot; '+evs.length+' '+esc(evs.length===1?_fterm('book'):_fterm('books'))+'</h3>'+_xBtn()+'</div><div class="modal__body">'+rows+'</div>'); }
+    openModal('<div class="modal__head"><h3>'+esc(_mdyW(dt))+' &middot; '+evs.length+' '+esc(evs.length===1?_fterm('book'):_fterm('books'))+'</h3>'+_xBtn()+'</div><div class="modal__body">'+rows+'</div>'); }
   function _bookings(){ return store.bookings(); }
   function _saveBookings(a){ store.saveBookings(a); DATA.bookings=a; }
   // --- Staff -> booking assignment: who handles this booking. assignedTo = member id ('owner' or a team id); rides the booking blob (synced like any field). "Mine" filters to the current user.
@@ -6747,7 +6747,7 @@ const Atlas = (function(){
       var on=P.ownerName||'(unnamed owner)', ts=Number(b.startTs)||Number(b.createdAt)||0; if(!ts) return;
       var d=new Date(ts), pkNum, label;
       if(cad==='monthly'){ pkNum=d.getFullYear()*12+d.getMonth(); label=d.toLocaleDateString('en-US',{month:'short',year:'numeric'}); }
-      else { var ws=_payWeekStart(ts); pkNum=ws; label='Week of '+new Date(ws).toLocaleDateString('en-US',{month:'short',day:'numeric'}); }
+      else { var ws=_payWeekStart(ts); pkNum=ws; label='Week of '+_mdy(ws); }   /* T19: MM/DD/YYYY */
       if(!out[on]) out[on]={cad:cad,total:0,periods:{}};
       var key=cad+':'+pkNum; if(!out[on].periods[key]) out[on].periods[key]={label:label,amt:0,sort:pkNum};
       out[on].periods[key].amt=_r2(out[on].periods[key].amt+P.owner); out[on].total=_r2(out[on].total+P.owner); });
@@ -6866,7 +6866,7 @@ const Atlas = (function(){
     var D=86400000, days=30, d0=new Date(); d0.setHours(0,0,0,0); var start=d0.getTime()-(days-1)*D;
     var _endOf=function(b){ return (typeof _bkEffectiveEndTs==='function')?_bkEffectiveEndTs(b):(Number(b.endTs)||Number(b.startTs)||0); };
     var byKey={}; (DATA.bookings||[]).filter(_isCommitted).forEach(function(b){ if(!b.startTs)return; var e=_endOf(b); if(!(e>start))return; var rec={s:b.startTs,e:e}; if(b.assetId){(byKey[b.assetId]=byKey[b.assetId]||[]).push(rec);} if(b.asset){(byKey[b.asset]=byKey[b.asset]||[]).push(rec);} });
-    var dlabs=[]; for(var _di=0;_di<days;_di++){ try{ dlabs.push(new Date(start+_di*D).toLocaleDateString(undefined,{month:'short',day:'numeric'})); }catch(_e){ dlabs.push(''); } }   // WAVE-CHART1: day labels once (not per cell) for the cell tooltips + the tap-drill title
+    var dlabs=[]; for(var _di=0;_di<days;_di++){ try{ dlabs.push(_mdy(start+_di*D)); }catch(_e){ dlabs.push(''); } }   // WAVE-CHART1: day labels once (not per cell) for the cell tooltips + the tap-drill title
     var rows=assets.slice(0,40).map(function(a){ var list=(byKey[a.id]||[]).concat(byKey[a.name]||[]); var cells=''; for(var i=0;i<days;i++){ var ds=start+i*D, de=ds+D, on=false; for(var j=0;j<list.length;j++){ if(list[j].s<de&&list[j].e>ds){on=true;break;} } cells+='<span data-d="'+i+'" title="'+esc(a.name)+' &middot; '+esc(dlabs[i])+(on?': booked':': free')+'" style="display:inline-block;width:9px;height:15px;border-radius:2px;background:'+(on?'var(--brand)':'var(--line-2)')+(i===days-1?';box-shadow:inset 0 0 0 1.5px var(--ink)':'')+'"></span>'; } return '<div data-aid="'+esc(a.id)+'" onclick="Atlas.heatRowDrill(event)" style="display:flex;align-items:center;gap:2px;margin-bottom:3px;cursor:pointer"><span style="width:96px;min-width:96px;font-size:11px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="'+esc(a.name)+'">'+esc(a.name)+'</span><span style="display:flex;gap:1px">'+cells+'</span></div>'; }).join('');
     var _hdr='<div style="display:flex;gap:2px;margin:0 0 5px"><span style="width:96px;min-width:96px"></span><span style="flex:1;display:flex;justify-content:space-between;font-size:9px;color:var(--muted)"><span>30 days ago</span><span>today &rarr;</span></span></div>';
     return '<div style="overflow-x:auto"><div style="min-width:400px">'+_hdr+rows+'</div></div><div class="bk-lenhint" style="margin:8px 0 0">Each cell = one day (oldest left, today outlined right); filled = booked. Last 30 days across your '+esc(_adNouns()||'assets')+'. <b>Tap a day</b> to see what is booked.</div>'; }
@@ -6881,7 +6881,7 @@ const Atlas = (function(){
     var D=86400000, d0=new Date(); d0.setHours(0,0,0,0); var start=d0.getTime()-29*D;
     var _endOf=function(b){ return (typeof _bkEffectiveEndTs==='function')?_bkEffectiveEndTs(b):(Number(b.endTs)||Number(b.startTs)||0); };
     var mine=(DATA.bookings||[]).filter(_isCommitted).filter(function(b){ return b.startTs&&(b.assetId===a.id||b.asset===a.name); });
-    if(di!=null&&di!==''){ var ds=start+(+di)*D, de=ds+D; var dlab=''; try{ dlab=new Date(ds).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'}); }catch(e){}
+    if(di!=null&&di!==''){ var ds=start+(+di)*D, de=ds+D; var dlab=''; try{ dlab=_mdyW(ds); }catch(e){}
       var day=mine.filter(function(b){ return b.startTs<de&&_endOf(b)>ds; }).sort(function(x,y){return (x.startTs||0)-(y.startTs||0);});
       _drill(esc(a.name)+' &mdash; '+esc(dlab), day.length?('Booked on '+esc(dlab)+'. Tap one to open it.'):'', day.map(_heatRow), {showTotal:false, empty:'Free on '+esc(dlab)+' &mdash; nothing booked.'}); }
     else { var win=mine.filter(function(b){ return _endOf(b)>start; }).sort(function(x,y){return (y.startTs||0)-(x.startTs||0);});
@@ -7161,7 +7161,7 @@ const Atlas = (function(){
     else out+='<div class="bk-lenhint" style="margin:10px 0 0">No adjustments pending - every '+esc(S.fleet.nouns)+' is inside its target range for current demand.</div>';
     var hist=(aa.log||[]).filter(function(e){ return e.to!=null; }).slice(0,6);
     if(hist.length){ out+='<div style="margin-top:12px"><div style="font-size:12px;color:var(--muted);margin-bottom:4px">Recent auto-changes</div>'
-      +hist.map(function(e){ var d=new Date(e.ts); return '<div class="bk-lenhint" style="margin:0">'+esc(e.name)+': '+money(e.from)+' &rarr; '+money(e.to)+' &middot; '+esc(d.toLocaleDateString())+'</div>'; }).join('')+'</div>'; }
+      +hist.map(function(e){ var d=new Date(e.ts); return '<div class="bk-lenhint" style="margin:0">'+esc(e.name)+': '+money(e.from)+' &rarr; '+money(e.to)+' &middot; '+esc(_mdy(d))+'</div>'; }).join('')+'</div>'; }   /* T19: MM/DD/YYYY */
     out+='<div style="margin-top:14px"><button class="btn btn--ghost btn--sm" onclick="Atlas.autoPriceRevertAll()">Revert all rates to baseline &amp; turn off</button></div>';
     return out+'</div>';
   }
@@ -7178,7 +7178,7 @@ const Atlas = (function(){
     (_bks||_bookings()||[]).forEach(function(b){ if(!_isCommitted(b))return; var m=(key&&(b.custEmail||'').toLowerCase()===key)||(nm&&(b.cust||'').toLowerCase()===nm); if(m){ trips++; spent+=(_bkHasCorePayment(b)?_bkEarnedRev(b):_offlineCollectedCharges(b)); } });   // re-audit #44: "Total spent" is now CASH actually paid (0 rental until a real payment lands, NET of refunds, gift-netted) -- was _bkTotal (the accrual quote), which on a committed-but-UNPAID or refunded booking INFLATED lifetime spend. Mirrors the P4 cash basis of the Collected columns + receivables; _loySpend already uses _loyPaid (cash), so the Customers row, profile, and loyalty now agree on cash. email-OR-name union unchanged.
     return {trips:trips,spent:spent};
   }
-  function _fmtDay(ts){ try{ return new Date(ts).toLocaleDateString(undefined,{month:'short',day:'numeric'}); }catch(e){ return ''; } }
+  function _fmtDay(ts){ return _mdy(ts); }   /* T19: MM/DD/YYYY */
   function _perUnit(){ return S.money.rateModel==='hour'?'hrs':(S.money.rateModel==='week'?'wks':(S.money.rateModel==='month'?'mos':'days')); }
   // PER-BOOKING unit: a booking is a RECORD of what was agreed, so its length/rate unit must come from ITS OWN span ((end-start)/periods),
   // NOT the tenant's CURRENT rateModel -- else switching the model (e.g. hour->day) retroactively mislabels every past booking ("3h" -> "3 days").
@@ -7995,7 +7995,7 @@ const Atlas = (function(){
     var _polSnap=(b.sigTrail&&b.sigTrail.cancelPolicy!=null)?String(b.sigTrail.cancelPolicy):null;   // c15[13]: the cancellation policy SNAPSHOTTED into the signature at signing (worker /sign) -- what the customer actually agreed to. null => no snapshot (unsigned, or signed before this shipped, or in-app sign which does not yet snapshot the policy).
     var _polSignedTs=(b.sigTrail&&b.sigTrail.signedAt)||(b.portal&&b.portal.signedAt)||0;
     var _polShow=(_polSnap!=null)?_polSnap:((S.legal&&S.legal.cancelPolicy)||'');
-    var _polLbl=(_polSnap!=null)?('Cancellation policy '+esc(b.cust||'the customer')+' agreed to at signing'+(_polSignedTs?(' ('+esc(new Date(_polSignedTs).toLocaleDateString())+')'):'')):(_polSignedTs?'Your current cancellation policy (signed before policy snapshots -- may not match what was agreed)':'Your current cancellation policy (not yet signed)');
+    var _polLbl=(_polSnap!=null)?('Cancellation policy '+esc(b.cust||'the customer')+' agreed to at signing'+(_polSignedTs?(' ('+esc(_mdy(_polSignedTs))+')'):'')):(_polSignedTs?'Your current cancellation policy (signed before policy snapshots -- may not match what was agreed)':'Your current cancellation policy (not yet signed)');
     openModal('<div class="modal__head"><h3>Cancel '+b.id+'</h3>'+_xBtn()+'</div><div class="modal__body">'
       +'<div class="bk-lenhint" style="margin:0 0 12px">'+note+'</div>'
       +(_polShow?('<div style="margin:0 0 12px;border-left:3px solid var(--brand);background:var(--surface-2);border-radius:6px;padding:8px 11px"><b style="color:var(--ink);font-size:12px">'+_polLbl+'</b><div style="font-size:12px;color:var(--body);margin-top:3px;white-space:pre-wrap;max-height:120px;overflow:auto">'+esc(_polShow)+'</div></div>'):'')   // c15[13] (was G16): show the policy the customer ACTUALLY agreed to (the signing snapshot) with an honest label; fall back to the live policy only when there is no snapshot, and label it as CURRENT (never as 'agreed') so the owner is not misled about what was disclosed
@@ -8248,7 +8248,7 @@ const Atlas = (function(){
     return '<div style="display:flex;align-items:center;gap:9px;padding:9px 0;border-top:1px solid var(--line-2)"><div style="flex:1;min-width:0"><b style="color:var(--ink);font-size:13px">'+esc(c.label)+'</b><div style="font-size:11.5px;color:var(--muted)">'+_stamp(c.at)+(c.paidAt?' &middot; paid':'')+'</div></div><span class="chip '+(c.paidAt?'chip--ok':'chip--warn')+'"><span class="dot"></span>'+money(c.amount)+'</span></div>'; }
   function bkLate(id){ if(!_guard('bookEdit'))return; var b=_getBooking(id); if(!b)return; var sched=_bkSchedReturnMs(b);
     var rmU=_bkUnitRm(b), daily=(rmU==='hour')?0:_bkPeriodRate(b);   // G12 + AUDIT-WAVE97: cap at the booking's PERIOD rate for day/week/month (hour stays purely hourly, no cap); the hour-exemption AND the cap-period length both come from the booking's OWN rate model (_bkUnitRm, threaded into _lateFee below), not the tenant global
-    var schedStr=sched?new Date(sched).toLocaleString():'not set';
+    var schedStr=sched?_mdyt(sched):'not set';   /* T19: MM/DD/YYYY, h:mm AM/PM */
     var pad=function(n){return (n<10?'0':'')+n;}, d=new Date(), defActual=d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':'+pad(d.getMinutes());
     openModal('<div class="modal__head"><h3>Late-return fee</h3>'+_xBtn()+'</div><div class="modal__body">'
       +'<div class="bk-lenhint" style="margin:0 0 10px">Scheduled return: <b>'+esc(schedStr)+'</b>. Enter when it actually came back.</div>'
@@ -8705,7 +8705,7 @@ const Atlas = (function(){
   function _locTz(name){ try{ var ls=(Array.isArray(S.locations)?S.locations:[]); for(var i=0;i<ls.length;i++){ var L=ls[i]; if(L&&typeof L==='object'&&_locName(L)===name&&L.tz) return L.tz; } }catch(e){} return ''; }
   function _assetTz(assetName){ try{ var a=(DATA.assets||[]).filter(function(x){return x.name===assetName;})[0]; if(a&&a.loc){ var t=_locTz(a.loc); if(t) return t; } }catch(e){} return ''; }
   function _bkTz(b){ return (b&&_assetTz(b.asset))||_bizTz||''; }
-  function _fmtWhen(ts, withTime, tz){ if(!ts) return ''; try{ var _tz=tz||_bizTz; var d=new Date(ts); var _o=_tz?{timeZone:_tz}:{}; var s=d.toLocaleDateString(undefined,Object.assign({month:'short',day:'numeric'},_o));
+  function _fmtWhen(ts, withTime, tz){ if(!ts) return ''; try{ var _tz=tz||_bizTz; var d=new Date(ts); var _o=_tz?{timeZone:_tz}:{}; var s=d.toLocaleDateString('en-US',Object.assign({year:'numeric',month:'2-digit',day:'2-digit'},_o));   /* T19: MM/DD/YYYY, tz-aware (en-US forces month-first regardless of browser locale) */
     if(withTime){ s+=', '+d.toLocaleTimeString(undefined,Object.assign({hour:'numeric',minute:'2-digit'},_o)); var _tzl=_tzAbbr(ts,_tz); if(_tzl) s+=' '+_tzl; } return s; }catch(e){ return ''; } }   // audit #20 + WAVE27: render booking times in the asset's LOCATION tz (tz arg from _bkTz), else the BUSINESS tz, and SHOW the tz label (e.g. "Jul 16, 2:00 PM PDT"); no tz -> browser-local, unchanged
   // A booking's when-label: "Jul 16" | "Jul 16, 2:00 PM" | "Jul 16 -> Jul 20" | "Jul 16, 2 PM -> Jul 18, 10 AM"
   function _bkWhen(b){ var t=!!b.time, tz=_bkTz(b); var a=_fmtWhen(b.startTs,t,tz); if(b.endTs){ return a+' '+String.fromCharCode(8594)+' '+_fmtWhen(b.endTs,t,tz); } return a; }   // WAVE27: both ends in the booking asset's LOCATION tz; WAVE-ARROWFIX: real right-arrow via String.fromCharCode(8594) -- pure-ASCII source, becomes a real arrow char at runtime so it survives the E()-escape in the Agreement/Transaction legal docs (was literal &rarr;, which E() turned into &amp;rarr;) and also renders in plain-text receipts
@@ -9444,7 +9444,7 @@ const Atlas = (function(){
     var lim=_logSearch?80:14;
     el.innerHTML=bar+evs.slice(0,lim).map(function(e){ var gi=all.indexOf(e); return '<div class="log-row" style="cursor:pointer" onclick="Atlas.drillLog('+gi+')"><span class="log-dot log-dot--'+esc(e.type)+'"></span><div style="flex:1;min-width:0"><div style="font-size:13px;color:var(--ink)">'+esc(e.text)+'</div><div style="font-size:11.5px;color:var(--muted)">'+_stamp(e.t)+' &middot; '+esc(e.by||'Owner')+(e.ip?(' &middot; '+esc(e.ip)):'')+'</div></div></div>'; }).join('')
       +(evs.length>lim?'<div style="font-size:12px;color:var(--muted);margin-top:8px">Showing '+lim+' of '+evs.length+'. Refine your search, or download the CSV for the full, stamped record.</div>':''); }
-  function _csvDate(ts){ try{ return new Date(ts).toLocaleDateString('en-US'); }catch(e){ return ''; } }
+  function _csvDate(ts){ return _mdy(ts); }   /* T19: MM/DD/YYYY (was en-US "M/D/YYYY", now zero-padded) */
   // D2: Google/Apple Calendar export -- an .ics feed of every non-cancelled booking (one VEVENT each).
   function _icsEsc(s){ return String(s==null?'':s).replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\r?\n/g,'\\n'); }
   function _icsDate(ms){ var d=new Date(ms); function p(n){return (n<10?'0':'')+n;} return d.getUTCFullYear()+p(d.getUTCMonth()+1)+p(d.getUTCDate())+'T'+p(d.getUTCHours())+p(d.getUTCMinutes())+p(d.getUTCSeconds())+'Z'; }
@@ -10069,7 +10069,7 @@ const Atlas = (function(){
   function _shifts(){ if(!S.shifts) S.shifts=[]; return S.shifts; }
   function _shiftRoster(){ var out=[{id:'owner',name:_ownerName('You')+' (you)'}]; (S.team||[]).forEach(function(m){ if(m.name) out.push({id:m.id,name:m.name}); }); return out; }
   function _shiftHours(sh){ try{ var s=String(sh.start||'').split(':'), e=String(sh.end||'').split(':'); var mins=(parseInt(e[0],10)*60+parseInt(e[1],10))-(parseInt(s[0],10)*60+parseInt(s[1],10)); if(mins<0) mins+=1440; return Math.round(mins/60*10)/10; }catch(err){ return 0; } }
-  function _shiftDateLabel(d){ try{ var dt=new Date(d+'T12:00:00'); return dt.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})+(d===_todayStr()?' (Today)':''); }catch(e){ return d; } }
+  function _shiftDateLabel(d){ try{ var dt=new Date(d+'T12:00:00'); return _mdyW(dt)+(d===_todayStr()?' (Today)':''); }catch(e){ return d; } }   /* T19: "Mon 12/01/2026 (Today)" */
   function _shiftsHtml(){
     var _ws=_schedViewMonday(), wkEnd=_schedDateFor(_ws,'SU');   // WAVE96 A7: the viewed Mon-Sun week drives BOTH the summary chips AND the shift list below, so the week arrows move the whole panel together. Was: summary=viewed week but body=all upcoming shifts (date>=today, capped at 10 days) -- they disagreed the moment you paged to another week, and a PAST viewed week rendered no body at all.
     var wk=_shifts().filter(function(x){ return x.date>=_ws && x.date<=wkEnd; }).sort(function(a,b){ return (a.date+a.start).localeCompare(b.date+b.start); });
@@ -10251,7 +10251,7 @@ const Atlas = (function(){
   function _shiftCost(sh){ return (sh&&sh.memberId!=='open')?_r2(_shiftHours(sh)*_shiftRate(sh.memberId)):0; }   // labor cost = hours x the person's pay rate (open slots cost nothing until filled)
   function _schedSyncNL(){ try{ var t=val('schedNL'); if(t!=null){ t=String(t).trim(); if(t && t!==SCHED_EXAMPLE) _schedLastNL=t; } }catch(e){} }   // keep the owner's typed prompt across a body refresh
   function schedSetRate(id,v){ if(!_guard('teamManage'))return; _schedSyncNL(); _schedule().rates[id]=Math.max(0,parseFloat(v)||0); save(); _schedRefresh(); }
-  function _schedDM(d){ try{ return new Date(d+'T12:00:00').toLocaleDateString(undefined,{month:'short',day:'numeric'}); }catch(e){ return d; } }
+  function _schedDM(d){ try{ return _mdy(new Date(d+'T12:00:00')); }catch(e){ return d; } }   /* T19: MM/DD/YYYY */
   function _hhmmShort(hhmm){ var p=String(hhmm||'').split(':'); var h=parseInt(p[0],10); if(isNaN(h)) return esc(hhmm); var ap=h<12?'a':'p', h12=h%12; if(h12===0)h12=12; var mm=(p[1]&&p[1]!=='00')?(':'+p[1]):''; return h12+mm+ap; }
   function _schedHue(s){ var h=0,str=String(s||'').toLowerCase(); for(var i=0;i<str.length;i++){ h=(h*31+str.charCodeAt(i))%360; } return h; }
   function _schedChipStyle(role){ if(!role) return 'background:var(--line-2);color:var(--ink)'; var h=_schedHue(role); return 'background:hsla('+h+',70%,50%,.16);border:1px solid hsla('+h+',62%,50%,.4);color:var(--ink)'; }   // stable role color (both themes) without a positions table
@@ -10475,7 +10475,7 @@ const Atlas = (function(){
   function _revRow(b){ return {label:'<b>'+esc(b.cust||b.id)+'</b>', sub:esc(b.asset||'')+' &middot; '+b.id, amt:_bkEarnedRev(b), onClick:"Atlas.closeModal();Atlas.openBooking('"+b.id+"')"}; }
   function _revWeekDrill(di, fromTs, toTs, drawnRev){ var nc=_isCommitted;
     var rows=(_bookings()||[]).filter(function(b){ var s=Number(b.startTs)||Number(b.createdAt)||0; return s>0&&nc(b)&&s>fromTs&&s<=toTs; }).map(_revRow).sort(function(a,b){return b.amt-a.amt;});   // SAME predicate as _revSeries's week bucketing (floor((now-s)/wk)==weeks-1-di) so it foots to the drawn bar
-    var d2=''; try{ d2=new Date(toTs).toLocaleDateString(undefined,{month:'short',day:'numeric'}); }catch(e){}
+    var d2=''; try{ d2=_mdy(toTs); }catch(e){}
     _drill('Revenue &mdash; week ending '+esc(d2), 'How it is calculated: every committed '+_fterm('book')+'&rsquo;s earned revenue with a start date in this trailing week (one bar of the 8-week trend). Pending + cancelled are excluded. Tap one to open it.', rows, {total:_r2(drawnRev||0), totalLabel:'Week revenue'}); }
   function _srcSegDrill(idx){ var nc=_isCommitted, map={};
     (_bookings()||[]).forEach(function(b){ if(!nc(b))return; var k=(b.source||'direct').toLowerCase(); map[k]=(map[k]||0)+_bkEarnedRev(b); });   // mirror _srcBreakdown EXACTLY: per RAW source key (not label), so 'direct' and 'manual' stay distinct segments and each drill foots to its own wedge
@@ -13561,7 +13561,10 @@ const Atlas = (function(){
       try{ if(typeof _notifPing==='function') _notifPing(); }catch(e){}
     }catch(e){} }
   function _isActive(){ return !!S && S.plan==='active'; }
-  function _fmtDate(t){ try{ return new Date(t).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}); }catch(e){ return ''; } }
+  function _mdy(t){ try{ var d=(t instanceof Date)?t:new Date(t); if(isNaN(d.getTime()))return ''; return ('0'+(d.getMonth()+1)).slice(-2)+'/'+('0'+d.getDate()).slice(-2)+'/'+d.getFullYear(); }catch(e){ return ''; } }   /* T19: canonical MM/DD/YYYY (local time, zero-padded) -- every human-facing DATE routes through this */
+  function _mdyt(t){ try{ var d=(t instanceof Date)?t:new Date(t); if(isNaN(d.getTime()))return ''; return _mdy(d)+', '+d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}); }catch(e){ return ''; } }   /* T19: MM/DD/YYYY + local time for date+time displays */
+  function _mdyW(t){ try{ var d=(t instanceof Date)?t:new Date(t); if(isNaN(d.getTime()))return ''; return d.toLocaleDateString(undefined,{weekday:'short'})+' '+_mdy(d); }catch(e){ return _mdy(t); } }   /* T19: "Mon 12/01/2026" where a weekday still adds value (calendar/scheduler) */
+  function _fmtDate(t){ return _mdy(t); }   /* T19: was {month:'short',day,year} ("Dec 1, 2026") -> now MM/DD/YYYY */
   function _cardBrand(num){ num=String(num||'').replace(/\D/g,''); if(/^4/.test(num))return'Visa'; if(/^(5[1-5]|2[2-7])/.test(num))return'Mastercard'; if(/^3[47]/.test(num))return'Amex'; if(/^6/.test(num))return'Discover'; return'Card'; }
   function _tier(id){ return TIERS.filter(function(t){return t.id===id;})[0] || TIERS[1]; }
   function _curTier(){ return _tier((S&&S.tier)||'pro'); }
@@ -14266,7 +14269,7 @@ const Atlas = (function(){
         var j=res.json||{};
         if(res.status>=200&&res.status<300&&j.ok){
           try{_logEvent('billing',nm+' add-on set to cancel at period end',{addon:key});}catch(e){}
-          toast(j.cancel_at?('Cancels on '+new Date(j.cancel_at*1000).toLocaleDateString()+' - you keep it until then.'):'Cancels at the end of your billing period - you keep it until then.');
+          toast(j.cancel_at?('Cancels on '+_mdy(j.cancel_at*1000)+' - you keep it until then.'):'Cancels at the end of your billing period - you keep it until then.');
         } else { toast(j.error||'Could not cancel - please try again'); }
       }).catch(function(){ toast('Network error cancelling'); });
       return;
@@ -14286,7 +14289,7 @@ const Atlas = (function(){
     _api('/api/billing/domain-cancel',{method:'POST',body:{domain:dom}}).then(function(res){ var j=res.json||{};
       if(res.status>=200&&res.status<300&&j.ok){ try{_logEvent('billing','Domain renewal set to cancel at period end',{domain:dom});}catch(e){}
         try{ var _tid=store.session()&&store.session().tenantId; S.domainRenewal=null; var _db=_lsGet('atlas_tenant_'+_tid,null); if(_db){ _db.domainRenewal=null; _lsSet('atlas_tenant_'+_tid,_db); } }catch(e){}
-        toast(j.cancel_at?('Renewal cancels '+new Date(j.cancel_at*1000).toLocaleDateString()+' -- you keep '+dom+' until then.'):('Renewal cancelled -- you keep '+dom+' until the period ends.'));
+        toast(j.cancel_at?('Renewal cancels '+_mdy(j.cancel_at*1000)+' -- you keep '+dom+' until then.'):('Renewal cancelled -- you keep '+dom+' until the period ends.'));
         if(typeof renderSet==='function') renderSet();
       } else { toast(j.error||'Could not cancel -- please try again'); }
     }).catch(function(){ toast('Network error cancelling'); }); }
@@ -17139,7 +17142,7 @@ body footer>div{color:var(--at-mut)!important}
   function _domKey(d){ return String(d||'').replace(/[^a-z0-9]/gi,'_'); }
   function _domFind(name){ var ds=(_domPortfolio&&_domPortfolio.domains)||[]; name=String(name||''); for(var i=0;i<ds.length;i++){ if(ds[i]&&String(ds[i].domain||'')===name) return ds[i]; } return null; }
   function _domArg(d){ return _jsAttr(d); }
-  function _domFmtDate(v){ if(v==null||v==='') return ''; var t=(typeof v==='number')?v:Date.parse(v); if(!isFinite(t)) return ''; try{ return new Date(t).toLocaleDateString(undefined,{year:'numeric',month:'short',day:'numeric'}); }catch(e){ return ''; } }
+  function _domFmtDate(v){ if(v==null||v==='') return ''; var t=(typeof v==='number')?v:Date.parse(v); if(!isFinite(t)) return ''; return _mdy(t); }   /* T19: MM/DD/YYYY */
   // Lazy portfolio load (mirrors seoHealthLoad): re-open / mode switch renders from cache; only first open or Refresh (force) fetches.
   function webDomLoad(force){ var el=document.getElementById('domPortfolio'); if(!el) return;
     if(!ATLAS_BACKEND || !_apiCsrf){ el.innerHTML='<div class="bk-lenhint" style="margin:0">Your domain portfolio goes live once your Atlas backend is connected. You can still connect or buy a domain above.</div>'; return; }
