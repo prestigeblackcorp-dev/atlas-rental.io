@@ -14174,6 +14174,7 @@ const Atlas = (function(){
   // ---- Public booking site: publish the profile to the worker so a REAL customer-reachable page exists ----
   function _bookingSlug(){ return String(S.brand.subdomain||S.brand.name||'yoursite').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,63)||'yoursite'; }
   function _cleanSubOk(s){ if(!s||s.length>63||s.indexOf('.')>=0||!/^[a-z0-9-]{1,63}$/.test(s)) return false; return !{www:1,api:1,app:1,admin:1,saas:1,cdn:1,static:1,assets:1,img:1,images:1,mail:1,email:1,smtp:1,mx:1,ns1:1,ns2:1,dev:1,staging:1,test:1,demo:1,portal:1,dash:1,dashboard:1,go:1,link:1,links:1,status:1,help:1,support:1,docs:1,blog:1,www2:1,m:1,cpanel:1,webmail:1,autodiscover:1}[s]; }   // mirrors worker _platformSubLabel: a slug maps to a working clean subdomain only if it is a valid, non-reserved DNS label
+  function _pubLiveUrl(){ var w=_web(), d=(w&&w.domain)||{}; if(d.mode==='custom' && d.custom && d.status!=='pending'){ return 'https://'+String(d.custom).replace(/^https?:\/\//,'').replace(/\/+$/,''); } return _bookingLink(); }   /* #8: once a custom domain is live, the Website tab shows + links to the bought domain, not the .atlasrental.io subdomain */
   function _bookingLink(){ var s=_bookingSlug(); return (_cleanSubOk(s)&&_bookingSitePublished()) ? ('https://'+s+'.atlasrental.io') : ('https://atlasrental.io/api/book/'+s); }   // clean subdomain once published (wildcard DNS + *.atlasrental.io/* route live 2026-11-28); /api/book/<slug> is the fallback for unpublished/preview or a reserved/invalid label so a shown link never 404s
   function _publicSiteAssets(){ return (DATA.assets||[]).filter(function(a){return (a.status||'')!=='Maintenance';}).map(function(a){
     var m=(typeof _moneyFor==='function')?_moneyFor(a.name):null; var rate=(m&&m.baseRate!=null&&m.baseRate!=='')?m.baseRate:((a.rate!=null&&a.rate!=='')?a.rate:S.money.baseRate);   // audit c8 [14]: preserve a deliberate $0 asset rate (comp/loaner/promotional) -- the || chain coalesced a real 0 to the base rate so a free asset could never publish free (paired with the worker priceQuote fix). Only an ABSENT rate (null/empty) falls back to base.
@@ -15641,7 +15642,7 @@ const Atlas = (function(){
       +'<div class="site__foot">&copy; '+esc(S.brand.name)+' &middot; '+esc(_siteUrl())+(S.hideAtlasBadge?'':'<div class="site__foot-sub">Powered by Atlas Rental.io</div>')+'</div></div>'; }
   function _webBuilderHtml(w){
     var side='<div class="web-side">'
-      +'<div class="web-live"><span class="dot"></span><div>'+(_bookingSitePublished()?('Live at <b>'+esc(_bookingLink())+'</b>'):'Preview &mdash; <b>publish below</b> to go live')+'</div></div>'
+      +'<div class="web-live"><span class="dot"></span><div>'+(_bookingSitePublished()?('Live at <b>'+esc(_pubLiveUrl())+'</b>'):'Preview &mdash; <b>publish below</b> to go live')+'</div></div>'
       +'<div class="set-block"><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><div><h3>Site traffic</h3><div class="desc" style="margin-bottom:0">How many people visit your published site and how many ask to book.</div></div><button class="btn btn--ghost btn--sm" style="flex:none" onclick="Atlas.webLoadSiteStats(true)">Refresh</button></div>'
         +'<div id="webStatsBox" style="margin-top:14px"><div class="bk-lenhint" style="margin:0">Loading your traffic&hellip;</div></div>'
       +'</div>'
@@ -15692,7 +15693,7 @@ const Atlas = (function(){
       +'<div class="browser__view" id="webPrev" style="max-width:'+((_webDevice==='mobile')?'390px':(_webDevice==='tablet')?'768px':'100%')+';margin:'+((_webDevice==='desktop')?'0':'0 auto')+'">'+_webPreviewHtml()+'</div></div>'
       +'<div style="text-align:center;font-size:12px;color:var(--muted);margin-top:10px">'+(_bookingSitePublished()?'This is your live site &mdash; the <b>Book</b> buttons create real bookings in your dashboard.':'Live preview &mdash; <b>Publish</b> (left) to put it online. The <b>Book</b> buttons create real bookings in your dashboard.')+'</div></div>';
     return '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;flex-wrap:wrap;gap:8px"><div><h2 style="font-size:22px">Website</h2><p style="color:var(--muted);font-size:14px">Your branded site '+(_bookingSitePublished()?'is live and taking bookings.':'&mdash; a preview until you publish.')+'</p></div>'
-      +(_bookingSitePublished()?('<a class="btn btn--ghost" href="'+esc(_bookingLink())+'" target="_blank" rel="noopener">Visit site</a>'):('<button class="btn btn--ghost" onclick="Atlas.publishBookingSite()">Publish to go live</button>'))+'</div>'
+      +(_bookingSitePublished()?('<a class="btn btn--ghost" href="'+esc(_pubLiveUrl())+'" target="_blank" rel="noopener">Visit site</a>'):('<button class="btn btn--ghost" onclick="Atlas.publishBookingSite()">Publish to go live</button>'))+'</div>'
       +'<div class="web-grid">'+side+prev+'</div>';
   }
   // ===================================================================== ATLAS ATELIER (client preview port)
