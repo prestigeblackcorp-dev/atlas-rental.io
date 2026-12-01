@@ -16772,6 +16772,25 @@ body footer>div{color:var(--at-mut)!important}
   }
   function webDomainMode(mode){ var w=_web(); w._ui=mode; var el=document.getElementById('domBlock'); if(el) el.innerHTML='<h3>Domain</h3><div class="desc">Swap your web address anytime.</div>'+_domainHtml(); try{ webDomLoad(); }catch(e){} }
   function webRevertDomain(){ if(ATLAS_BACKEND && _apiCsrf){ _api('/api/domain/disconnect',{method:'POST',body:{}}).catch(function(){}); } var w=_web(); w.domain.mode='sub'; w.domain.custom=''; w.domain.status='live'; w.domain._pending=''; w.domain._records=null; w.domain._cnameHost=''; w.domain._full=''; w._ui='sub'; save(); renderWebsite(); toast('Reverted to your free Atlas subdomain'); }   // disconnect server-side + go back to the free subdomain (also clears any cached pending-connect records)
+  /* #9: per-domain Reconnect -- rebuild a stuck/erroring custom domain's edge cert + routing (POST /api/domain/reconnect, live). */
+  function webDomReconnect(name){ name=String(name||''); if(!(ATLAS_BACKEND&&_apiCsrf)){ toast('Sign in to reconnect your domain'); return; }
+    if(!confirm('Reconnect '+name+'?\n\nThis rebuilds the secure certificate + routing (fixes a stuck or error-showing custom domain). Your site may be briefly unavailable while the certificate re-issues (about 15 minutes), then it comes back automatically.')) return;
+    toast('Reconnecting '+name+'...');
+    _api('/api/domain/reconnect',{method:'POST',body:{domain:name}}).then(function(res){ var j=(res&&res.json)||{};
+      if(!(res.status>=200&&res.status<300&&j.ok)){ toast((j&&j.error)||'Could not reconnect that domain'); return; }
+      var d=_domFind(name); if(d){ d.status='pending'; } try{ _domPortfolioRender(); }catch(e){}
+      toast(j.message||('Reconnecting '+name+' -- it comes back automatically within about 15 minutes'));
+    }).catch(function(){ toast('Network error - please try again'); }); }
+  /* #9: per-domain Disconnect -- switch the live site back to the free Atlas subdomain (POST /api/domain/disconnect); the name stays in the account. */
+  function webDomDisconnect(name){ name=String(name||''); if(!(ATLAS_BACKEND&&_apiCsrf)){ toast('Sign in to disconnect your domain'); return; }
+    if(!confirm('Disconnect '+name+' and switch your site back to the free Atlas subdomain ('+_subUrl()+')?\n\nYour domain stays in your account -- you can reconnect it anytime. Your booking site keeps working on the free subdomain.')) return;
+    _api('/api/domain/disconnect',{method:'POST',body:{}}).then(function(res){ var j=(res&&res.json)||{};
+      if(!(res.status>=200&&res.status<300&&(j.ok!==false))){ toast((j&&j.error)||'Could not disconnect that domain'); return; }
+      var w=_web(); w.domain.mode='sub'; w.domain.custom=''; w.domain.status='live'; w.domain._pending=''; w.domain._records=null; w.domain._cnameHost=''; w.domain._full=''; w._ui='sub'; save();
+      var d=_domFind(name); if(d){ d.connected=false; d.status='owned'; }
+      try{ renderWebsite(); }catch(e){} try{ _domPortfolioRender(); }catch(e){}
+      toast('Disconnected '+name+' -- your site is back on '+_subUrl());
+    }).catch(function(){ toast('Network error - please try again'); }); }
   // ---- Domain connect UX: copy-paste helper + shared record-card renderer + the persistent "pending verify" panel ----
   // One-tap clipboard copy for a DNS value. https pages use the async Clipboard API; anything else (or a reject) falls back to a
   // hidden-textarea execCommand copy. Always toasts the outcome. Exposed as Atlas._domCopy (called from the Copy buttons below).
@@ -16989,11 +17008,22 @@ body footer>div{color:var(--at-mut)!important}
     }).catch(function(){ var e3=document.getElementById('domPortfolio'); if(e3) e3.innerHTML='<div class="bk-lenhint" style="margin:0;border-color:#C77D0A;color:#8a5200">Could not load your domains &mdash; <a onclick="Atlas.webDomLoad(true)" style="cursor:pointer;text-decoration:underline;color:var(--brand)">try again</a>.</div>'; }); }
   function _domPortfolioRender(){ var el=document.getElementById('domPortfolio'); if(!el) return; var j=_domPortfolio||{}; var doms=Array.isArray(j.domains)?j.domains:[];
     var head='<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px"><div style="font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)">My domains</div><button class="btn btn--ghost btn--sm" style="flex:none" onclick="Atlas.webDomLoad(true)">Refresh</button></div>';
-    if(!doms.length){ el.innerHTML=head+'<div class="bk-lenhint" style="margin:0">No domains yet &mdash; search + connect one above.</div>'; return; }
+    var freeRow=_domFreeRowHtml();   /* #10/#11: the free Atlas subdomain always shows -- Active, or Standby once a custom domain is live */
+    if(!doms.length){ el.innerHTML=head+freeRow+'<div class="bk-lenhint" style="margin:0">No custom domains yet &mdash; search + connect one above.</div>'; return; }
     var rows=doms.map(function(d){ return _domRowHtml(d||{}); }).join('');
     var notes=Array.isArray(j.notes)?j.notes.filter(Boolean):[];
     var noteHtml=notes.length?('<div style="margin-top:6px;font-size:11.5px;color:var(--muted);line-height:1.6">'+notes.map(function(n){return esc(String(n));}).join('<br>')+'</div>'):'';
-    el.innerHTML=head+rows+noteHtml; }
+    el.innerHTML=head+freeRow+rows+noteHtml; }
+  /* #10/#11: the permanent free Atlas subdomain row -- always reachable; marked Standby while a custom domain is the live site. */
+  function _domFreeRowHtml(){ var sub=_subUrl(); var w=_web(); var _liveCustom=(w&&w.domain&&w.domain.mode==='custom'&&!!w.domain.custom&&w.domain.status!=='pending');
+    var chip=_liveCustom?'<span class="chip chip--muted"><span class="dot"></span>Standby</span>':'<span class="chip chip--ok"><span class="dot"></span>Active</span>';
+    var note=_liveCustom?'Your always-on free address &mdash; on standby while your custom domain is live. Your site stays reachable here anytime.':'Your always-on free address &mdash; live now, always free.';
+    return '<div style="border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px;background:var(--bg)">'
+      +'<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">'
+      +'<div style="min-width:0"><div class="mono" style="font-size:13.5px;font-weight:700;color:var(--ink);word-break:break-all">'+esc(sub)+'</div><div style="margin-top:2px"><span style="font-size:11.5px;color:var(--muted)">Free Atlas subdomain</span></div></div>'
+      +'<a class="btn btn--ghost btn--sm" style="flex:none;text-decoration:none" href="https://'+esc(sub)+'" target="_blank" rel="noopener">Visit</a></div>'
+      +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">'+chip+'<span class="chip chip--ok">SSL</span></div>'
+      +'<div style="margin-top:8px;font-size:11.5px;color:var(--muted);line-height:1.5">'+note+'</div></div>'; }
   function _domRowHtml(d){ var name=String(d.domain||''); if(!name) return ''; var open=(_domManageOpen===name);
     var st=String(d.status||'').toLowerCase(); var isConn=(d.connected===true)||st==='live'||st==='active'||st==='owned'||st==='connected';
     var connChip=isConn?('<span class="chip chip--ok"><span class="dot"></span>'+(st==='owned'?'Owned':'Connected')+'</span>'):(st==='pending'?'<span class="chip chip--warn"><span class="dot"></span>Pending DNS</span>':('<span class="chip chip--muted"><span class="dot"></span>'+(st?esc(st.charAt(0).toUpperCase()+st.slice(1)):'Not connected')+'</span>'));
@@ -17013,7 +17043,18 @@ body footer>div{color:var(--at-mut)!important}
       +'<div id="domConn_'+k+'" style="margin-top:10px">'+(_domConn[name]?_domConnBodyHtml(name):'')+'</div></div>';
     var dns='<div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line-2)"><button class="btn btn--ghost btn--sm btn--full" style="text-align:left" onclick="Atlas.webDomDns(\''+_domArg(name)+'\')">'+(dnsOpen?'&#9662;':'&#9656;')+' DNS records</button>'
       +'<div id="domDns_'+k+'" style="margin-top:10px'+(dnsOpen?'':';display:none')+'">'+(dnsOpen?_domDnsBodyHtml(name):'')+'</div></div>';
-    return _domAutoRenewHtml(name)+conn+dns; }
+    return _domAutoRenewHtml(name)+_domActionsHtml(name)+conn+dns; }
+  /* #9: per-domain Reconnect (rebuild stuck edge cert/routing) + Disconnect (switch the live site back to the free subdomain). */
+  function _domActionsHtml(name){ var d=_domFind(name); if(!d) return '';
+    var st=String(d.status||'').toLowerCase(); var isConn=(d.connected===true)||st==='live'||st==='active'||st==='owned'||st==='connected';
+    if(!isConn) return '';   /* nothing to reconnect/disconnect until a domain is actually connected */
+    var w=_web(); var _norm=function(x){ return String(x||'').toLowerCase().replace(/^https?:\/\//,'').replace(/\/.*$/,'').replace(/^www\./,''); };
+    var _isLiveSite=(w&&w.domain&&w.domain.mode==='custom'&&_norm(w.domain.custom)===_norm(name));
+    var btns='<button class="btn btn--ghost btn--sm" onclick="Atlas.webDomReconnect(\''+_domArg(name)+'\')">Reconnect</button>';
+    if(_isLiveSite) btns+='<button class="btn btn--ghost btn--sm" style="color:var(--danger)" onclick="Atlas.webDomDisconnect(\''+_domArg(name)+'\')">Disconnect</button>';
+    return '<div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line-2)">'
+      +'<div style="font-size:12px;color:var(--muted);margin-bottom:8px;line-height:1.5">Reconnect rebuilds the secure certificate + routing if the site is stuck or showing an error.'+(_isLiveSite?' Disconnect switches your site back to the free Atlas subdomain.':'')+'</div>'
+      +'<div style="display:flex;gap:8px;flex-wrap:wrap">'+btns+'</div></div>'; }
   // Auto-renew control for an Atlas-purchased domain. "Auto-renew" here = Atlas's yearly renewal (the Stripe sub that drives
   // _registrarRenew), the thing the owner actually controls -- NOT Dynadot's internal renew_option. Shown only when the name is
   // on a recurring plan (d.billed); a comp/test register with no sub shows an honest "not on a renewal plan" line instead.
@@ -17530,7 +17571,7 @@ body footer>div{color:var(--at-mut)!important}
     importAssets,_impFile,previewImport,doImportAssets,exportSetup,exportMyData,importSetup,doImportSetup,
     drillKpi,ovCustomizeKpis,ovCustomizeAna,ovKpiToggle,ovKpiMove,ovKpiSave,ovKpiDragStart,ovKpiDrop,drillDeposits,drillUnpaid,drillCancelLoss,drillAddons,setOvRange,setOvScope,_anaDrillSet,gsDismiss,drillLog,drillLedger,logLedger,saveLedger,rmLedger,editLedger,saveLedgerEdit,logIncome,logExpense,openBudgets,saveBudgets,assetBlock,saveAssetBlock,assetUnblock,blockDaysQuick,maintUnblock,channelAddModal,_channelAddGo,channelSyncNow,channelRemove,channelFeedGet,
     _ldPhotoPick,_ldPhotoClear,_ldRecToggle,pnlSetPeriod,pnlSetKind,pnlMarginDrill,pnlRevDrill,pnlNetDrill,pnlExpDrill,pnlMonthDrill,pnlMonthBookings,heatRowDrill,assetPnlSetPeriod,renderPnl,
-    renderWebsite,goDomain,buildWebsite,setWebField,_webInlineEdit,_webInlineKey,toggleWebSection,setWebFont,setWebTemplate,setWebAccent,setWebDesign,setWebMood,setAtelierHome,webFaqAdd,webFaqSet,webFaqRemove,webPostAdd,webPostSet,webPostRemove,webPostToggle,webPostAddFromForm,webPageAdd,webPageSet,webPageRemove,webPageToggle,webPageNavToggle,webPageSectionAdd,webPageSectionSet,webPageSectionRemove,webPageSectionMove,webSecReorder,webSecDragStart,webSecDragOver,webSecDragLeave,webSecDrop,webSecDragEnd,webPageSectionListSet,webPageSectionListAdd,webPageSectionListRemove,webSecImgUpload,webSecGalleryUpload,webPageAddFromForm,webPageStarterLanding,webEditPage,webPagesBack,aiDesignSite,aiEditPage,webSetHomePage,webFleetPriceSet,webFleetPickSet,webFleetFilterToggle,webSetDevice,webUndoDesign,webViewLegal,webBookNow,_wbQuote,webSubmitBooking,publishBookingSite,copyBookingLink,webScopedLinkPick,copyScopedLink,_saveEmbedCfg,_publishThenEmbed,webSiteCreate,webAutoSites,webSiteEdit,webSiteSave,webSitePubToggle,webSiteDelete,webSiteCopy,webSiteDomainModal,webSiteDomainConnect,webSiteDomainVerify,webSiteDomainDisconnect,webEmailDomainModal,webEmailDomainConnect,webEmailDomainVerify,webEmailDomainDisconnect,webEmailDomainActivate,copyEmbed,testConnection,webDomainMode,webRevertDomain,webConnectDomain,webVerifyDomain,webSearchDomain,webBuyDomain,confirmDomainBuy,domainClaimModal,_domClaimGo,webDomLoad,webDomManage,webDomAutoRenew,webDomCheckConn,webDomDns,webDomDnsReload,webDomDnsAdd,webDomDnsDel,webDomDnsSet,webDomDnsSave,_domCopy,buyWebsiteAddon,confirmWebsiteAddon,seoHealthLoad,seoHealthJump,webLoadSiteStats,webMetaImageUpload,
+    renderWebsite,goDomain,buildWebsite,setWebField,_webInlineEdit,_webInlineKey,toggleWebSection,setWebFont,setWebTemplate,setWebAccent,setWebDesign,setWebMood,setAtelierHome,webFaqAdd,webFaqSet,webFaqRemove,webPostAdd,webPostSet,webPostRemove,webPostToggle,webPostAddFromForm,webPageAdd,webPageSet,webPageRemove,webPageToggle,webPageNavToggle,webPageSectionAdd,webPageSectionSet,webPageSectionRemove,webPageSectionMove,webSecReorder,webSecDragStart,webSecDragOver,webSecDragLeave,webSecDrop,webSecDragEnd,webPageSectionListSet,webPageSectionListAdd,webPageSectionListRemove,webSecImgUpload,webSecGalleryUpload,webPageAddFromForm,webPageStarterLanding,webEditPage,webPagesBack,aiDesignSite,aiEditPage,webSetHomePage,webFleetPriceSet,webFleetPickSet,webFleetFilterToggle,webSetDevice,webUndoDesign,webViewLegal,webBookNow,_wbQuote,webSubmitBooking,publishBookingSite,copyBookingLink,webScopedLinkPick,copyScopedLink,_saveEmbedCfg,_publishThenEmbed,webSiteCreate,webAutoSites,webSiteEdit,webSiteSave,webSitePubToggle,webSiteDelete,webSiteCopy,webSiteDomainModal,webSiteDomainConnect,webSiteDomainVerify,webSiteDomainDisconnect,webEmailDomainModal,webEmailDomainConnect,webEmailDomainVerify,webEmailDomainDisconnect,webEmailDomainActivate,copyEmbed,testConnection,webDomainMode,webRevertDomain,webConnectDomain,webVerifyDomain,webSearchDomain,webBuyDomain,confirmDomainBuy,domainClaimModal,_domClaimGo,webDomLoad,webDomManage,webDomAutoRenew,webDomCheckConn,webDomReconnect,webDomDisconnect,webDomDns,webDomDnsReload,webDomDnsAdd,webDomDnsDel,webDomDnsSet,webDomDnsSave,_domCopy,buyWebsiteAddon,confirmWebsiteAddon,seoHealthLoad,seoHealthJump,webLoadSiteStats,webMetaImageUpload,
     setFleetType,fleetAlsoToggle,setCustomNoun,setCustomNounSolo,_customNounPreview,demoBig,demoPick,fleetLoc,fleetSearch,fleetStatusFilter,fleetShowAll,
     openPerm,setRolePreset,setPerm,setMemberField,inviteMember,_renderInviteModal,_inviteSet,_invitePreset,_invitePerm,saveInvite,resendInvite,copyInviteLink,teamRetryLoad,removeMember,previewAs,exitPreview,addShift,saveShift,rmShift,schedBuildAI,editShift,saveShiftEdit,schedSetRate,schedView,schedPublish,schedQuickAdd,schedWeekNav,
     search,searchGo,_searchClose,
