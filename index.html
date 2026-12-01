@@ -7567,12 +7567,24 @@ const Atlas = (function(){
         return '<div class="mp-row mp-ok"><span>'+esc(p.label||'Payout')+'</span><span class="tnum">&minus;'+money(amt)+'</span></div><div class="mp-row"><span style="font-weight:650;color:var(--ink)">Your net</span><span class="tnum" style="font-weight:750">'+money(net)+'</span></div>'; })()
       +(function(){ if(typeof _canMod==='function'&&!_canMod('analytics')) return '';   // WAVE-QA2: ACCOUNT-HOLDER EYES ONLY -- the take/cost/payout breakdown is hidden from any staff member without analytics access
         var P=_bkPayouts(b); if(!P) return ''; if(!(P.any||P.coll>0)) return '';   // WAVE24+QA2: show once money is collected OR any owner/broker fee / direct cost is set, so the owner always sees their take on a realized booking
-        var h='<div class="mp-row" style="border-top:1px solid var(--line);margin-top:4px;padding-top:9px"><span style="font-weight:650;color:var(--ink)">What you keep</span><span class="tnum" style="color:var(--muted);font-weight:500;font-size:11.5px">from '+money(P.coll)+' collected</span></div>';
-        if(P.owner>0||P.ownerName) h+='<div class="mp-row mp-ok"><span>Owner payout'+(P.ownerName?(' &middot; '+esc(P.ownerName)):'')+'</span><span class="tnum">&minus;'+money(P.owner)+'</span></div>';
-        if(P.b1>0||P.b1Name) h+='<div class="mp-row mp-ok"><span>Broker fee'+(P.b1Name?(' &middot; '+esc(P.b1Name)):'')+'</span><span class="tnum">&minus;'+money(P.b1)+'</span></div>';
-        if(P.dbl&&(P.b2>0||P.b2Name)) h+='<div class="mp-row mp-ok"><span>Broker fee'+(P.b2Name?(' &middot; '+esc(P.b2Name)):'')+'</span><span class="tnum">&minus;'+money(P.b2)+'</span></div>';
-        if(P.cost>0) h+='<div class="mp-row mp-ok"><span>Your cost</span><span class="tnum">&minus;'+money(P.cost)+'</span></div>';
-        h+='<div class="mp-row"><span style="font-weight:650;color:var(--ink)">Your take</span><span class="tnum" style="font-weight:750'+(P.take<0?';color:var(--danger)':'')+'">'+money(P.take)+'</span></div>';   // WAVE-QA2: take = broker earnings minus your direct cost; foots visually coll - owner - broker - cost
+        /* T6a (honest take ALWAYS): the realized "Your take" is PROJECTED on the booking TOTAL minus every payout + direct cost -- the booking's real economics ("Total - owner payout"), so a confirmed booking shows a POSITIVE take the instant it is confirmed, instead of the old collected-basis figure that read (0 - cost) = e.g. -$300 until cash arrived. _tot is the same fee base + take base the old paid display used (_bkEarned == total once paid in full), so a FULLY-PAID booking is byte-identical; only partially-paid / unpaid bookings change -- they stop under-reporting the take. P.coll (true cash) still drives the collection-status note, so cash-in-hand stays honest. DISPLAY ONLY: no KPI / revenue line / chart is touched here; revenue recognition is unchanged and never driven by this block. */
+        var _tot=_bkTotal(b);   // projection base == owner/broker fee base == _bkPayouts collected basis once paid in full
+        var _pa=(DATA.assets||[]).filter(function(x){ return x.name===b.asset || (b.assetId!=null&&b.assetId!==''&&String(x.id)===String(b.assetId)); })[0]||null;   // same asset lookup _bkPayouts uses
+        var _pof=(_pa&&_pa.ownerFee)||null, _pbr=(b.broker&&b.broker.on)?b.broker:null, _pdays=_bkFeeDays(b);
+        var _pown=(_pof&&_pof.mode&&_pof.mode!=='none')? _feeOnBase(_pof,_tot,_pdays):0;
+        var _pb1=(_pbr&&_pbr.b1)? _feeOnBase(_pbr.b1,_tot,_pdays):0;
+        var _pb2=(_pbr&&_pbr.dbl&&_pbr.b2)? _feeOnBase(_pbr.b2,_tot,_pdays):0;
+        var _pcost=_r2(Math.max(0,Number(b.cost)||0));
+        var _ptake=_r2(_tot-_pown-_pb1-_pb2-_pcost);   // "Total - owner - broker - cost"; == old P.take once paid in full (then _tot === P.coll)
+        var _full=(P.coll>=_tot-0.01);   // fully collected? P.coll = actual cash recognized (NEVER the projection)
+        var _mar=_tot>0? Math.round(_ptake/_tot*100):0;
+        var _note=_full ? ('<span class="tnum" style="color:var(--ok);font-weight:600;font-size:11.5px">'+money(P.coll)+' collected</span>') : ('<span class="tnum" style="color:var(--muted);font-weight:500;font-size:11.5px">projected &middot; '+money(P.coll)+' of '+money(_tot)+' in</span>');
+        var h='<div class="mp-row" style="border-top:1px solid var(--line);margin-top:4px;padding-top:9px"><span style="font-weight:650;color:var(--ink)">What you keep</span>'+_note+'</div>';
+        if(_pown>0||(_pof&&_pof.owner)) h+='<div class="mp-row mp-ok"><span>Owner payout'+((_pof&&_pof.owner)?(' &middot; '+esc(_pof.owner)):'')+'</span><span class="tnum">&minus;'+money(_pown)+'</span></div>';
+        if(_pb1>0||(_pbr&&_pbr.b1&&_pbr.b1.name)) h+='<div class="mp-row mp-ok"><span>Broker fee'+((_pbr&&_pbr.b1&&_pbr.b1.name)?(' &middot; '+esc(_pbr.b1.name)):'')+'</span><span class="tnum">&minus;'+money(_pb1)+'</span></div>';
+        if(_pbr&&_pbr.dbl&&(_pb2>0||(_pbr.b2&&_pbr.b2.name))) h+='<div class="mp-row mp-ok"><span>Broker fee'+((_pbr.b2&&_pbr.b2.name)?(' &middot; '+esc(_pbr.b2.name)):'')+'</span><span class="tnum">&minus;'+money(_pb2)+'</span></div>';
+        if(_pcost>0) h+='<div class="mp-row mp-ok"><span>Your cost</span><span class="tnum">&minus;'+money(_pcost)+'</span></div>';
+        h+='<div class="mp-row"><span style="font-weight:650;color:var(--ink)">Your take'+(_tot>0?(' <span style="font-weight:500;color:var(--muted);font-size:12px">&middot; '+_mar+'% margin</span>'):'')+'</span><span class="tnum" style="font-weight:750;color:'+(_ptake<0?'var(--danger)':'var(--brand)')+'">'+money(_ptake)+'</span></div>';   // T6a: projected positive take; a genuine loss (cost > total) still shows red/negative honestly
         return h; })()
       +'</div>'
       +'<div class="cond-sec"><div class="cond-hd"><span>Extensions</span><button class="btn btn--ghost btn--sm" onclick="Atlas.bkExtendFlow(\''+b.id+'\')">+ Extend rental</button></div>'
