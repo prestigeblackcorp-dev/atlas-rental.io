@@ -17138,7 +17138,7 @@ body footer>div{color:var(--at-mut)!important}
   function _domDnsLoad(name){ if(!(ATLAS_BACKEND&&_apiCsrf)){ _domDnsData[name]={loaded:true,editable:false,records:[],notes:['Sign in to view your DNS records.'],dirty:false,err:''}; _domDnsRender(name); return; }
     _api('/api/domain/dns?domain='+encodeURIComponent(name),{method:'GET'}).then(function(res){ var j=res&&res.json;
       if(!(res.status>=200&&res.status<300&&j&&Array.isArray(j.records))){ _domDnsData[name]={loaded:true,editable:false,records:[],notes:[],dirty:false,err:((j&&j.error)||'Could not load DNS records')}; _domDnsRender(name); return; }
-      var recs=j.records.map(function(r){ r=r||{}; return {type:String(r.type||'A').toUpperCase(),name:String(r.name||''),value:String(r.value||''),ttl:(r.ttl==null?3600:r.ttl)}; });
+      var recs=j.records.map(function(r){ r=r||{}; var _o={type:String(r.type||'A').toUpperCase(),name:String(r.name||''),value:String(r.value||''),ttl:(r.ttl==null?3600:r.ttl)}; if(_o.type==='MX'&&r.priority!=null) _o.priority=r.priority; return _o; });
       _domDnsData[name]={loaded:true,editable:(j.editable===true),records:recs,notes:(Array.isArray(j.notes)?j.notes.filter(Boolean):[]),dirty:false,err:''}; _domDnsRender(name);
     }).catch(function(){ _domDnsData[name]={loaded:true,editable:false,records:[],notes:[],dirty:false,err:'Network error loading DNS records'}; _domDnsRender(name); }); }
   function _domDnsRender(name){ var box=document.getElementById('domDns_'+_domKey(name)); if(box) box.innerHTML=_domDnsBodyHtml(name); }
@@ -17173,15 +17173,20 @@ body footer>div{color:var(--at-mut)!important}
     +'<div class="mono" style="font-size:12px;color:var(--muted)">'+esc(String(r.ttl==null?'':r.ttl))+'</div></div>'; }
   function _domDnsEditRowHtml(name,r,i){ r=r||{}; var a=_domArg(name);
     var opts=_DOM_DNS_TYPES.map(function(t){ return '<option value="'+t+'"'+((String(r.type||'').toUpperCase()===t)?' selected':'')+'>'+t+'</option>'; }).join('');
+    var isMx=(String(r.type||'').toUpperCase()==='MX');
+    var valCell=isMx
+      ? '<div style="display:flex;gap:4px"><input class="input mono" style="padding:6px;font-size:12px;flex:1;min-width:0" value="'+esc(String(r.value||''))+'" placeholder="mail server" oninput="Atlas.webDomDnsSet(\''+a+'\','+i+',\'value\',this.value)"><input class="input mono" style="padding:6px;font-size:12px;width:50px;flex:none" value="'+esc(String(r.priority==null?'':r.priority))+'" placeholder="prio" title="MX priority (lower = preferred; e.g. 10)" inputmode="numeric" oninput="Atlas.webDomDnsSet(\''+a+'\','+i+',\'priority\',this.value)"></div>'
+      : '<input class="input mono" style="padding:6px;font-size:12px" value="'+esc(String(r.value||''))+'" placeholder="target or IP" oninput="Atlas.webDomDnsSet(\''+a+'\','+i+',\'value\',this.value)">';
     return '<div style="display:grid;grid-template-columns:72px 1.1fr 1.6fr 58px 30px;gap:6px;align-items:center;padding:5px 2px;border-top:1px solid var(--line-2)">'
       +'<select class="input" style="padding:6px;font-size:12px" onchange="Atlas.webDomDnsSet(\''+a+'\','+i+',\'type\',this.value)">'+opts+'</select>'
       +'<input class="input mono" style="padding:6px;font-size:12px" value="'+esc(String(r.name||''))+'" placeholder="www" oninput="Atlas.webDomDnsSet(\''+a+'\','+i+',\'name\',this.value)">'
-      +'<input class="input mono" style="padding:6px;font-size:12px" value="'+esc(String(r.value||''))+'" placeholder="target or IP" oninput="Atlas.webDomDnsSet(\''+a+'\','+i+',\'value\',this.value)">'
+      +valCell
       +'<input class="input mono" style="padding:6px;font-size:12px" value="'+esc(String(r.ttl==null?'':r.ttl))+'" placeholder="3600" oninput="Atlas.webDomDnsSet(\''+a+'\','+i+',\'ttl\',this.value)">'
       +'<button class="btn btn--ghost btn--sm" style="padding:6px 8px;color:var(--danger)" title="Delete record" onclick="Atlas.webDomDnsDel(\''+a+'\','+i+')">&times;</button></div>'; }
   function webDomDnsSet(name,i,field,value){ var st=_domDnsData[name]; if(!st||!st.records||!st.records[i]) return;
     if(field==='type') value=String(value||'').toUpperCase();
-    st.records[i][field]=value; st.dirty=true; _domDnsRefreshSave(name); }   // no full re-render on keystroke (would drop focus) -- just refresh Save + hint
+    st.records[i][field]=value; st.dirty=true;
+    if(field==='type') _domDnsRender(name); else _domDnsRefreshSave(name); }   // type change (a <select>, not a keystroke) re-renders so the MX priority field shows/hides; text edits only refresh Save + hint (keep focus)
   function _domDnsRefreshSave(name){ var k=_domKey(name); var st=_domDnsData[name]; if(!st) return;
     var btn=document.getElementById('domDnsSaveBtn_'+k), hint=document.getElementById('domDnsHint_'+k);
     if(btn){ if(_domDnsValid(name)&&st.dirty) btn.removeAttribute('disabled'); else btn.setAttribute('disabled','disabled'); }
@@ -17217,7 +17222,7 @@ body footer>div{color:var(--at-mut)!important}
     var st=_domDnsData[name]; if(!st||!st.editable) return;
     if(!_domDnsValid(name)){ toast('Fix the flagged records first'); _domDnsRefreshSave(name); return; }
     if(!confirm('This changes your live domain\'s DNS -- continue?')) return;
-    var payload=st.records.map(function(r){ var ttl=parseInt(r.ttl,10); return {type:String(r.type||'').toUpperCase(),name:String(r.name||'').trim(),value:String(r.value||'').trim(),ttl:(isFinite(ttl)?ttl:3600)}; });
+    var payload=st.records.map(function(r){ var ttl=parseInt(r.ttl,10); var o={type:String(r.type||'').toUpperCase(),name:String(r.name||'').trim(),value:String(r.value||'').trim(),ttl:(isFinite(ttl)?ttl:3600)}; if(o.type==='MX'){ var p=parseInt(r.priority,10); o.priority=(isFinite(p)&&p>=0&&p<=65535)?p:10; } return o; });
     var k=_domKey(name); var btn=document.getElementById('domDnsSaveBtn_'+k); if(btn){ btn.setAttribute('disabled','disabled'); btn.textContent='Saving...'; }
     _api('/api/domain/dns',{method:'POST',body:{domain:name,records:payload}}).then(function(res){ var j=(res&&res.json)||{};
       if(res.status>=200&&res.status<300&&j.ok){ st.dirty=false; _domConn[name]=null;
