@@ -3103,7 +3103,7 @@ const Atlas = (function(){
   function _logEvent(type,text,meta){ try{ var e=_events(); var a=(typeof _actor==='function')?_actor():null;
     e.unshift({t:Date.now(),type:type,text:text,meta:meta||null,by:(a&&a.name)?a.name:'Owner',role:(a&&a.role)?a.role:(a?'Team':'Owner'),ip:_clientIp||'',dev:_shortDevice()});   // data-rich for legal purposes: who + when + role + IP + device + reference
     if(e.length>800) e.length=800; save(); }catch(err){} }
-  function setCommsMode(m){ if(!_canMod('settings'))return; _comms().mode=(m==='own'?'own':'managed'); save(); renderSet(); }
+  function setCommsMode(m){ if(!_canMod('settings'))return; _comms().mode=(m==='own'?'own':(m==='domain'?'domain':'managed')); save(); renderSet(); }   /* T1: 'domain' = send from own custom-domain email, no Resend key */
   function setCommsField(f,v){ if(!_canMod('settings'))return; var cm=_comms();
     if(f.indexOf('.')>0){ var p=f.split('.'); if(!cm[p[0]]||typeof cm[p[0]]!=='object') cm[p[0]]={}; cm[p[0]][p[1]]=v; }
     else cm[f]=v;
@@ -10909,6 +10909,7 @@ const Atlas = (function(){
         +'<div class="set-block"><h3>How your emails send</h3><div class="desc">Confirmations, reminders and broadcasts all go out from here.</div>'
         +'<div class="mode-pick">'
           +'<button type="button" class="mode-opt '+(cm.mode==='managed'?'sel':'')+'" onclick="Atlas.setCommsMode(\'managed\')"><b>Atlas Mail</b><span>We send for you &mdash; nothing to set up. Replies forward to your inbox.</span></button>'
+          +'<button type="button" class="mode-opt '+(cm.mode==='domain'?'sel':'')+'" onclick="Atlas.setCommsMode(\'domain\')"><b>Your own domain</b><span>Send from bookings@your-domain.com &mdash; one tap, no API key.</span></button>'
           +'<button type="button" class="mode-opt '+(cm.mode==='own'?'sel':'')+'" onclick="Atlas.setCommsMode(\'own\')"><b>Your own Resend</b><span>Bring your Resend API key and send on your own account.</span></button>'
         +'</div>';
       if(cm.mode==='managed'){
@@ -10922,6 +10923,8 @@ const Atlas = (function(){
           +(_emUnlim?'':('<div class="bar" style="margin-top:8px"><i style="width:'+_emPct+'%"></i></div>'))
           +'<div style="font-size:12px;color:var(--muted);margin-top:7px">'+(_emUnlim?('Unlimited on your '+esc(_emT.name)+' plan'):(_emRem.toLocaleString()+' left &middot; '+_emAllow.toLocaleString()+'/mo on '+esc(_emT.name)+_emAddon+_emPur))+'</div></div>'
         +'<button class="btn btn--ghost btn--sm" style="margin-top:12px" onclick="Atlas.sendTestEmail(\'setup\')">Send myself a test email</button>';
+      } else if(cm.mode==='domain'){
+        html+=_mainEmailPanelHtml();
       } else {
         html+='<div class="field" style="margin-top:14px"><label>Resend API key</label><input class="input mono" type="password" autocomplete="off" value="'+esc(_pendingResend)+'" placeholder="re_..." onchange="Atlas.setPendingResend(this.value)"></div>'
           +'<div class="field"><label>Sending address <span style="color:var(--muted);font-weight:500;font-size:12px">&mdash; a domain or address verified in your Resend</span></label><input class="input" value="'+esc(cm.resendFrom||'')+'" placeholder="bookings@yourdomain.com" onchange="Atlas.setCommsField(\'resendFrom\',this.value)"></div>'
@@ -14500,6 +14503,7 @@ const Atlas = (function(){
     _api('/api/site/domain/disconnect',{method:'POST',body:{site_slug:slug}}).then(function(){ _siteDomains=_siteDomains.filter(function(x){return x.site_slug!==slug;}); toast('Domain removed'); try{ closeModal(); }catch(e){} try{ renderWebsite(); }catch(e){} }).catch(function(){ toast('Could not remove \u2014 try again'); }); }
   // ===== WAVE34c: per-sub-site VERIFIED email SENDING domain (Resend Domains). Mirrors the site-domain UI; the owner adds the DKIM + SPF records at their DNS, then this business sends from handle@their-domain. =====
   var _emailDomains=[];   // [{domain, site_slug, status, records?}] hydrated from the profile GET
+  var ATLAS_MAIN_SLUG='-atlas-primary';   /* T1: reserved site_slug for the MAIN account's own-domain email identity (messaging settings). Leading hyphen -> can never collide with a real sub-site slug; must stay in lockstep with ATLAS_MAIN_SLUG in worker.js. */
   function _emailDomainFor(slug){ for(var i=0;i<_emailDomains.length;i++){ if(_emailDomains[i]&&_emailDomains[i].site_slug===slug) return _emailDomains[i]; } return null; }
   function _emailDomRecsHtml(records){ var rs=Array.isArray(records)?records:[]; if(!rs.length) return '<div style="font-size:12px;color:var(--muted);margin-bottom:8px">Tap Verify to load the exact DNS records to add.</div>';
     return rs.map(function(r){ var typ=esc(String(r.type||'').toUpperCase()), nm=esc(String(r.name||'')), vl=esc(String(r.value||'')), pri=(r.priority!=null&&r.priority!=='')?('<div><b>Priority:</b> '+esc(String(r.priority))+'</div>'):'';
@@ -14570,6 +14574,73 @@ const Atlas = (function(){
       if(st) st.innerHTML='<div style="margin-top:10px;color:var(--muted);font-size:12.5px">DNS set up automatically. Verifying with the mail provider... <span style="opacity:.7">('+(tries+1)+')</span></div>';
       setTimeout(function(){ _emailDomPoll(slug,tries+1); },6000);
     }).catch(function(){ setTimeout(function(){ _emailDomPoll(slug,tries+1); },6000); }); }
+  /* ===== T1: MAIN-ACCOUNT own-domain email (messaging settings "Your own domain" box). Mirrors the per-site email-domain flow (webEmailDomain*) but targets the reserved ATLAS_MAIN_SLUG and re-renders Settings. The active website domain IS the email domain: mainEmailAutoConnect picks the connected custom domain from the portfolio so the two always correlate. No Resend key -- reuses the same /api/email/domain/* endpoints as the per-site flow. ===== */
+  function _mainEmailDnsHtml(status,records){ var verified=(status==='verified');
+    return '<div style="margin-top:10px"><div style="font-size:12.5px;color:var(--muted);margin-bottom:8px">At your DNS host, add these records (DKIM + SPF). They authenticate the domain so your email sends from it and lands in inboxes:</div>'
+      +_emailDomRecsHtml(records)
+      +'<div style="font-size:11.5px;color:var(--muted);margin:2px 0 10px">If your host auto-appends your domain, leave it off the record Name. Do not proxy these (no Cloudflare orange cloud). Propagation is usually minutes, up to 72h.</div>'
+      +'<button class="btn btn--primary btn--sm" onclick="Atlas.mainEmailVerify()">I added them -- verify</button> '
+      +(verified?'<span class="chip chip--ok" style="margin-left:6px;font-size:11px"><span class="dot"></span>Verified</span>':'<span class="chip chip--warn" style="margin-left:6px;font-size:11px"><span class="dot"></span>Waiting for DNS</span>')+'</div>'; }
+  function _mainEmailPanelHtml(){ var cm=_comms(); var d=_emailDomainFor(ATLAS_MAIN_SLUG);
+    var h='<div class="row2" style="margin-top:14px">'
+      +'<div class="field"><label>From name</label><input class="input" value="'+esc(cm.fromName||S.brand.name)+'" onchange="Atlas.setCommsField(\'fromName\',this.value)"></div>'
+      +'<div class="field"><label>Your inbox (replies + anything received forward here)</label><input class="input" type="email" value="'+esc(cm.replyTo)+'" placeholder="you@yourbusiness.com" onchange="Atlas.setCommsField(\'replyTo\',this.value)"></div>'
+    +'</div>'
+    +'<label class="cfg-check"><input type="checkbox" '+(cm.inboundForward?'checked':'')+' onchange="Atlas.setCommsField(\'inboundForward\',this.checked)">Forward replies and inbound email to my inbox</label>';
+    if(d && d.domain && d.status==='verified'){
+      h+='<div class="usage-box"><div style="display:flex;justify-content:space-between;align-items:baseline"><b style="color:var(--ink);font-size:14px">&#10003; Sending from <span class="mono">bookings@'+esc(d.domain)+'</span></b><span class="chip chip--ok" style="font-size:11px"><span class="dot"></span>Live</span></div>'
+        +'<div style="font-size:12px;color:var(--muted);margin-top:7px">Your booking emails now come from your own domain, matching your website. Replies forward to '+esc(cm.replyTo||'your inbox')+'.</div>'
+        +'<div style="margin-top:10px"><button class="btn btn--ghost btn--sm" onclick="Atlas.sendTestEmail(\'setup\')">Send myself a test email</button> <button class="btn btn--ghost btn--sm" style="color:var(--danger)" onclick="Atlas.mainEmailDisconnect()">Stop using my domain</button></div></div>';
+    } else if(d && d.domain){
+      h+='<div class="bk-lenhint" style="margin:14px 0 0">Almost there -- add the DNS records for <b class="mono">'+esc(d.domain)+'</b> at your DNS host, then verify.</div>'
+        +'<div id="mainEmSteps">'+_mainEmailDnsHtml(d.status,d.records)+'</div>'
+        +'<div style="margin-top:8px"><button class="btn btn--ghost btn--sm" style="color:var(--danger)" onclick="Atlas.mainEmailDisconnect()">Cancel</button></div>';
+    } else {
+      h+='<div class="bk-lenhint" style="margin:14px 0 10px">Send your booking emails from your OWN domain (e.g. <b class="mono">bookings@yourbrand.com</b>) instead of the shared Atlas address. One tap &mdash; we use the domain your website is already on, and set up everything we can automatically.</div>'
+        +'<button class="btn btn--primary" style="width:auto" onclick="Atlas.mainEmailAutoConnect()">Use my domain for email</button>'
+        +'<div id="mainEmSteps" style="margin-top:4px"></div>'
+        +'<div style="margin-top:14px"><label style="display:block;font-size:12.5px;color:var(--muted);margin-bottom:4px">Or type a domain you own</label><div style="display:flex;gap:8px"><input class="input mono" id="mainEmIn" placeholder="yourbrand.com" style="flex:1"><button class="btn btn--ghost btn--sm" onclick="Atlas.mainEmailConnect()">Connect</button></div></div>';
+    }
+    return h; }
+  function mainEmailAutoConnect(){ if(!(ATLAS_BACKEND&&_apiCsrf)){ toast('Sign in and go online first'); return; }
+    var st=document.getElementById('mainEmSteps'); if(st)st.innerHTML='<div style="margin-top:10px;color:var(--muted);font-size:12.5px">Finding the domain your website is on...</div>';
+    _api('/api/domain/portfolio').then(function(res){ var j=(res&&res.json)||{}; var all=(j.domains||[]);
+      /* correlation: the ACTIVE website domain is the one the portfolio marks connected (tenants.custom_domain live). Fall back to an Atlas-registered name, then anything. */
+      var pick=all.filter(function(x){return x&&x.connected===true;})[0] || all.filter(function(x){return x&&x.registrar==='dynadot';})[0] || all[0];
+      if(!pick||!pick.domain){ if(st)st.innerHTML='<div class="bk-lenhint" style="margin:10px 0 0">No website domain yet. Connect your domain under <b>Website &rarr; Domain</b> first (or type one below), then tap again.</div>'; return; }
+      mainEmailActivate(pick.domain);
+    }).catch(function(){ if(st)st.innerHTML='<div class="bk-lenhint" style="margin:10px 0 0">Could not reach the server -- try again.</div>'; }); }
+  function mainEmailActivate(domain){ if(!(ATLAS_BACKEND&&_apiCsrf)){ toast('Sign in and go online first'); return; }
+    var st=document.getElementById('mainEmSteps'); if(st)st.innerHTML='<div style="margin-top:10px;color:var(--muted);font-size:12.5px">Activating <b>'+esc(domain)+'</b> -- setting up DNS automatically...</div>';
+    _api('/api/email/domain/activate',{method:'POST',body:{site_slug:ATLAS_MAIN_SLUG,domain:domain}}).then(function(res){ var j=(res&&res.json)||{};
+      if(j&&j.reason==='not_managed'){ mainEmailConnect(domain); return; }
+      if(!(j&&j.ok)){ toast(j.error||'Could not activate -- try again'); if(st)st.innerHTML=''; return; }
+      _emailDomains=_emailDomains.filter(function(x){return x.site_slug!==ATLAS_MAIN_SLUG;}); _emailDomains.push({domain:j.domain,site_slug:ATLAS_MAIN_SLUG,status:j.status||'pending',records:j.records||[]});
+      if(j.autoApplied){ toast('DNS configured automatically -- verifying...'); _mainEmailPoll(0); }
+      else { toast('Domain connected -- add the records to finish'); renderSet(); }
+    }).catch(function(){ toast('Network error'); if(st)st.innerHTML=''; }); }
+  function mainEmailConnect(domain){ if(!(ATLAS_BACKEND&&_apiCsrf)){ toast('Sign in and go online first'); return; }
+    var v=String((typeof domain==='string'&&domain)||val('mainEmIn')||'').trim().toLowerCase().replace(/^https?:\/\//,'').replace(/\/.*$/,'').replace(/^www\./,''); if(!v||v.indexOf('.')<1){ toast('Enter a domain like yourbrand.com'); return; }
+    var st=document.getElementById('mainEmSteps'); if(st)st.innerHTML='<div style="margin-top:10px;color:var(--muted);font-size:12.5px">Preparing...</div>';
+    _api('/api/email/domain/connect',{method:'POST',body:{site_slug:ATLAS_MAIN_SLUG,domain:v}}).then(function(res){ var j=(res&&res.json)||{};
+      if(!(j&&j.ok)){ toast(j.error||'Could not connect -- try again'); if(st)st.innerHTML=''; return; }
+      _emailDomains=_emailDomains.filter(function(x){return x.site_slug!==ATLAS_MAIN_SLUG;}); _emailDomains.push({domain:j.domain,site_slug:ATLAS_MAIN_SLUG,status:j.status||'pending',records:j.records||[]});
+      renderSet(); toast('Domain added -- add the DNS records, then verify');
+    }).catch(function(){ toast('Network error'); if(st)st.innerHTML=''; }); }
+  function mainEmailVerify(){ if(!(ATLAS_BACKEND&&_apiCsrf)){ toast('Sign in to verify'); return; } toast('Checking DNS...');
+    _api('/api/email/domain/verify',{method:'POST',body:{site_slug:ATLAS_MAIN_SLUG}}).then(function(res){ var j=(res&&res.json)||{}; var d=_emailDomainFor(ATLAS_MAIN_SLUG); if(d){ d.status=j.status||d.status; if(j.records)d.records=j.records; }
+      if(j.verified){ toast('Verified -- your emails now send from your domain!'); }
+      else { toast('Not verified yet -- DNS can take minutes to hours. Check the records and try again.'); }
+      renderSet(); }).catch(function(){ toast('Could not check right now.'); }); }
+  function mainEmailDisconnect(){ if(!_canMod('settings'))return; var d=_emailDomainFor(ATLAS_MAIN_SLUG); if(!d){ renderSet(); return; } if(!confirm('Stop sending from '+(d.domain||'your domain')+'? Your booking emails go back to the shared Atlas address.'))return;
+    _api('/api/email/domain/disconnect',{method:'POST',body:{site_slug:ATLAS_MAIN_SLUG}}).then(function(){ _emailDomains=_emailDomains.filter(function(x){return x.site_slug!==ATLAS_MAIN_SLUG;}); toast('Reverted to Atlas Mail'); renderSet(); }).catch(function(){ toast('Could not update -- try again'); }); }
+  function _mainEmailPoll(tries){ tries=tries||0; var st=document.getElementById('mainEmSteps');
+    if(tries>22){ renderSet(); return; }
+    _api('/api/email/domain/verify',{method:'POST',body:{site_slug:ATLAS_MAIN_SLUG}}).then(function(res){ var j=(res&&res.json)||{}; var d=_emailDomainFor(ATLAS_MAIN_SLUG); if(d){ d.status=j.status||d.status; if(j.records)d.records=j.records; }
+      if(j.verified){ toast('Email domain active!'); renderSet(); return; }
+      if(st)st.innerHTML='<div style="margin-top:10px;color:var(--muted);font-size:12.5px">DNS set up automatically. Verifying with the mail provider... <span style="opacity:.7">('+(tries+1)+')</span></div>';
+      setTimeout(function(){ _mainEmailPoll(tries+1); },6000);
+    }).catch(function(){ setTimeout(function(){ _mainEmailPoll(tries+1); },6000); }); }
   function publishBookingSite(){ if(!_guard('webEdit','Publishing your site'))return;
     if(!ATLAS_BACKEND || !_apiCsrf){ toast('Your site is a preview. Publishing to a real link goes live once your Atlas backend is connected (see go-live steps).'); return; }
     var slug=_bookingSlug();
@@ -17766,7 +17837,7 @@ body footer>div{color:var(--at-mut)!important}
     search,searchGo,_searchClose,
     setLegalField,buildDoc,reviewDoc,viewDoc,saveDoc,uploadDoc,_uploadDocFile,uploadDocSave,regenDoc,deleteDoc,sendAgreement,uploadSigned,genWebLegal,sigFont,sigPrev,sigDrawToggle,sigDrawClear,saveSig,setTheme,toggleMenu,closeMenu,
     navHide,navShow,navRename,navSetBar,navToggleBar,navReset,
-    setCommsMode,setCommsField,setPendingResend,setPendingSmsToken,connectSms,toggleAuto,setAutoDays,chaChingToggle,setSaleEmail,verifyResendKey,openEmailPlans,buyEmailPlan,openEmailBuilder,insertToken,previewEmail,saveEmailTemplate,sendCampaign,sendTestEmail,
+    setCommsMode,setCommsField,mainEmailAutoConnect,mainEmailActivate,mainEmailConnect,mainEmailVerify,mainEmailDisconnect,setPendingResend,setPendingSmsToken,connectSms,toggleAuto,setAutoDays,chaChingToggle,setSaleEmail,verifyResendKey,openEmailPlans,buyEmailPlan,openEmailBuilder,insertToken,previewEmail,saveEmailTemplate,sendCampaign,sendTestEmail,
     openSignFlow,submitSignature,viewSignedDoc,downloadSignedDoc,openUploadedSigned,sigClear,_sigSync,
     applyBkPromo,addPromo,savePromo,promoEdit,savePromoEdit,togglePromo,deletePromo,setLoyalty,custRedeem,custLoyalty,saveCustLoyalty,custLoyaltyReset,loyaltyResetAll,setLogFilter,setLogSearch,renderReports,renderPayouts,downloadReport,drillReportRow,applySitePromo,replyReview,reviewRemoveReply,reviewToggleHidden,reviewShowAll,
     renderTracking,openTrackerConnect,openTrackerHelp,connectTrackerLive,connectTrackerGeneric,trkPickProvider,trkGenericAuthUpdate,trkConnTab,trkLiveFieldsUpdate,trkFieldsUpdate,trkConnect,editTrackerConnect,disconnectTracker,gfEdit,gfSave,gfRemove,trkSelect,trkRoute,trkNavApp,trkGuideUpdate,trkRefresh,trkMapOpen,trkMapSave,trkFullscreen,trkNav3d,exitNav3d,
