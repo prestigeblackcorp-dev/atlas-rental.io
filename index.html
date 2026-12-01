@@ -452,6 +452,32 @@ img{max-width:100%}
 .side__qbtn svg{width:15px;height:15px;flex:none}
 .side__qbtn--icon{flex:none;width:38px;padding:8px}
 @media (prefers-reduced-motion:reduce){.side__medal svg,.side__medal--empty{animation:none}}
+/* WAVE101b: every founder/member medallion animates on repeat (gold glow + gentle breathe). The tiny side-nav medal keeps its own subtle glow (more specific .side__medal svg rule above wins). */
+.fmed{animation:fmedGleam 3.6s ease-in-out infinite;transform-origin:center}
+@keyframes fmedGleam{0%,100%{filter:drop-shadow(0 1px 2px rgba(0,0,0,.28)) drop-shadow(0 0 2px rgba(201,169,98,.45));transform:scale(1)}50%{filter:drop-shadow(0 2px 5px rgba(0,0,0,.33)) drop-shadow(0 0 9px rgba(201,169,98,.92));transform:scale(1.035)}}
+/* WAVE101b: Atlas membership / credit card in the sidebar foot -- animated member badge + real account number + credit balance. Replaces the plain founder button; shows for every account (generic monogram when no founder badge). */
+.side__card{display:block;width:100%;text-align:left;font-family:inherit;-webkit-appearance:none;appearance:none;position:relative;overflow:hidden;border-radius:13px;padding:12px 13px;background:linear-gradient(135deg,#1b241e 0%,#121813 55%,#0d120f 100%);border:1px solid rgba(201,169,98,.4);box-shadow:0 2px 12px rgba(0,0,0,.34),inset 0 1px 0 rgba(255,255,255,.05);cursor:pointer;transition:border-color .13s}
+.side__card:hover{border-color:rgba(201,169,98,.78)}
+.side__card:focus-visible{outline:2px solid rgba(201,169,98,.9);outline-offset:2px}
+.side__card::before{content:"";position:absolute;top:-60%;left:-40%;width:38%;height:220%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.14),transparent);transform:rotate(8deg);animation:sideCardSheen 5.5s ease-in-out infinite;pointer-events:none}
+@keyframes sideCardSheen{0%{left:-40%}22%{left:130%}100%{left:130%}}
+.side__card__top{display:flex;align-items:center;gap:11px}
+.side__card__medal{flex:none;width:46px;height:46px;display:grid;place-items:center}
+.side__card__medal svg{width:46px;height:46px}
+.side__card__brand{min-width:0;line-height:1.3}
+.side__card__brand b{display:block;color:#fff;font-size:12.5px;font-weight:800;letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.side__card__brand small{color:#c9a962;font-size:9px;font-weight:750;letter-spacing:.12em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.side__card__no{margin-top:10px}
+.side__card__no i{display:block;color:#7C8698;font-size:8px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;margin-bottom:2px;font-style:normal}
+.side__card__no b{display:block;color:#eadfc6;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;font-weight:600;letter-spacing:.1em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.side__card__row{display:flex;align-items:flex-end;justify-content:space-between;gap:8px;margin-top:9px}
+.side__card__col{min-width:0}
+.side__card__col i{display:block;color:#7C8698;font-size:8px;font-weight:700;letter-spacing:.13em;text-transform:uppercase;font-style:normal}
+.side__card__col b{display:block;color:#fff;font-size:11.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:118px}
+.side__card__col--bal{flex:none;text-align:right}
+.side__card__col--bal b{color:#c9a962;font-weight:800;font-size:12px}
+.side__nav{min-height:0}
+@media (prefers-reduced-motion:reduce){.fmed{animation:none}.side__card::before{display:none}}
 
 .main{display:flex;flex-direction:column;min-width:0;background:var(--paper)}
 .topbar{position:sticky;top:0;z-index:20;background:var(--topbar-bg);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);padding:calc(13px + env(safe-area-inset-top)) 26px 13px;display:flex;align-items:center;gap:16px}
@@ -2424,7 +2450,7 @@ const Atlas = (function(){
       if(r[2].json && Array.isArray(r[2].json.emailDomains)){ try{ _emailDomains=r[2].json.emailDomains; if(typeof renderWebsite==='function' && document.getElementById('webPrev')) renderWebsite(); }catch(e){} }   // WAVE34c: per-sub-site VERIFIED email sending domains for the "Your sites" UI
       if(r[2].json){ try{ if(typeof S!=='undefined'&&S&&store.session()&&store.session().tenantId===tid){ if('assetCap' in r[2].json) S.assetCap=r[2].json.assetCap; if(typeof r[2].json.assetUnlockCents==='number') S.assetUnlockCents=r[2].json.assetUnlockCents; if(typeof r[2].json.assetUnlockUnits==='number') S.assetUnlockUnits=r[2].json.assetUnlockUnits; if(Array.isArray(r[2].json.assetUnlocks)) S.assetUnlocks=r[2].json.assetUnlocks; if(typeof renderFleet==='function' && document.getElementById('assetGrid')) renderFleet(); } }catch(e){} }   // per-asset unlock: adopt server plan cap + $3.99/mo unlocks so the Fleet lock UI is authoritative; re-render if the fleet is open
       if(r[2].json && r[2].json.tier){ try{ if(typeof S!=='undefined'&&S&&store.session()&&store.session().tenantId===tid){ var _svT=String(r[2].json.tier||'').toLowerCase(); var _svTok=(typeof TIERS!=='undefined')&&TIERS.filter(function(x){return x.id===_svT;}).length>0; if(_svTok && _svT!==S.tier && _sessEmail()!==OWNER_EMAIL && !_compGrantFor(_sessEmail()) && !_isComp()){ var _tbT=_lsGet('atlas_tenant_'+tid,null); if(_tbT){ _tbT.tier=_svT; _lsSet('atlas_tenant_'+tid,_tbT); } S.tier=_svT; var _scT=document.getElementById('modalScrim'); if(S.onboarded && typeof buildApp==='function'){ if(_scT&&_scT.classList.contains('on')){ _livePollDeferredBuild=true; } else { try{ buildApp(); }catch(e){} } } } } }catch(e){} }   // adopt server-authoritative plan TIER (the tier COLUMN the client cannot write) so asset/location caps + credits + upgrade targeting reflect the real plan; NEVER downgrades a comp/owner account (email-driven, also re-forced by _grantOwnerIfNeeded); defers the rebuild under an open modal (mirrors the live-poll pattern)
-      if(r[2].json && ('founder' in r[2].json)){ try{ _founderInfo.mine=!!r[2].json.founder; if('founderProgram' in r[2].json) _founderInfo.program=!!r[2].json.founderProgram; if('founderNo' in r[2].json) _founderInfo.no=r[2].json.founderNo||0; if('founderBadge' in r[2].json) _founderInfo.badge=r[2].json.founderBadge||''; if('founderPrices' in r[2].json) _founderInfo.prices=r[2].json.founderPrices||null; if(typeof S!=='undefined'&&S&&store.session()&&store.session().tenantId===tid){ S.founder=!!r[2].json.founder; S.founderNo=r[2].json.founderNo||null; S.founderBadge=r[2].json.founderBadge||null; } }catch(e){} }   // FOUNDER: adopt server-authoritative founder flag + program state on hydrate
+      if(r[2].json && ('founder' in r[2].json)){ try{ _founderInfo.mine=!!r[2].json.founder; if('founderProgram' in r[2].json) _founderInfo.program=!!r[2].json.founderProgram; if('founderNo' in r[2].json) _founderInfo.no=r[2].json.founderNo||0; if(r[2].json.founderBadge) _founderInfo.badge=r[2].json.founderBadge; if('founderPrices' in r[2].json) _founderInfo.prices=r[2].json.founderPrices||null; if(typeof S!=='undefined'&&S&&store.session()&&store.session().tenantId===tid){ S.founder=!!r[2].json.founder; S.founderNo=r[2].json.founderNo||null; S.founderBadge=r[2].json.founderBadge||S.founderBadge||null; } }catch(e){} }   // FOUNDER: adopt server-authoritative founder flag + program state on hydrate. WAVE101b: only adopt a TRUTHY server badge -- a server null must NOT wipe a local pending pick (the set-once catch-up POST is S.founderBadge-guarded, so nulling it here was the permanent-loss race during onboarding)
       try{ var _pc=r[2].json&&r[2].json.policyCurrent, _pa=r[2].json&&r[2].json.policyAccepted; if(_pc && _pa!==_pc){ _showPolicyBanner(_pc); } else { _hidePolicyBanner(); } }catch(e){}   // #254: re-prompt acceptance whenever the published policy version moved past what this tenant last accepted
       try{ _loadOrphans(); }catch(e){}   // G32: refresh the unmatched-dispute list (throttled to 5 min) so the bell can surface any chargeback that could not be auto-linked
       return true;   // audit400 A012: signal callers that the hydrate MERGE actually completed
@@ -13460,15 +13486,32 @@ const Atlas = (function(){
   function _creditsUnlimited(){ try{ return _credits()===Infinity || !!(_curTier()&&_curTier().credits===Infinity) || _isOwnerAcct(); }catch(e){ return false; } }   // true unlimited (owner / Diamond) -> credit meters show "Unlimited" instead of a number   // server balance is authoritative when live
   function _spendCredit(n){ n=n||1; _ensureCredits(); if(_credits()<n) return false; var f=Math.min(S.credits.free,n); S.credits.free-=f; S.credits.purchased-=(n-f); save(); return true; }
   function _addCredits(n){ _ensureCredits(); S.credits.purchased=(S.credits.purchased||0)+n; if(typeof S.credits.bal==='number') S.credits.bal=(S.credits.bal||0)+n; save(); }
-  // Sidebar foot extras: a compact ANIMATED founder badge (founders only) + quick actions (Ask Atlas.io / theme toggle / report
-  // a bug) that live only in the topbar + mobile drawer otherwise. The plan tier + Atlas.io credits stay in #trialBox above.
+  // Sidebar foot extras: the Atlas membership / credit card (animated member badge + real account number + credit balance) and the
+  // quick actions (Ask Atlas.io / theme toggle / report a bug). The plan tier + upgrade CTA stay in #trialBox above.
+  // Real account number from the tenant id: the signed-in owner's OWN id (stable, unique, not a secret -- useful for support).
+  function _acctNo(tid){ tid=String(tid||'').replace(/[^A-Za-z0-9]/g,'').toUpperCase(); if(!tid) return 'ATL-PENDING'; var g=[]; for(var i=0;i<tid.length;i+=4){ g.push(tid.slice(i,i+4)); } return 'ATL-'+g.join(' '); }
+  // Generic animated medallion for members without a founder badge (reuses the shared founder gradient defs).
+  function _atlasMonogram(size){ try{ _fbEnsureDefs(); }catch(e){} size=size||46; return '<svg class="fmed" viewBox="0 0 120 120" width="'+size+'" height="'+size+'" role="img" aria-label="Atlas member"><circle cx="60" cy="60" r="57" fill="url(#fb-gold)"/><circle cx="60" cy="60" r="57" fill="none" stroke="#000" stroke-opacity=".3" stroke-width="3" stroke-dasharray="1.6 2.2"/><circle cx="60" cy="60" r="50" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="2"/><circle cx="60" cy="60" r="46" fill="url(#fb-field)"/><text x="60" y="79" text-anchor="middle" font-family="Georgia,serif" font-size="48" font-weight="800" fill="url(#fb-goldBright)">A</text><ellipse cx="46" cy="42" rx="26" ry="15" fill="#fff" opacity=".1"/></svg>'; }
   function _renderSideFoot(){ var el=document.getElementById('sideExtra'); if(!el) return; var html='';
-    try{ if((typeof _isFounder==='function'&&_isFounder())||(typeof S!=='undefined'&&S&&S.founder)){
+    try{
+      var isF=((typeof _isFounder==='function'&&_isFounder())||(typeof S!=='undefined'&&S&&S.founder));
       var no=((typeof S!=='undefined'&&S&&S.founderNo)||(typeof _founderInfo!=='undefined'&&_founderInfo.no)||0);
       var key=((typeof _founderInfo!=='undefined'&&_founderInfo.badge)||(typeof S!=='undefined'&&S&&S.founderBadge)||'');
-      var medal=key?_founderBadgeSvg(key,34):'';
-      html+='<button class="side__founder" onclick="Atlas._founderBadgePick&&Atlas._founderBadgePick()" title="'+(key?'Your founder badge':'Choose your founder badge')+'"><span class="side__medal'+(medal?'':' side__medal--empty')+'">'+(medal||'&#11088;')+'</span><span class="side__fmeta"><b>Founding member</b><small>'+(no?('#'+Number(no).toLocaleString()+' of 1,000'):'50% off for life')+'</small></span></button>';
-    } }catch(e){}
+      var tid=''; try{ tid=(store.session()&&store.session().tenantId)||''; }catch(e){}
+      var acct=_acctNo(tid);
+      var lvl='Atlas member'; try{ if(isF){ lvl='Founding member'; } else { var _t=(typeof _curTier==='function')?_curTier():null; if(_t&&_t.name) lvl=_t.name; if(typeof _isOwnerAcct==='function'&&_isOwnerAcct()) lvl='Owner'; } }catch(e){}
+      var issuer=isF?(no?('Founder #'+Number(no).toLocaleString()+' of 1,000'):'Founders collection'):'Atlas Rental.io';
+      var medal=key?_founderBadgeSvg(key,46):_atlasMonogram(46);
+      var holder=''; try{ holder=(S&&S.brand&&S.brand.name)||''; }catch(e){} if(!holder) holder='Your business';
+      var balTxt=''; try{ balTxt=(typeof _creditsUnlimited==='function'&&_creditsUnlimited())?'Unlimited':(Number(_credits())||0).toLocaleString(); }catch(e){ balTxt='--'; }
+      var click=isF?"Atlas._founderBadgePick&&Atlas._founderBadgePick()":"Atlas.goSettings('billing')";
+      var tip=isF?(key?'Your founding-member card':'Choose your founder badge'):'Your Atlas membership';
+      html+='<button type="button" class="side__card" title="'+tip+'" onclick="'+click+'">'
+        +'<span class="side__card__top"><span class="side__card__medal">'+medal+'</span><span class="side__card__brand"><b>'+esc(lvl)+'</b><small>'+esc(issuer)+'</small></span></span>'
+        +'<span class="side__card__no"><i>Account number</i><b>'+esc(acct)+'</b></span>'
+        +'<span class="side__card__row"><span class="side__card__col"><i>Member</i><b>'+esc(holder)+'</b></span><span class="side__card__col side__card__col--bal"><i>Credits</i><b>'+esc(balTxt)+'</b></span></span>'
+        +'</button>';
+    }catch(e){}
     var dark=(typeof _theme==='function'&&_theme()==='dark'); var canDark=(typeof _canDark==='function'&&_canDark());
     html+='<div class="side__quick">';
     html+='<button class="side__qbtn" onclick="Atlas.openAio()" title="Ask Atlas.io"><svg viewBox="0 0 20 20" fill="none"><path d="M10 2l1.6 4.4L16 8l-4.4 1.6L10 14l-1.6-4.4L4 8l4.4-1.6L10 2z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg><span>Ask Atlas.io</span></button>';
