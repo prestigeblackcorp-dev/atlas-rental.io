@@ -49,6 +49,10 @@
 - [Rental business domain name ideas](https://atlasrental.io/rental-domain-name-ideas): naming formulas and examples for a rental business domain, with a search to check availability and register in seconds.
 - [Rental software vs spreadsheets](https://atlasrental.io/rental-software-vs-spreadsheets): where spreadsheets break for rentals (double-bookings, deposits, contracts, reminders) and what purpose-built software does instead.
 - [Booqable alternative](https://atlasrental.io/booqable-alternative): an honest checklist for comparing rental platforms -- per-booking fees, feature-gating, website/domain, payments, AI -- and how Atlas answers each.
+- [HQ Rental Software alternative](https://atlasrental.io/hq-rental-software-alternative): an honest checklist comparing Atlas and HQ Rental Software -- setup, pricing visibility, website/domain, AI, and per-booking fees.
+- [FleetWire alternative](https://atlasrental.io/fleetwire-alternative): an honest comparison for operators weighing FleetWire -- rental types, setup, white-label on your own domain, AI, and pricing.
+- [Turo alternative](https://atlasrental.io/turo-alternative): the honest trade-off between a marketplace and your own booking platform -- keep 100% of every booking, own your customer and brand.
+- [Getaround alternative](https://atlasrental.io/getaround-alternative): for hosts after Getaround wound down U.S. operations in 2025 -- run your own branded rentals, keep the customer, no marketplace cut.
 - [Rental software for the USA](https://atlasrental.io/rental-software-usa): rental management for US operators -- bookings, e-sign, deposits, branded site on your domain, Stripe/Square/PayPal.
 - [Rental software for Canada](https://atlasrental.io/rental-software-canada): rental management for Canadian operators across provinces, your brand and domain, Stripe/Square/PayPal.
 - [Rental software for the UK](https://atlasrental.io/rental-software-uk): rental and hire management for UK businesses -- bookings, e-signed hire agreements, deposits, branded site.
