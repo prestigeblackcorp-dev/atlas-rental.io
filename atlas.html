@@ -2444,6 +2444,7 @@ const Atlas = (function(){
       if(r[2].json && typeof r[2].json.referralEnabled==='boolean'){ _refEnabled=r[2].json.referralEnabled; }   // REFERRAL: adopt the platform master switch so the "Refer & earn" card shows only when the owner has turned it on
       if(r[2].json && typeof r[2].json.cryptoEnabled==='boolean'){ _cryptoEnabled=r[2].json.cryptoEnabled; }   // CRYPTO: show the pay-with-crypto buttons only when the owner has connected Coinbase Commerce (COINBASE_COMMERCE_KEY)
       if(r[2].json && ('domainRenewal' in r[2].json)){ try{ var _dvR=r[2].json.domainRenewal||null; var _dwb=_lsGet('atlas_tenant_'+tid,null); if(_dwb){ _dwb.domainRenewal=_dvR; _lsSet('atlas_tenant_'+tid,_dwb); } if(typeof S!=='undefined'&&S&&store.session()&&store.session().tenantId===tid){ S.domainRenewal=_dvR; } }catch(e){} }   // #282: adopt server-authoritative billed-domain (self-cancellable yearly renewal); null once cancelled -> Add-ons control clears on next hydrate
+      if(r[2].json && ('cancelAt' in r[2].json)){ try{ var _caR=Number(r[2].json.cancelAt)||0; var _cab=_lsGet('atlas_tenant_'+tid,null); if(_cab){ _cab.cancelAt=_caR; _lsSet('atlas_tenant_'+tid,_cab); } if(typeof S!=='undefined'&&S&&store.session()&&store.session().tenantId===tid){ S.cancelAt=_caR; } }catch(e){} }   // CANCEL-AT: adopt the server-authoritative access-until date of an in-progress cancellation so the billing countdown is first-paint-correct (0/null once there is no pending cancel)
       if(r[2].json && ('emailUsage' in r[2].json)){ try{ var _euR=r[2].json.emailUsage||null; var _eub=_lsGet('atlas_tenant_'+tid,null); if(_eub){ _eub.emailUsage=_euR; _lsSet('atlas_tenant_'+tid,_eub); } if(typeof S!=='undefined'&&S&&store.session()&&store.session().tenantId===tid){ S.emailUsage=_euR; } }catch(e){} }   // WAVE32: adopt server-authoritative MONTHLY email usage {allowance,used,remaining,purchased,addon} for the billing meter -- same pattern as credits/website above
       if(r[2].json){ try{ var _sj=r[2].json, _mb48=_lsGet('atlas_tenant_'+tid,null), _liveS48=(typeof S!=='undefined'&&S&&store.session()&&store.session().tenantId===tid); ['locationCap','siteCap','assetCap','assetUnits','creditsWeekly','addonPrices','payProcessor','creditsResetAt'].forEach(function(k){ if(k in _sj){ if(_mb48) _mb48[k]=_sj[k]; if(_liveS48) S[k]=_sj[k]; } }); if(_mb48)_lsSet('atlas_tenant_'+tid,_mb48); if(_liveS48 && typeof renderExtras==='function' && document.querySelector('.panel[data-panel="extras"].active')) renderExtras(); }catch(e){} }   // WAVE48: adopt server-authoritative caps + usage for the Extras & add-ons meters (locationCap/siteCap/assetCap/assetUnits/creditsWeekly/addonPrices); refresh the tab if open
       if(r[2].json && Array.isArray(r[2].json.siteDomains)){ try{ _siteDomains=r[2].json.siteDomains; if(typeof renderWebsite==='function' && document.getElementById('webPrev')) renderWebsite(); }catch(e){} }   // Phase 2b: per-sub-site custom domains for the "Your sites" UI (display + verify state); re-render if the Website tab is open
@@ -11140,14 +11141,14 @@ const Atlas = (function(){
         +'</div>';
       _mfaStatusLoad();
     }
-    else if(setCur==='billing'){ var _t=_curTier(), _c=_credits(); b.innerHTML = _founderBadgeHtml() + (_isActive() ? `
+    else if(setCur==='billing'){ var _t=_curTier(), _c=_credits(); var _cx=(typeof S!=='undefined'&&S&&Number(S.cancelAt)>Date.now()), _cxd=_cx?Math.max(0,Math.ceil((Number(S.cancelAt)-Date.now())/86400000)):0; b.innerHTML = _founderBadgeHtml() + (_isActive() ? `
       <div class="set-block"><h3>Plan &amp; billing</h3><div class="desc">Your subscription.</div>
         <div style="display:flex;align-items:center;gap:16px;padding:18px;border:1px solid var(--brand);background:var(--brand-050);border-radius:12px;flex-wrap:wrap">
-          <div style="flex:1;min-width:200px"><b style="color:var(--ink);font-size:16px">Atlas Rental.io ${esc(_t.name)} <span class="chip chip--ok" style="margin-left:6px"><span class="dot"></span>Active</span></b>
-            <div style="font-size:13px;color:var(--muted)">${_tierCap(_t)}${S.card?(' &middot; '+esc(S.card.brand)+' &bull;&bull;&bull;&bull; '+esc(S.card.last4)):''}${S.subscribedAt?(' &middot; renews '+_fmtDate(S.subscribedAt+2592000000)):''}</div></div>
+          <div style="flex:1;min-width:200px"><b style="color:var(--ink);font-size:16px">Atlas Rental.io ${esc(_t.name)} ${_cx?'<span class="chip" style="margin-left:6px;background:var(--line);color:var(--muted)"><span class="dot"></span>Canceling</span>':'<span class="chip chip--ok" style="margin-left:6px"><span class="dot"></span>Active</span>'}</b>
+            <div style="font-size:13px;color:var(--muted)">${_tierCap(_t)}${S.card?(' &middot; '+esc(S.card.brand)+' &bull;&bull;&bull;&bull; '+esc(S.card.last4)):''}${_cx?(' &middot; cancels '+_fmtDate(S.cancelAt)+' ('+_cxd+' day'+(_cxd===1?'':'s')+' of access left)'):(S.subscribedAt?(' &middot; renews '+_fmtDate(S.subscribedAt+2592000000)):'')}</div></div>
           <div style="font-size:28px;font-weight:850;color:var(--ink)" class="tnum">$${_t.price}<span style="font-size:14px;color:var(--muted);font-weight:600">/mo</span></div></div>
-        <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap"><button class="btn btn--primary btn--sm" onclick="Atlas.openPlans()">Change plan</button><button class="btn btn--ghost btn--sm" onclick="Atlas.billingPortal('${_t.id}')">Update card</button><button class="btn btn--sm btn--danger" onclick="Atlas.cancelPlan()">Cancel plan</button></div>
-        <p style="font-size:12.5px;color:var(--muted);margin-top:12px">Cancel anytime and keep all your data.</p>
+        <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap"><button class="btn btn--primary btn--sm" onclick="Atlas.openPlans()">${_cx?'Resume / change plan':'Change plan'}</button><button class="btn btn--ghost btn--sm" onclick="Atlas.billingPortal('${_t.id}')">Update card</button>${_cx?'':'<button class="btn btn--sm btn--danger" onclick="Atlas.cancelPlan()">Cancel plan</button>'}</div>
+        <p style="font-size:12.5px;color:var(--muted);margin-top:12px">${_cx?('Your plan cancels on '+_fmtDate(S.cancelAt)+' &mdash; you keep full access until then ('+_cxd+' day'+(_cxd===1?'':'s')+' left), then the dashboard locks until you start a new subscription. No refund for unused time; your data is kept.'):'Cancel anytime and keep all your data.'}</p>
       </div>` : `
       <div class="set-block"><h3>Plan &amp; billing</h3><div class="desc">${_trialDaysLeft()>0?('Free trial &mdash; '+_trialDaysLeft()+' day'+(_trialDaysLeft()===1?'':'s')+' left, with '+esc(_t.name)+'-level access.'):'Your free trial has ended.'}</div>
         <div style="display:flex;align-items:center;gap:16px;padding:18px;border:1px solid var(--brand);background:var(--brand-050);border-radius:12px;flex-wrap:wrap">
@@ -13928,26 +13929,43 @@ const Atlas = (function(){
     }).catch(function(){ toast('Network error -- please try again.'); }); }
   // WAVE-SQADDON: in-app "Manage add-ons" for Square tenants (no Stripe billing portal exists for them). Lists the active
   // recurring add-ons from the server with a Cancel per row. Immediate removal, no refund -- stated plainly.
+  var _sqAddNextBill=0;   // CANCEL-AT: the Square add-on period-end date (square_period_end) from the last _sqManageAddons load -> days-left in the add-on cancel confirm
+  // CANCEL-AT: best-effort "access-until" date + days-left for a plan cancel. Prefers an in-progress cancellation's date, then the
+  // server next-bill / trial end, then the local 30-day estimate. Returns {at,days} or null when no future date is known.
+  function _planAccessLeft(){ var t=0;
+    try{ if(typeof S!=='undefined'&&S&&Number(S.cancelAt)>0) t=Number(S.cancelAt);
+      else if(_sqBk&&_sqBk.loaded&&Number(_sqBk.cancel_at)>0) t=Number(_sqBk.cancel_at);
+      else if(_sqBk&&_sqBk.loaded&&Number(_sqBk.next_bill)>0) t=Number(_sqBk.next_bill);
+      else if(typeof S!=='undefined'&&S&&isFinite(Number(S.trialEnds))&&Number(S.trialEnds)>0) t=Number(S.trialEnds);
+      else if(typeof S!=='undefined'&&S&&Number(S.subscribedAt)>0) t=Number(S.subscribedAt)+2592000000; }catch(e){}
+    if(!(t>Date.now())) return null;
+    return {at:t, days:Math.max(0,Math.ceil((t-Date.now())/86400000))}; }
+  // CANCEL-AT: the add-on cancel confirm copy, with exact days-left when the period-end date is known (kept tiny + out of
+  // _squareAddonCancel so the guard-pinned _api call stays near the top of that function).
+  function _addonCancelMsg(){ var nb=Number(_sqAddNextBill)||0;
+    if(nb>Date.now()){ var d=Math.max(0,Math.ceil((nb-Date.now())/86400000)); return 'Cancel this add-on?\n\nYou keep it until '+_fmtDate(nb)+' ('+d+' day'+(d===1?'':'s')+' left) - the end of the period you have already paid for. Then it stops and will not renew. No refund for the current period.'; }
+    return 'Cancel this add-on? It will be removed. No refund for the current period.'; }
   function _sqManageAddons(){ if(!_guard('billing','Managing billing'))return;
     openModal('<div class="modal__head"><h3>Your add-ons</h3>'+_xBtn()+'</div><div class="modal__body" id="sqAddBody"><div style="text-align:center;color:var(--muted);padding:18px">Loading...</div></div>');
     _api('/api/billing/square/addons',{method:'GET'}).then(function(res){ var j=res.json||{}, b=document.getElementById('sqAddBody'); if(!b) return;
       if(!(res.status>=200&&res.status<300&&j.ok)){ b.innerHTML='<div style="color:var(--muted);text-align:center;padding:14px">Could not load your add-ons.</div>'; return; }   // FIX: _api returns {status,json}, never .ok -- this modal ALWAYS showed "Could not load" even on a 200/ok response
+      _sqAddNextBill=Number(j.next_bill)||0;   // CANCEL-AT: period-end date for the add-on cancel confirm + "Ends" line below
       var a=j.addons||[]; if(!a.length){ b.innerHTML='<div style="color:var(--muted);text-align:center;padding:16px">You have no recurring add-ons yet. Add one from the Extras tab.</div>'; return; }
-      b.innerHTML=a.map(function(x){ return '<div style="display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:8px"><div style="flex:1;min-width:0"><b style="color:var(--ink)">'+esc(x.label)+'</b><div style="font-size:11.5px;color:var(--muted)">'+esc(x.monthlyStr)+'/mo'+((x.count>1)?(' &middot; '+esc(x.unitStr)+' each'):'')+'</div></div><button class="btn btn--sm btn--danger" onclick="Atlas._squareAddonCancel(\''+esc(x.kind)+'\')">'+((x.count>1)?'Remove one':'Cancel')+'</button></div>'; }).join('')
-        +'<p style="font-size:12px;color:var(--muted);text-align:center;margin-top:8px">Total $'+((((j.monthlyTotal)||0))/100).toFixed(2)+'/mo. Removing an add-on takes effect immediately; the current period is not refunded.</p>'; }).catch(function(){ var b=document.getElementById('sqAddBody'); if(b) b.innerHTML='<div style="color:var(--muted);text-align:center;padding:14px">Network error.</div>'; }); }
+      b.innerHTML=a.map(function(x){ var act=x.canceling?'<span style="font-size:11px;font-weight:700;color:var(--muted)">Canceling</span>':'<button class="btn btn--sm btn--danger" onclick="Atlas._squareAddonCancel(\''+esc(x.kind)+'\')">Cancel</button>'; var sub=x.canceling?('Ends '+(_sqAddNextBill>0?esc(_fmtDate(_sqAddNextBill)):'at period end')+' - you keep it until then'):(esc(x.monthlyStr)+'/mo'+((x.count>1)?(' &middot; '+esc(x.unitStr)+' each'):'')); return '<div style="display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:8px"><div style="flex:1;min-width:0"><b style="color:var(--ink)">'+esc(x.label)+'</b><div style="font-size:11.5px;color:var(--muted)">'+sub+'</div></div>'+act+'</div>'; }).join('')
+        +'<p style="font-size:12px;color:var(--muted);text-align:center;margin-top:8px">Next charge $'+((((j.monthlyTotal)||0))/100).toFixed(2)+'/mo'+(_sqAddNextBill>0?(' on '+esc(_fmtDate(_sqAddNextBill))):'')+'. Cancelling keeps an add-on through your paid period, then it stops - no refund for the current period.</p>'; }).catch(function(){ var b=document.getElementById('sqAddBody'); if(b) b.innerHTML='<div style="color:var(--muted);text-align:center;padding:14px">Network error.</div>'; }); }
   function _squareAddonCancel(kind){ if(!_guard('billing','Managing billing'))return;
-    if(!confirm('Remove this add-on? It takes effect immediately and the current period is not refunded.'))return;
+    if(!confirm(_addonCancelMsg()))return;
     _api('/api/billing/square/addon-cancel',{method:'POST',body:{kind:kind}}).then(function(res){ var j=res.json||{};
-      if(res.status>=200&&res.status<300&&j.ok){ toast('Add-on removed'); _reHydrateSoon(); try{if(typeof _sqManageAddons==='function')_sqManageAddons();}catch(e){} try{if(typeof renderExtras==='function')renderExtras();}catch(e){} }   // FIX: _api returns {status,json}, never .ok -- a SUCCESSFUL cancel was always reporting failure and never refreshing
-      else { toast((j&&(j.message||j.error))||'Could not remove that add-on.'); }
+      if(res.status>=200&&res.status<300&&j.ok){ toast((j.when==='period_end')?('Add-on cancels '+(j.cancel_at?_fmtDate(j.cancel_at):'at period end')+' - you keep it until then.'):'Add-on removed'); _reHydrateSoon(); try{if(typeof _sqManageAddons==='function')_sqManageAddons();}catch(e){} try{if(typeof renderExtras==='function')renderExtras();}catch(e){} }   // FIX: _api returns {status,json}, never .ok -- a SUCCESSFUL cancel was always reporting failure and never refreshing. CANCEL-AT: a paid-through add-on now cancels at period end (kept usable until then), trial/free grants still remove now.
+      else { toast((j&&(j.message||j.error))||'Could not cancel that add-on.'); }
     }).catch(function(){ toast('Network error -- please try again.'); }); }
   // WAVE90: Square BACKUP card -- a 2nd card-on-file the billing cron auto-charges if the primary is declined (before marking the
   // account past_due), so the plan never lapses over an expired/maxed card. Shown ONLY to tenants paying Atlas via Square card-on-file.
   // Reuses the Web Payments SDK tokenize flow; the backup is created WITHOUT touching the primary (server uses a non-clobbering /v2/cards call).
-  var _sqBk={loaded:false,active:false,subscribed:false,backup:null}, _sqBkCard=null, _sqBkBusy=false, _sqBkCfg=null;   // WAVE-SQTOK: _sqBkCfg persists the Square config so a failed backup-card save rebuilds a FRESH card element on retry
+  var _sqBk={loaded:false,active:false,subscribed:false,backup:null,next_bill:0,cancel_at:0}, _sqBkCard=null, _sqBkBusy=false, _sqBkCfg=null;   // WAVE-SQTOK: _sqBkCfg persists the Square config so a failed backup-card save rebuilds a FRESH card element on retry
   function _sqBkLoad(){ if(!(ATLAS_BACKEND&&_apiCsrf)) return;
     _api('/api/billing/square/card',{method:'GET'}).then(function(res){ var j=(res&&res.json)||{};
-      _sqBk.loaded=true; _sqBk.active=!!j.active; _sqBk.subscribed=!!j.subscribed; _sqBk.backup=j.backup||null; _sqBkRender();
+      _sqBk.loaded=true; _sqBk.active=!!j.active; _sqBk.subscribed=!!j.subscribed; _sqBk.backup=j.backup||null; _sqBk.next_bill=Number(j.next_bill)||0; _sqBk.cancel_at=Number(j.cancel_at)||0; if(typeof S!=='undefined'&&S){ try{ S.cancelAt=_sqBk.cancel_at; }catch(e){} } _sqBkRender();
     }).catch(function(){}); }
   function _sqBkRender(){ var el=document.getElementById('sqBkBlock'); if(!el) return;
     if(!(_sqBk.active&&_sqBk.subscribed&&!_stBk.subscribed)){ el.innerHTML=''; return; }   // only for tenants paying Atlas via Square card-on-file; hide when a Stripe sub is present (Stripe takes precedence -- the worker never Square-bills a stripe_sub tenant) so the two backup blocks are mutually exclusive
@@ -14061,9 +14079,12 @@ const Atlas = (function(){
       else { toast((res.json&&res.json.error)||'Could not change your plan - please try again'); }
     }).catch(function(){ toast('Network error changing plan'); }); }
   function _billingCancel(){ toast('Cancelling...');
-    _api('/api/billing/cancel',{method:'POST',body:{}}).then(function(res){
-      if(res.status>=200&&res.status<300&&res.json&&res.json.ok){ if(res.json.when==='period_end'){ try{ renderTrialBox(); renderSet(); }catch(e){} toast('Your plan cancels at period end - you keep access until then.'); } else { S.plan='trial'; save(); try{ renderTrialBox(); renderSet(); }catch(e){} toast('Plan cancelled - you keep your data.'); } }
-      else { toast((res.json&&res.json.error)||'Could not cancel - please try again'); }
+    _api('/api/billing/cancel',{method:'POST',body:{}}).then(function(res){ var j=res.json||{};
+      if(res.status>=200&&res.status<300&&j.ok){
+        if(j.when==='period_end'){ if(Number(j.cancel_at)>0){ try{ S.cancelAt=Number(j.cancel_at); save(); }catch(e){} } try{ renderTrialBox(); renderSet(); }catch(e){} var _d=Number(j.cancel_at)>0?Math.max(0,Math.ceil((Number(j.cancel_at)-Date.now())/86400000)):0; toast(Number(j.cancel_at)>0?('Plan cancels '+_fmtDate(j.cancel_at)+' - you keep access until then ('+_d+' day'+(_d===1?'':'s')+' left).'):'Your plan cancels at period end - you keep access until then.'); }
+        else { S.plan='canceled'; try{ S.cancelAt=0; }catch(e){} save(); try{ renderTrialBox(); renderSet(); }catch(e){} toast('Plan cancelled - you keep your data.'); }   // CANCEL-AT FIX: was S.plan='trial' (the "cancel sends them back to trial / trial expired" bug) -> an affirmative immediate cancel is 'canceled'
+      }
+      else { toast((j&&j.error)||'Could not cancel - please try again'); }
     }).catch(function(){ toast('Network error cancelling'); }); }
   function openPlans(){
     if(_isNativeApp()){ _manageOnWeb('plan'); return; }   // app-store compliance (Apple 3.1.1): no in-app plan purchase UI -- manage on web
@@ -14116,8 +14137,8 @@ const Atlas = (function(){
       toast((res.json&&res.json.error)||'Could not open the billing portal');
     }).catch(function(){ toast('Network error opening billing'); }); }
   function cancelPlan(){ if(!_guard('billing','Managing billing'))return;
-    if(PAYMENTS_LIVE && ATLAS_BACKEND && !_isDemoTenant()){ if(!confirm('Cancel your plan?\n\nYour next cycle will not be charged and you keep full access through the end of the period you have already paid for. No refund or credit is issued for unused time. Your data is kept.')) return; _billingCancel(); return; }   // live: actually cancel the Stripe subscription (period-end)
-    if(!confirm('Cancel your subscription? You keep all your data.')) return; S.plan='trial'; save(); renderTrialBox(); renderSet(); toast('Plan cancelled -- you keep your data'); }   // fix: billing RBAC guard (mirror confirmSubscribe/buyCredits)
+    if(PAYMENTS_LIVE && ATLAS_BACKEND && !_isDemoTenant()){ var _al=_planAccessLeft(); var _am=_al?('You keep full access until '+_fmtDate(_al.at)+' ('+_al.days+' day'+(_al.days===1?'':'s')+' left) - the end of the period you have already paid for.'):'You keep full access through the end of the period you have already paid for.'; if(!confirm('Cancel your plan?\n\n'+_am+' After that your dashboard locks until you start a new subscription. No refund or credit is issued for unused time. Your data is kept.')) return; _billingCancel(); return; }   // live: actually cancel the subscription (period-end) + show exact days-left in the confirm
+    if(!confirm('Cancel your subscription? You keep all your data.')) return; S.plan='canceled'; save(); renderTrialBox(); renderSet(); toast('Plan cancelled -- you keep your data'); }   // fix: billing RBAC guard (mirror confirmSubscribe/buyCredits). CANCEL-AT: demo cancel now sets 'canceled' (never 'trial' -- an affirmative cancel must never read as a lapsed trial)
   function openCredits(){
     if(_isNativeApp()){ _manageOnWeb('credits'); return; }   // app-store compliance (Apple 3.1.1): no in-app credit purchase UI -- manage on web
     openModal('<div class="modal__head"><h3>Atlas.io credits</h3>'+_xBtn()+'</div>'
@@ -14371,7 +14392,7 @@ const Atlas = (function(){
         var j=res.json||{};
         if(res.status>=200&&res.status<300&&j.ok){
           try{_logEvent('billing',nm+' add-on set to cancel at period end',{addon:key});}catch(e){}
-          toast(j.cancel_at?('Cancels on '+_mdy(j.cancel_at*1000)+' - you keep it until then.'):'Cancels at the end of your billing period - you keep it until then.');
+          toast(j.cancel_at?('Cancels '+_mdy(j.cancel_at*1000)+' ('+Math.max(0,Math.ceil((j.cancel_at*1000-Date.now())/86400000))+' days left) - you keep it until then.'):'Cancels at the end of your billing period - you keep it until then.');
         } else { toast(j.error||'Could not cancel - please try again'); }
       }).catch(function(){ toast('Network error cancelling'); });
       return;
@@ -14391,7 +14412,7 @@ const Atlas = (function(){
     _api('/api/billing/domain-cancel',{method:'POST',body:{domain:dom}}).then(function(res){ var j=res.json||{};
       if(res.status>=200&&res.status<300&&j.ok){ try{_logEvent('billing','Domain renewal set to cancel at period end',{domain:dom});}catch(e){}
         try{ var _tid=store.session()&&store.session().tenantId; S.domainRenewal=null; var _db=_lsGet('atlas_tenant_'+_tid,null); if(_db){ _db.domainRenewal=null; _lsSet('atlas_tenant_'+_tid,_db); } }catch(e){}
-        toast(j.cancel_at?('Renewal cancels '+_mdy(j.cancel_at*1000)+' -- you keep '+dom+' until then.'):('Renewal cancelled -- you keep '+dom+' until the period ends.'));
+        toast(j.cancel_at?('Renewal cancels '+_mdy(j.cancel_at*1000)+' ('+Math.max(0,Math.ceil((j.cancel_at*1000-Date.now())/86400000))+' days left) -- you keep '+dom+' until then.'):('Renewal cancelled -- you keep '+dom+' until the period ends.'));
         if(typeof renderSet==='function') renderSet();
       } else { toast(j.error||'Could not cancel -- please try again'); }
     }).catch(function(){ toast('Network error cancelling'); }); }

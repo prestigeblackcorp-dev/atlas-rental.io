@@ -505,6 +505,24 @@
       <div id="growNote" class="mut" style="font-size:11.5px;margin-top:10px"></div>
     </div>
   </div>
+  <!-- POST COMPOSER + APPROVAL QUEUE (Phase 1): compose once, get pinged, approve, then auto-publish where a platform is connected or manual-assist elsewhere. Owner-only; NOTHING posts without an explicit Approve. -->
+  <div class="card" id="pqCard">
+    <div class="card-h"><h2>Post composer &amp; approval queue</h2><span class="sub" id="pqSub"></span><div class="sp"></div><button class="btn ghost sm" onclick="pqLoad()">Refresh</button></div>
+    <div class="card-b pad">
+      <div class="desc" style="margin:0 0 8px">Compose once, approve, post everywhere <span class="mut" style="font-weight:400">-- nothing publishes until you approve it. A connected platform auto-publishes once its app is approved; every other one gives you a copy-caption + open-composer shortcut.</span></div>
+      <textarea id="pqCaption" class="inp" rows="4" style="width:100%;resize:vertical" placeholder="Caption / post text..."></textarea>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">
+        <input id="pqMedia" class="inp" style="flex:1;min-width:220px" placeholder="Media URL (optional) -- link to the Reel/image to post">
+        <input id="pqCta" class="inp" style="width:160px" placeholder="CTA keyword (e.g. ATLAS)">
+      </div>
+      <div id="pqPlats" style="display:flex;flex-wrap:wrap;gap:7px 16px;margin-top:10px"></div>
+      <div style="display:flex;align-items:center;gap:10px;margin-top:10px">
+        <button class="btn gold sm" onclick="pqQueue()">Queue for approval</button>
+        <span id="pqMsg" class="mut" style="font-size:12px"></span>
+      </div>
+      <div id="pqList" style="margin-top:14px"></div>
+    </div>
+  </div>
   </section>
 
   <section class="hqsec" data-sec="support">
@@ -1259,12 +1277,15 @@ function renderMembers(){ var _money=_canSeeMoney(); var q=($('memSearch').value
   var head='<thead><tr><th>Member</th><th>Plan</th><th class="hide-sm">Tier</th><th class="hide-sm">Joined</th>'+(_money?'<th style="text-align:right">Paid</th>':'')+'<th></th></tr></thead>';
   var body=rows.map(function(m){
     var _mNoCard = !(m.card_on_file) && m.plan!=='active' && m.plan!=='past_due';   // WAVE100: no card on file -> the trial has NOT started (new 'pending' signup OR a legacy cardless 'trial'); a card is required to start a trial
-    var plan = m.plan==='active' ? '<span class="pill active">Paid</span>'
+    var _cxAt = Number(m.cancel_at)||0; var _cxing = (_cxAt>Date.now() && (m.plan==='active'||m.plan==='trial')); var _cxDays = _cxing?Math.max(0,Math.ceil((_cxAt-Date.now())/86400000)):0;   // CANCEL-AT: an in-progress cancellation (plan still active/trial, access until cancel_at) vs a finalized 'canceled'
+    var plan = m.plan==='canceled' ? '<span class="pill gray">Canceled</span>'
+             : m.plan==='active' ? '<span class="pill active">Paid</span>'
              : m.plan==='past_due' ? '<span class="pill past">Past due</span>'
              : _mNoCard ? '<span class="pill gray">Incomplete</span>'
              : '<span class="pill trial">Trial</span>';
+    var cancelMeta = _cxing ? ('<span class="pill past" style="margin-left:5px" title="Access until '+esc(dstr(_cxAt))+'">canceling &middot; '+_cxDays+'d left</span>') : '';   // CANCEL-AT: show the owner exactly how many days of access remain before the plan finalizes to canceled
     var dl = daysLeft(m.trial_ends);
-    var trialMeta = (m.plan==='trial' && m.card_on_file && dl!=null) ? ('<span class="pill '+(dl<0?'past':'gray')+'" style="margin-left:5px">'+(dl<0?'expired':dl+'d left')+'</span>') : '';   // WAVE100: show "Nd left" only for a STARTED (carded) trial
+    var trialMeta = (m.plan==='trial' && m.card_on_file && dl!=null && !_cxing) ? ('<span class="pill '+(dl<0?'past':'gray')+'" style="margin-left:5px">'+(dl<0?'expired':dl+'d left')+'</span>') : '';   // WAVE100: show "Nd left" only for a STARTED (carded) trial
     var cardTag = (m.plan==='trial') ? (m.card_on_file?'<span class="pill card" style="margin-left:5px">card</span>':'') : '';
     var extra = [];
     if(m.customers!=null) extra.push(nfmt(m.customers)+' customers');
@@ -1273,7 +1294,7 @@ function renderMembers(){ var _money=_canSeeMoney(); var q=($('memSearch').value
     else { extra.push('<span style="color:#e5a54b">Terms not recorded</span>'); }
     return '<tr class="row">'+
       '<td><div class="m-name"><b>'+esc((m.owner_name||'').trim()||m.name||'(unnamed)')+'</b><span>'+((m.owner_name||'').trim()?(esc(m.name||'')+' &middot; '):'')+esc(m.email||'')+(extra.length?(' &middot; '+extra.join(' &middot; ')):'')+'</span></div></td>'+
-      '<td>'+plan+trialMeta+cardTag+'</td>'+
+      '<td>'+plan+cancelMeta+trialMeta+cardTag+'</td>'+
       '<td class="hide-sm"><span class="tier-tag">'+esc(TIER_LABEL[m.tier]||m.tier||'--')+'</span></td>'+
       '<td class="hide-sm mut num">'+dstr(m.created_at)+'</td>'+
       (_money?('<td style="text-align:right" class="money num">'+centsUSD(m.revenue_cents||0)+'</td>'):'')+
@@ -1404,7 +1425,7 @@ function tkOpen(id){ var t=(DATA.tickets||[]).filter(function(x){return x.id===i
 // WAVE-SUPPORT-F0a (section-7): the in-ticket customer-intelligence panel. Fetched on-demand when a ticket opens; renders the
 // account context an agent needs to help WITHOUT leaving the ticket. Revenue is present ONLY when the server includes it
 // (owner / analyst-with-money) -- a support agent simply never receives the field, so nothing to hide client-side.
-function _tkAcctStatus(c){ if(c.deleted) return ['Deleted','#d9534f']; var isTrial=/trial/i.test(String(c.plan||'')); if(isTrial){ if(c.trial_ends&&c.trial_ends<Date.now()) return ['Trial expired','#d9534f']; return ['On trial','#d9a13a']; } if(c.card_on_file) return ['Active','#3a9a5a']; if(c.plan) return [esc(c.plan),'#8a8f98']; return ['No plan','#8a8f98']; }
+function _tkAcctStatus(c){ if(c.deleted) return ['Deleted','#d9534f']; if(String(c.plan||'')==='canceled') return ['Canceled','#8a8f98']; var _cxA=Number(c.cancel_at)||0; if(_cxA>Date.now()&&(c.plan==='active'||/trial/i.test(String(c.plan||'')))){ var _cd=Math.max(0,Math.ceil((_cxA-Date.now())/86400000)); return ['Canceling ('+_cd+'d left)','#d9a13a']; }/* CANCEL-AT: a finalized cancel vs one in progress (access until cancel_at) */ var isTrial=/trial/i.test(String(c.plan||'')); if(isTrial){ if(c.trial_ends&&c.trial_ends<Date.now()) return ['Trial expired','#d9534f']; return ['On trial','#d9a13a']; } if(c.card_on_file) return ['Active','#3a9a5a']; if(c.plan) return [esc(c.plan),'#8a8f98']; return ['No plan','#8a8f98']; }
 function _tkCustChip(label,val){ return '<div style="min-width:84px"><div class="mut" style="font-size:10px;text-transform:uppercase;letter-spacing:.04em">'+label+'</div><div style="font-size:12.5px;font-weight:600">'+val+'</div></div>'; }
 function _tkCustHtml(c,money){ if(!c) return ''; var st=_tkAcctStatus(c); var rows='';
   rows+=_tkCustChip('Plan',esc(c.plan||'-')+(c.tier?(' / '+esc(c.tier)):''));
@@ -1415,6 +1436,7 @@ function _tkCustHtml(c,money){ if(!c) return ''; var st=_tkAcctStatus(c); var ro
   if(c.created_at) rows+=_tkCustChip('Customer since',dstr(c.created_at));
   if(c.owner_last_login) rows+=_tkCustChip('Last active',dstr(c.owner_last_login));
   if(c.trial_ends) rows+=_tkCustChip('Trial ends',dstr(c.trial_ends));
+  if(Number(c.cancel_at)>Date.now()) rows+=_tkCustChip('Cancels',dstr(c.cancel_at)+' ('+Math.max(0,Math.ceil((Number(c.cancel_at)-Date.now())/86400000))+'d left)');   // CANCEL-AT: in-progress cancellation access-until date
   if(c.custom_domain) rows+=_tkCustChip('Domain',esc(c.custom_domain));
   if(money&&typeof c.revenue_cents==='number') rows+=_tkCustChip('Lifetime','$'+Math.round(c.revenue_cents/100).toLocaleString());
   return '<div style="border:1px solid rgba(128,140,160,.22);border-radius:10px;padding:10px 12px;margin:2px 0 10px;background:rgba(128,140,160,.05)">'+
@@ -2301,10 +2323,53 @@ function renderSocial(){ var el=$('growSocial'); if(!el) return; var h=DATA.soci
   var conns=[['linkedin','LinkedIn'],['x','X'],['facebook','Facebook / Instagram'],['tiktok','TikTok']];
   var connHtml='<div class="desc" style="margin:14px 0 6px">Connect accounts <span class="mut" style="font-weight:400">- links your account (OAuth). Direct posting activates after each platform approves your app.</span></div><div style="display:flex;flex-wrap:wrap;gap:8px">'+conns.map(function(c){ var st=P[c[0]]||{}, chip; if(st.connected){ chip='<span class="pill active">Connected</span> <button class="chip" onclick="socialDisconnect(\''+c[0]+'\')">Disconnect</button>'; } else if(st.configured){ chip='<button class="chip" onclick="socialConnect(\''+c[0]+'\')">Connect</button>'; } else { chip='<button class="chip" onclick="socialConnect(\''+c[0]+'\')">Set up</button>'; } return '<div style="display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:8px;padding:6px 9px"><span style="font-size:12.5px">'+esc(c[1])+'</span>'+chip+'</div>'; }).join('')+'</div>';
   el.innerHTML=handlesHtml+connHtml;
+  try{ pqRenderPlats(); pqLoad(); }catch(e){}
 }
 function setSocial(platform,handle){ api('/api/admin/social',{method:'POST',body:{platform:platform,handle:handle}}).then(function(r){ if(r.json&&r.json.ok){ DATA.socialHandles=r.json.handles||{}; toast('Saved'); } else toast('Could not save'); }); }
 function socialConnect(platform){ api('/api/admin/social/connect?platform='+encodeURIComponent(platform)).then(function(r){ var j=r.json||{}; if(j.configured&&j.url){ window.open(j.url,'_blank','noopener'); toast('Opening '+platform+' sign-in...'); } else if(j.configured===false){ alert(j.need+'\n\nAuthorized redirect URL to add in the '+platform+' app:\n'+j.redirect_uri); } else { toast((j.error)||'Could not start connect'); } }); }
 function socialDisconnect(platform){ if(!confirm('Disconnect '+platform+'?')) return; api('/api/admin/social/disconnect',{method:'POST',body:{platform:platform}}).then(function(r){ if(r.json&&r.json.ok){ toast('Disconnected'); loadAll(true); } else toast('Could not disconnect'); }); }
+/* ---- Post composer + approval queue (Phase 1): compose -> owner approves -> auto-publish where connected, manual-assist elsewhere. ---- */
+var PQ_PLATS=[['instagram','Instagram'],['tiktok','TikTok'],['youtube','YouTube'],['facebook','Facebook'],['linkedin','LinkedIn'],['x','X'],['threads','Threads'],['pinterest','Pinterest'],['reddit','Reddit'],['fb_group','FB Group']];
+var _pqAssist={};
+function pqRenderPlats(){ var el=$('pqPlats'); if(!el) return; var P=DATA.socialPlatforms||{};
+  el.innerHTML='<span class="mut" style="font-size:11px;width:100%">Post to:</span>'+PQ_PLATS.map(function(p){ var st=P[p[0]], auto=(st&&st.connected)?' <span class="mut" style="font-size:10px">auto</span>':''; var def=(['instagram','tiktok','youtube'].indexOf(p[0])>=0)?' checked':''; return '<label style="display:flex;align-items:center;gap:5px;font-size:12.5px;cursor:pointer"><input type="checkbox" class="pqck" value="'+p[0]+'"'+def+'>'+esc(p[1])+auto+'</label>'; }).join(''); }
+function pqTargets(){ var out=[], cks=document.querySelectorAll('.pqck'); for(var i=0;i<cks.length;i++){ if(cks[i].checked) out.push(cks[i].value); } return out; }
+function pqQueue(){ var cap=(($('pqCaption')||{}).value||'').trim(), media=(($('pqMedia')||{}).value||'').trim(), cta=(($('pqCta')||{}).value||'').trim(), tg=pqTargets();
+  if(!cap&&!media){ $('pqMsg').textContent='Add a caption or media first.'; return; }
+  if(!tg.length){ $('pqMsg').textContent='Pick at least one platform.'; return; }
+  $('pqMsg').textContent='Queuing...';
+  api('/api/admin/social/posts',{method:'POST',body:{caption:cap,media_url:media,cta_keyword:cta,targets:tg}}).then(function(r){ var j=r.json||{};
+    if(j.ok){ $('pqCaption').value=''; $('pqMedia').value=''; $('pqCta').value=''; $('pqMsg').textContent=''; toast('Queued for approval'); pqLoad(); }
+    else { $('pqMsg').textContent=(j.error)||'Could not queue.'; } }); }
+function _pqPill(st){ var c={pending:'#e0b33a',approved:'#3fb57f',posted:'#3fb57f',rejected:'#8791a0'}[st]||'#8791a0'; return '<span style="font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:'+c+'">'+esc(st)+'</span>'; }
+function pqLoad(){ var el=$('pqList'); if(!el) return; api('/api/admin/social/posts').then(function(r){ var j=r.json||{};
+  if(r.status===403){ el.innerHTML='<div class="mut">The post queue is owner-only.</div>'; var s0=$('pqSub'); if(s0) s0.textContent=''; return; }
+  if(!j.ok){ el.innerHTML='<div class="mut">No queue yet -- needs the latest worker. Paste worker.js into Cloudflare, then reload.</div>'; return; }
+  var sub=$('pqSub'); if(sub) sub.textContent=(j.pending||0)+' awaiting approval';
+  var posts=j.posts||[]; if(!posts.length){ el.innerHTML='<div class="mut">No posts yet. Compose one above.</div>'; return; }
+  el.innerHTML=posts.map(pqRow).join(''); }); }
+function pqRow(p){ var st=p.status||'pending', tg=(p.targets||[]).join(', ');
+  var acts=''; if(st==='pending'){ acts='<button class="btn gold sm" onclick="pqApprove(\''+p.id+'\')">Approve</button> <button class="chip" onclick="pqReject(\''+p.id+'\')">Reject</button>'; }
+  else if(st==='approved'){ acts='<button class="chip" onclick="pqAssistShow(\''+p.id+'\')">Assist</button> <button class="chip" onclick="pqMarkPosted(\''+p.id+'\')">Mark posted</button>'; }
+  acts+=' <button class="chip" onclick="pqDelete(\''+p.id+'\')">Delete</button>';
+  var media=p.media_url?(' &middot; <a href="'+esc(p.media_url)+'" target="_blank" rel="noopener">media</a>'):'';
+  return '<div style="border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px">'
+    +'<div style="display:flex;align-items:center;gap:8px"><div class="sp"></div>'+_pqPill(st)+'</div>'
+    +'<div style="font-size:13px;margin:4px 0;white-space:pre-wrap">'+esc((p.caption||'').slice(0,400))+'</div>'
+    +'<div class="mut" style="font-size:11px">'+esc(tg)+(p.cta_keyword?(' &middot; CTA '+esc(p.cta_keyword)):'')+media+'</div>'
+    +'<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;align-items:center">'+acts+'</div>'
+    +'<div id="assist_'+p.id+'"></div></div>'; }
+function pqApprove(id){ api('/api/admin/social/posts/approve',{method:'POST',body:{id:id}}).then(function(r){ var j=r.json||{};
+  if(j.ok){ toast('Approved'); if(j.assist){ _pqAssist[id]={assist:j.assist,caption:j.caption||'',media:j.media_url||''}; } pqLoad(); if(j.assist&&j.assist.length){ setTimeout(function(){ pqAssistShow(id); },350); } }
+  else toast((j.error)||'Could not approve'); }); }
+function pqAssistShow(id){ var box=$('assist_'+id); if(!box) return; var a=_pqAssist[id];
+  if(!a){ box.innerHTML='<div class="mut" style="font-size:11px;margin-top:6px">Tap Approve to get the copy-caption + open-composer links.</div>'; return; }
+  var links=(a.assist||[]).map(function(x){ return x.compose_url?('<a class="chip" href="'+esc(x.compose_url)+'" target="_blank" rel="noopener">Open '+esc(x.platform)+'</a>'):('<span class="chip" style="opacity:.55">'+esc(x.platform)+' (app only)</span>'); }).join(' ');
+  box.innerHTML='<div style="margin-top:8px;border-top:1px dashed var(--line);padding-top:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center"><button class="chip" onclick="pqCopy(\''+id+'\')">Copy caption</button>'+(a.media?('<a class="chip" href="'+esc(a.media)+'" target="_blank" rel="noopener">Download media</a>'):'')+links+'</div>'; }
+function pqCopy(id){ var a=_pqAssist[id]; if(!a) return; try{ navigator.clipboard.writeText(a.caption||''); toast('Caption copied'); }catch(e){ toast('Copy not available'); } }
+function pqReject(id){ if(!confirm('Reject this post?')) return; api('/api/admin/social/posts/reject',{method:'POST',body:{id:id}}).then(function(r){ if(r.json&&r.json.ok){ toast('Rejected'); pqLoad(); } else toast('Could not reject'); }); }
+function pqMarkPosted(id){ api('/api/admin/social/posts/mark-posted',{method:'POST',body:{id:id}}).then(function(r){ if(r.json&&r.json.ok){ toast('Marked posted'); pqLoad(); } else toast('Could not update'); }); }
+function pqDelete(id){ if(!confirm('Delete this post?')) return; api('/api/admin/social/posts/delete',{method:'POST',body:{id:id}}).then(function(r){ if(r.json&&r.json.ok){ toast('Deleted'); pqLoad(); } else toast('Could not delete'); }); }
 var _PLATS='<option value="instagram">Instagram</option><option value="tiktok">TikTok</option><option value="x">X</option><option value="linkedin">LinkedIn</option><option value="facebook">Facebook</option><option value="youtube">YouTube</option>';
 function _growModal(title,fields,mode){ _aiOpen(title, fields+'<button class="btn gold sm" onclick="growRun(\''+mode+'\')" style="margin-top:4px">Generate</button><div id="growOut" style="margin-top:12px"></div>'); }
 function growRun(mode){ var out=$('growOut'); if(!out) return; out.innerHTML=_aiBusy();
