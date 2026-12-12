@@ -311,6 +311,7 @@
   <nav class="hqtabs" id="hqTabs">
     <button data-sec="overview" onclick="setSection('overview')">Overview</button>
     <button data-sec="revenue" onclick="setSection('revenue')">Revenue</button>
+    <button data-sec="growth" onclick="setSection('growth')">Growth</button>
     <button data-sec="members" onclick="setSection('members')">Members</button>
     <button data-sec="affiliates" onclick="setSection('affiliates')">Affiliates</button>
     <button data-sec="analytics" onclick="setSection('analytics')">Analytics</button>
@@ -614,6 +615,50 @@
   </div>
   </section>
 
+  <section class="hqsec" data-sec="growth">
+    <style>
+      [data-sec="growth"] .gchan{display:flex;flex-direction:column;gap:6px;padding:11px 12px;border:1px solid var(--line);border-radius:11px;background:var(--surf2);font-size:12.5px}
+      [data-sec="growth"] .gwrap{overflow-x:auto}
+      [data-sec="growth"] .groas{width:100%;border-collapse:collapse;font-size:12.5px}
+      [data-sec="growth"] .groas th{text-align:right;padding:7px 9px;font-size:10px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut2);border-bottom:1px solid var(--line);white-space:nowrap}
+      [data-sec="growth"] .groas th:first-child,[data-sec="growth"] .groas td:first-child{text-align:left}
+      [data-sec="growth"] .groas td{padding:8px 9px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+      [data-sec="growth"] .groas tbody tr:last-child td{border-bottom:none}
+      [data-sec="growth"] .gpos{color:var(--good,#3bbd85)}
+      [data-sec="growth"] .gneg{color:var(--bad,#e2667a)}
+    </style>
+    <div class="card">
+      <div class="card-h"><h2>Growth &mdash; Marketing Command Center</h2><span class="sub" id="gRevSub"></span><div class="sp"></div>
+        <select id="gRange" onchange="growthSetRange(this.value)" class="chip" style="padding:5px 8px">
+          <option value="today">Today</option><option value="7d">Last 7 days</option><option value="30d" selected>Last 30 days</option><option value="year">This year</option><option value="all">All time</option>
+        </select>
+        <button class="chip" onclick="growthLoad()">Refresh</button>
+      </div>
+      <div class="card-b pad">
+        <div class="kpis" id="gKpis"><div class="mut">Loading&hellip;</div></div>
+        <div id="gMode" class="mut" style="font-size:11px;margin:2px 2px 0"></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-h"><h2>Daily spend cap</h2><span class="sub">the ceiling the optimizer can never cross without your tap</span></div>
+      <div class="card-b pad" id="gCapBody"><div class="mut">Loading&hellip;</div></div>
+    </div>
+    <div class="card">
+      <div class="card-h"><h2>ROAS by source</h2><span class="sub" id="gSrcSub"></span></div>
+      <div class="card-b pad" id="gSrcBody"><div class="mut">Loading&hellip;</div></div>
+    </div>
+    <div class="card">
+      <div class="card-h"><h2>Channels</h2><span class="sub">connect in Phase 2</span></div>
+      <div class="card-b pad">
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px">
+          <div class="gchan"><b>Google Ads</b><span class="pill gray">Not connected</span></div>
+          <div class="gchan"><b>Meta &mdash; Instagram</b><span class="pill gray">Not connected</span></div>
+          <div class="gchan"><b>Meta &mdash; Facebook</b><span class="pill gray">Not connected</span></div>
+        </div>
+        <div class="mut" style="font-size:11.5px;margin-top:10px">Next (Phase 2): OAuth-connect Google Ads + Meta, then the Content Studio &mdash; AI drafts reels &amp; posts for your one-tap approval. The ledger above already tracks any signup tagged to a campaign.</div>
+      </div>
+    </div>
+  </section>
   <section class="hqsec" data-sec="revenue">
   <div class="hqgroup" id="grpRevPnl">Revenue &amp; P&amp;L</div>
   <!-- REVENUE BREAKDOWN + FUNNEL (WAVE96e: cardRev shows for owner + analyst; hidden for the support role) -->
@@ -895,7 +940,7 @@ function openReport(key){ var w=window.open('','_blank');
 function _ok200(r){ return !!(r && r.status===200 && r.json && typeof r.json==='object' && r.json.ok!==false && !r.json.error); }
 
 /* ================= section nav (tab bar; only the active section's cards render) ================= */
-var HQ_SECTIONS=['overview','revenue','members','affiliates','analytics','support','ai','security','system','settings','control'];
+var HQ_SECTIONS=['overview','revenue','growth','members','affiliates','analytics','support','ai','security','system','settings','control'];
 var HQ_SEC_KEY='atlas_hq_section';
 function setSection(name){ if(HQ_SECTIONS.indexOf(name)<0) name='overview';
   var tabs=$('hqTabs'); if(tabs){ Array.prototype.forEach.call(tabs.children,function(b){ var _cur=b.getAttribute('data-sec')===name; b.classList.toggle('on', _cur); if(_cur) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current'); }); }
@@ -903,9 +948,76 @@ function setSection(name){ if(HQ_SECTIONS.indexOf(name)<0) name='overview';
   try{ localStorage.setItem(HQ_SEC_KEY,name); }catch(e){}
   try{ if(window._hqA11yPass) window._hqA11yPass(); }catch(e){}
   try{ if(name==='affiliates' && typeof affLoad==='function') affLoad(); }catch(e){}
+  try{ if(name==='growth' && typeof growthLoad==='function') growthLoad(); }catch(e){}
+}
+/* ===== GROWTH / MARKETING COMMAND CENTER (owner-only; Phase 1 = measure) ===== */
+var _gRange='30d';
+function growthSetRange(r){ _gRange=r||'30d'; growthLoad(); }
+function growthLoad(){
+  var kw=$('gKpis'); if(!kw) return;
+  api('/api/admin/mktg/overview?range='+encodeURIComponent(_gRange)).then(function(r){
+    if(!(r.status===200&&r.json&&r.json.ok)){
+      var msg=(r.status===403)?'Owner login required.':'Marketing backend is not deployed yet (built, not shipped).';
+      kw.innerHTML=''; var sb0=$('gSrcBody'); if(sb0) sb0.innerHTML='<div class="mut">'+msg+'</div>';
+      var cb0=$('gCapBody'); if(cb0) cb0.innerHTML='<div class="mut">&mdash;</div>'; return;
+    }
+    var d=r.json, t=d.totals||{}, srcs=d.sources||[];
+    var net=(t.revenue_cents||0)-(t.spend_cents||0);
+    var tiles=[
+      {l:'Revenue',v:centsUSD0(t.revenue_cents),s:(d.range&&d.range.label)||'',cls:''},
+      {l:'Ad spend',v:centsUSD0(t.spend_cents),s:(d.mode==='test'?'test mode':'live'),cls:''},
+      {l:'Net',v:(net<0?'-':'')+centsUSD0(Math.abs(net)),s:'revenue minus spend',cls:(net<0?'gneg':'gpos')},
+      {l:'ROAS',v:(t.roas!=null?(t.roas+'x'):'--'),s:'revenue per $1 spent',cls:''},
+      {l:'CAC',v:(t.cac_cents!=null?centsUSD0(t.cac_cents):'--'),s:'per paying account',cls:''},
+      {l:'MRR',v:centsUSD0(d.mrr_cents),s:nfmt(d.paying_accounts||0)+' paying',cls:''}
+    ];
+    kw.innerHTML=tiles.map(function(k){ return '<div class="kpi"><div class="glow"></div><div class="k-l">'+esc(k.l)+'</div><div class="k-v num '+k.cls+'">'+k.v+'</div><div class="k-s num">'+esc(k.s)+'</div></div>'; }).join('');
+    var gm=$('gMode'); if(gm) gm.textContent=d.note||'';
+    var sb=$('gSrcBody');
+    if(sb){
+      if(!srcs.length){ sb.innerHTML='<div class="mut">No attributed activity in this range yet. Once a campaign carries a UTM/campaign tag, its signups and revenue appear here by source.</div>'; }
+      else {
+        var rows=srcs.map(function(o){
+          var roas=(o.roas!=null?esc(o.roas+'x'):'<span class="mut">&mdash;</span>');
+          var cac=(o.cac_cents!=null?centsUSD0(o.cac_cents):'<span class="mut">&mdash;</span>');
+          return '<tr><td><b>'+esc(o.source)+'</b></td><td>'+centsUSD0(o.spend_cents)+'</td><td>'+centsUSD0(o.revenue_cents)+'</td><td>'+roas+'</td><td>'+cac+'</td><td>'+nfmt(o.signups)+'</td><td>'+nfmt(o.active)+'</td></tr>';
+        }).join('');
+        sb.innerHTML='<div class="gwrap"><table class="groas"><thead><tr><th>Source / campaign</th><th>Spend</th><th>Revenue</th><th>ROAS</th><th>CAC</th><th>Signups</th><th>Active</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
+      }
+      var ss=$('gSrcSub'); if(ss) ss.textContent=srcs.length+' source'+(srcs.length===1?'':'s');
+    }
+    growthRenderCap(d.spend_cap||{});
+  }).catch(function(){});
+}
+function growthRenderCap(cap){
+  var cb=$('gCapBody'); if(!cb) return;
+  var capC=cap.cents_day||0, comm=cap.committed_cents_day||0, nact=cap.active_campaigns||0;
+  var over=(comm>capC && capC>0), head=Math.max(0,capC-comm), dollars=Math.round(capC/100);
+  cb.innerHTML=''+
+    '<div style="display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:12px">'+
+      '<div><div class="k-l">Daily cap</div><div class="k-v num" id="gCapVal">'+centsUSD0(capC)+'</div></div>'+
+      '<div><div class="k-l">Committed</div><div class="k-v num '+(over?'gneg':'')+'">'+centsUSD0(comm)+'</div></div>'+
+      '<div><div class="k-l">Headroom</div><div class="k-v num gpos">'+centsUSD0(head)+'</div></div>'+
+      '<div><div class="k-l">Active campaigns</div><div class="k-v num">'+nfmt(nact)+'</div></div>'+
+    '</div>'+
+    (over?'<div class="gneg" style="font-size:12px;margin-bottom:10px">Active campaigns commit more than the cap &mdash; the optimizer throttles them to fit once live.</div>':'')+
+    '<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">'+
+      '<input type="range" id="gCapRange" min="0" max="50000" step="250" value="'+dollars+'" oninput="growthCapPreview(this.value)" style="flex:1;min-width:150px">'+
+      '<div style="display:flex;align-items:center;gap:6px;white-space:nowrap">$ <input type="number" id="gCapInput" min="0" step="1" value="'+dollars+'" oninput="growthCapSync(this.value)" style="width:92px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surf2);color:var(--ink)"> /day</div>'+
+      '<button class="btn sm" onclick="growthSaveCap()">Save cap</button>'+
+    '</div>'+
+    '<div class="mut" style="font-size:11px;margin-top:8px">Setting the cap never spends money &mdash; it only bounds what a launched campaign or the optimizer may spend per day. Change it anytime.</div>';
+}
+function growthCapPreview(v){ v=parseInt(v,10)||0; var i=$('gCapInput'); if(i) i.value=v; var cv=$('gCapVal'); if(cv) cv.textContent=centsUSD0(v*100); }
+function growthCapSync(v){ v=parseInt(v,10)||0; var rg=$('gCapRange'); if(rg) rg.value=v; var cv=$('gCapVal'); if(cv) cv.textContent=centsUSD0(v*100); }
+function growthSaveCap(){ var i=$('gCapInput'); var dollars=parseInt((i&&i.value)||'0',10)||0;
+  api('/api/admin/mktg/cap',{method:'POST',body:{dollars_day:dollars}}).then(function(r){
+    if(r.status===200&&r.json&&r.json.ok){ toast('Daily spend cap set to '+centsUSD0(r.json.cents_day)); growthLoad(); }
+    else { toast((r.json&&r.json.error)||'Could not set cap (owner login required)'); }
+  }).catch(function(){ toast('Could not set cap'); });
 }
 /* RBAC: which capability each HQ tab needs. A staffer sees a tab only if their effective caps include one of these; owner sees all. settings = owner-only (no staff cap grants it). control is gated separately by _isSuperOwner. */
-var HQ_SEC_CAP={overview:['ops.overview'],revenue:['money.view'],members:['members.view'],affiliates:[],analytics:['analytics.view','social.view'],support:['support.tickets.view','support.inbox.view','support.bugs.view'],ai:['ai.assist'],security:['security.reports'],system:['ops.system'],settings:[]};
+var HQ_SEC_CAP={overview:['ops.overview'],revenue:['money.view'],growth:[],members:['members.view'],affiliates:[],analytics:['analytics.view','social.view'],support:['support.tickets.view','support.inbox.view','support.bugs.view'],ai:['ai.assist'],security:['security.reports'],system:['ops.system'],settings:[]};
 function _secAllowed(sec){ if(_isOwner()) return true;
   var caps=DATA.you&&DATA.you.caps;
   if(caps==null) return true;   /* fail-open: no caps info (older worker) -> show all; the worker still enforces access server-side */
@@ -1598,7 +1710,7 @@ $('scrim').addEventListener('click', function(e){ if(e.target===$('scrim')) clos
 /* ================= AI Command Center ================= */
 var _xI='<svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
 function _mdLite(s){ return esc(s).replace(/\n{2,}/g,'<br><br>').replace(/\n/g,'<br>').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/(Do this first:)/i,'<b style="color:var(--gold2)">$1</b>'); }
-var ATLAS_EXPECT_BUILD='2026.12.12i';
+var ATLAS_EXPECT_BUILD='2026.12.12j';
 function renderBuildBanner(){ var el=$('buildBanner'); if(!el) return; var c=DATA.aiCfg||{}; if(c.build===ATLAS_EXPECT_BUILD){ el.innerHTML=''; return; } if(!c.build){ el.innerHTML='<div style="background:rgba(224,180,80,.12);border:1px solid rgba(224,180,80,.5);border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:13px;color:#d0a53f">Your live worker is <b>out of date</b>. Competitor delete, Deep-read, Generate-brief and the newest features will not work until you paste the latest <b>worker.js</b> into Cloudflare, then reload this page.</div>'; return; } el.innerHTML='<div style="background:rgba(224,180,80,.10);border:1px solid rgba(224,180,80,.4);border-radius:10px;padding:9px 14px;margin-bottom:14px;font-size:12.5px;color:#d0a53f">Live worker build <b>'+esc(c.build)+'</b>; this dashboard expects <b>'+ATLAS_EXPECT_BUILD+'</b>. Paste the latest worker.js to update.</div>'; }
 /* ===== Atlas Counsel: what deserves your attention today ===== */
 function loadCounsel(){ return api('/api/admin/counsel').then(function(r){ if(r.status===404){ DATA.counsel={needsDeploy:true}; } else { DATA.counsel=r.json||{}; } renderCounsel(); }).catch(function(){ var el=$('cxBody'); if(el) el.innerHTML='<div class="mut">Could not reach the platform.</div>'; }); }
