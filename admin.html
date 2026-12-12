@@ -1238,14 +1238,21 @@ function _cn(code){ try{ var a=window.ATLAS_WORLD||[]; for(var i=0;i<a.length;i+
 function kpiDrill(id){
   var o=DATA.overview||{}, rev=o.revenue||{}, mem=o.members||{}, vis=o.visits||{};
   var rl=((o.range&&o.range.label)||'this range'); var T='Detail', H='';
-  if(id==='k_rev'||id==='k_mrr'){ var bk=rev.by_kind||{}; T=(id==='k_mrr')?'MRR - recurring revenue':'Revenue';
+  if(id==='k_rev'){ var bk=rev.by_kind||{}; T='Revenue';
     H=_dsec('Totals')+_dr('All-time revenue',centsUSD(rev.total_cents||0))+_dr('In '+esc(rl),centsUSD(rev.range_cents||0))+_dr('MRR (recurring / mo)',centsUSD(rev.mrr_cents||0))
      +_dsec('By type ('+esc(rl)+')')+(Object.keys(bk).filter(function(k){return (bk[k]||0)!==0;}).sort(function(a,b){return (bk[b]||0)-(bk[a]||0);}).map(function(k){ return _dr(esc(_purKindLabel(k)),centsUSD(bk[k]||0)); }).join('') || _dr('No revenue in '+esc(rl),centsUSD(0)));   // every kind, sorted -- matches the overview split + foots to the Revenue KPI (was a hardcoded 5 that dropped asset unlocks + all add-ons)
+  } else if(id==='k_mrr'){ T='MRR - recurring revenue'; var msM=DATA.members||[];   // MRR drill shows its OWN composition (paying members by tier), not a copy of Revenue's by-kind
+    H=_dsec('Monthly recurring')+_dr('<b>MRR (recurring / mo)</b>','<b>'+centsUSD(rev.mrr_cents||0)+'</b>')+_dr('Annualized run-rate',centsUSD((rev.mrr_cents||0)*12))+_dr('Paying members',nfmt(mem.paid||0));
+    var _payT={}; msM.forEach(function(m){ if(m.plan==='active' && !m.comp){ var tt=m.tier||'pro'; _payT[tt]=(_payT[tt]||0)+1; } });   // paying = active & NOT comped (comped never contributes to MRR)
+    var _ptk=Object.keys(_payT); if(_ptk.length){ H+=_dsec('Paying members by tier'); _ptk.sort(function(a,b){return _payT[b]-_payT[a];}).forEach(function(tt){ H+=_dr(esc(TIER_LABEL[tt]||tt),nfmt(_payT[tt])+' paying'); }); }
+    H+='<div class="mut" style="font-size:11px;margin-top:8px;padding:0 2px">MRR is the sum of every active subscription\'s monthly plan price (annual normalized to monthly, founder 50%-off applied). Comped and trialing accounts are excluded.</div>';
   } else if(id==='k_mem'){ T='Members'; var byt=mem.by_tier||{}, ms=DATA.members||[];
     H=_dsec('Overview')+_dr('Total members',nfmt(mem.total||0))+_dr('Paying',nfmt(mem.paid||0))+_dr('Comped (free / internal)',nfmt(mem.comped||0))+_dr('On trial (card on file)',nfmt(mem.trials_with_card||0))+_dr('Incomplete (no card)',nfmt(Math.max(0,(mem.trials||0)-(mem.trials_with_card||0))));   // WAVE100: split started trials (carded) from cardless incomplete signups
     var tk=Object.keys(byt); if(tk.length){ H+=_dsec('By tier'); for(var i=0;i<tk.length;i++) H+=_dr(esc(TIER_LABEL[tk[i]]||tk[i]),nfmt(byt[tk[i]])); }
     var top=ms.slice().sort(function(a,b){return (b.revenue_cents||0)-(a.revenue_cents||0);}).slice(0,8);
     if(top.length && _canSeeMoney()){ H+=_dsec('Top members by revenue'); top.forEach(function(m){ H+=_dr('<b>'+esc(m.name||m.email||'-')+'</b> <span class="mut">'+esc(TIER_LABEL[m.tier]||m.tier||'')+'</span>',centsUSD(m.revenue_cents||0)); }); }
+    var _cxg=ms.filter(function(m){ return (Number(m.cancel_at)||0)>Date.now() && (m.plan==='active'||m.plan==='trial'); }).sort(function(a,b){return (Number(a.cancel_at)||0)-(Number(b.cancel_at)||0);});   // CANCELLATIONS: who cancelled, access-until date, days left -- the at-a-glance list the owner asked for (per-member pill already shows it inline in the Members table)
+    if(_cxg.length){ H+=_dsec('Cancellations in progress ('+_cxg.length+')'); _cxg.forEach(function(m){ var _cd=Math.max(0,Math.ceil(((Number(m.cancel_at)||0)-Date.now())/86400000)); H+=_dr('<b>'+esc(m.name||m.email||'-')+'</b> <span class="mut">'+esc(m.plan)+'</span>','access until '+dstr(m.cancel_at)+' &middot; '+_cd+'d left'); }); }
   } else if(id==='k_vis'){ T='Website visits';
     H=_dsec('Traffic')+_dr('Visits in '+esc(rl),nfmt(vis.range||0))+_dr('Unique visitors',nfmt(vis.unique||0))+_dr('Today',nfmt(vis.today||0));
     var gc=((DATA.geo||{}).countries)||[]; if(gc.length){ H+=_dsec('Top countries'); gc.slice(0,8).forEach(function(c){ H+=_dr(esc(_cn(c.country||c.c||'')),nfmt(c.views||0)); }); }
@@ -1253,7 +1260,7 @@ function kpiDrill(id){
   } else if(id==='k_signup'){ T='New signups'; var ms2=(DATA.members||[]).slice().sort(function(a,b){return (b.created_at||0)-(a.created_at||0);});
     H=_dsec('Signups')+_dr('New in '+esc(rl),nfmt(o.signups||0))+_dr('Total members',nfmt(mem.total||0));
     if(ms2.length){ H+=_dsec('Most recent'); ms2.slice(0,10).forEach(function(m){ H+=_dr('<b>'+esc(m.name||m.email||'-')+'</b> <span class="mut">'+esc(m.plan||'')+'</span>',dstr(m.created_at)); }); }
-  } else if(id==='k_trial'){ T='Trials'; var tr=(DATA.members||[]).filter(function(m){return m.card_on_file && m.plan!=='active' && m.plan!=='past_due';}); var _incN=Math.max(0,(mem.trials||0)-(mem.trials_with_card||0));   // WAVE100: a started trial requires a card; cardless signups count as incomplete, not trials
+  } else if(id==='k_trial'){ T='Trials'; var tr=(DATA.members||[]).filter(function(m){return m.plan==='trial' && m.card_on_file;}); var _incN=Math.max(0,(mem.trials||0)-(mem.trials_with_card||0));   // WAVE100: a started trial requires a card; cardless signups count as incomplete, not trials. FIX: list filter now matches the trials_with_card COUNT exactly (plan='trial' && card) -- dropped the loose card&&!active&&!past_due that let a canceled-with-card row show as a trial
     H=_dsec('Trials')+_dr('Started trials (card on file)',nfmt(mem.trials_with_card||0))+_dr('Incomplete signups (no card)',nfmt(_incN));
     if(tr.length){ H+=_dsec('Started trials'); tr.slice(0,12).forEach(function(m){ var dl=daysLeft(m.trial_ends); H+=_dr('<b>'+esc(m.name||m.email||'-')+'</b>',(dl==null?'-':(dl<0?'expired':dl+'d left'))); }); }
   } else if(id==='k_bug'){ T='Bug & idea inbox'; var bg=DATA.bugs||[], bo=o.bugs||{};
@@ -1261,6 +1268,16 @@ function kpiDrill(id){
     var open=bg.filter(function(x){return (x.status||'open')!=='resolved';});
     if(open.length){ H+=_dsec('Open items'); open.slice(0,10).forEach(function(x){ H+=_dr('<span class="pill gray">'+esc(x.type||'note')+'</span> '+esc((x.message||'').slice(0,64)),dstr(x.created_at)); }); }
   } else if(id==='k_install'){ T='App installs'; var inst=o.installs||{}; H=_dsec('PWA / home-screen installs')+_dr('Total installs',nfmt(inst.total||0))+_dr('Unique visitors ('+esc(rl)+')',nfmt(vis.unique||0)); }
+  else if(id==='k_net'){ T='Net profit'; var _p=DATA.pnl||{}, _pr=_p.revenue||{}, _pa=_p.ai_spend||{}, _pf=_p.fixed_costs||{}, _pn=_p.net||{}, _pd=_p.domain_cogs||{}, _ps=_p.stripe_fees||{};   // AUDIT #1: Net profit now DRILLS (was "No detail available"); built from DATA.pnl so it foots to the tile
+    H=_dsec('Net profit ('+esc(rl)+')')+_dr('Revenue',centsUSD(_pr.range_cents||0))+_dr('&minus; AI spend',centsUSD(_pa.range_cents||0))+_dr('&minus; Fixed costs',centsUSD(_pf.range_cents||0))+((_pd.range_cents||0)>0?_dr('&minus; Domain wholesale (COGS)',centsUSD(_pd.range_cents||0)):'')+((_ps.range_cents||0)>0?_dr('&minus; Stripe fees (est.)',centsUSD(_ps.range_cents||0)):'')+_dr('<b>= Net profit</b>','<b>'+centsUSD(_pn.range_cents||0)+'</b>');
+    var _fcI=_pf.items||[]; if(_fcI.length){ H+=_dsec('Fixed monthly costs (prorated to '+esc(rl)+')'); _fcI.forEach(function(it){ H+=_dr(esc(it.label),centsUSD0(it.monthly_cents||0)+'/mo'); }); }
+    H+='<div class="mut" style="font-size:11px;margin-top:8px;padding:0 2px">Revenue minus every expense; full breakdown in the P&amp;L (Business) section.</div>'; }
+  else if(id==='k_aispend'){ T='AI spend'; var _pa2=(DATA.pnl||{}).ai_spend||{}, _bm=_pa2.by_model||[], _bf=_pa2.by_feature||[], _tkn=_pa2.tokens||{};   // AUDIT #1: AI spend now DRILLS (was "No detail available"); same source as the P&L AI breakdown
+    var _AIL={inapp_ai:'In-app AI chat (tenants)',council:'Research council',hq_brief:'Morning brief',counsel:'Atlas Counsel',competitor:'Competitor intel',inbox_draft:'Inbox AI draft',ticket_draft:'Ticket AI draft',aio_plan:'AI actions (plan)',schedule:'AI scheduling',nl_query:'Natural-language query',copilot:'Copilot',tenant_health:'Tenant health',churn:'Churn analysis',triage_bugs:'Bug triage',onboarding_nudges:'Onboarding nudges',release_notes:'Release notes',growth:'Growth &amp; social',other:'Other / historical'};
+    H=_dsec('AI spend ('+esc(rl)+')')+_dr('<b>Total AI spend</b>','<b>'+centsUSD(_pa2.range_cents||0)+'</b>')+_dr('Tokens metered',nfmt(((_tkn.input_tokens)||0)+((_tkn.output_tokens)||0)));
+    if(_bm.length){ H+=_dsec('By model'); _bm.forEach(function(m){ H+=_dr(esc(m.model)+(m.priced?'':' <span class="pill past">unverified rate</span>'),centsUSD(m.cost_cents||0)+' <span class="mut">('+nfmt(m.calls||0)+' calls)</span>'); }); }
+    if(_bf.length){ H+=_dsec('By feature'); _bf.forEach(function(f){ H+=_dr(esc(_AIL[f.source]||f.source||'other'),centsUSD(f.cost_cents||0)+' <span class="mut">('+nfmt(f.calls||0)+' calls)</span>'); }); }
+    if(!_bm.length && !_bf.length) H+='<div class="mut" style="padding:8px 4px">No metered AI calls yet in '+esc(rl)+'.</div>'; }
   if(!H) H='<div class="mut">No detail available.</div>';
   _aiOpen(T,H);
 }
@@ -1279,6 +1296,7 @@ function renderMembers(){ var _money=_canSeeMoney(); var q=($('memSearch').value
     var _mNoCard = !(m.card_on_file) && m.plan!=='active' && m.plan!=='past_due';   // WAVE100: no card on file -> the trial has NOT started (new 'pending' signup OR a legacy cardless 'trial'); a card is required to start a trial
     var _cxAt = Number(m.cancel_at)||0; var _cxing = (_cxAt>Date.now() && (m.plan==='active'||m.plan==='trial')); var _cxDays = _cxing?Math.max(0,Math.ceil((_cxAt-Date.now())/86400000)):0;   // CANCEL-AT: an in-progress cancellation (plan still active/trial, access until cancel_at) vs a finalized 'canceled'
     var plan = m.plan==='canceled' ? '<span class="pill gray">Canceled</span>'
+             : m.comp ? '<span class="pill" style="background:rgba(201,169,98,.14);color:#c9a962;border:1px solid rgba(201,169,98,.35)" title="Comped / internal - not a paying member">Comped</span>'
              : m.plan==='active' ? '<span class="pill active">Paid</span>'
              : m.plan==='past_due' ? '<span class="pill past">Past due</span>'
              : _mNoCard ? '<span class="pill gray">Incomplete</span>'
