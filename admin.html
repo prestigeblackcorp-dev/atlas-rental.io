@@ -657,6 +657,10 @@
       <div class="card-b pad" id="gFeedBody"><div class="mut">Loading&hellip;</div></div>
     </div>
     <div class="card">
+      <div class="card-h"><h2>Automation &amp; guardrails</h2><span class="sub">set how much the optimizer may do on its own &mdash; before you connect a single account</span></div>
+      <div class="card-b pad" id="gRulesBody"><div class="mut">Loading&hellip;</div></div>
+    </div>
+    <div class="card">
       <div class="card-h"><h2>Channels</h2><span class="sub">connect in Phase 2</span></div>
       <div class="card-b pad">
         <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px">
@@ -965,6 +969,7 @@ function growthSetRange(r){ _gRange=r||'30d'; growthLoad(); }
 function growthLoad(){
   var kw=$('gKpis'); if(!kw) return;
   try{ growthFeedbackLoad(); }catch(e){}   // .12l #2: load the offline-conversion feedback card alongside the ledger
+  try{ growthRulesLoad(); }catch(e){}   // .12m #4: load the automation/guardrails card (autonomy posture + rules + breakers + approval queue)
   api('/api/admin/mktg/overview?range='+encodeURIComponent(_gRange)).then(function(r){
     if(!(r.status===200&&r.json&&r.json.ok)){
       var msg=(r.status===403)?'Owner login required.':'Marketing backend is not deployed yet (built, not shipped).';
@@ -1062,6 +1067,51 @@ function growthFeedbackLoad(){
       +'<div class="gwrap"><table class="groas"><thead><tr><th>Would feed back</th><th>Value</th><th>Match</th></tr></thead><tbody>'+prows+'</tbody></table></div>';
   }).catch(function(){});
 }
+function growthRulesLoad(){
+  var rb=$('gRulesBody'); if(!rb) return;
+  api('/api/admin/mktg/rules').then(function(r){
+    if(!(r.status===200&&r.json&&r.json.ok)){ rb.innerHTML='<div class="mut">'+(r.status===403?'Owner login required.':'&mdash;')+'</div>'; return; }
+    var d=r.json, b=d.breakers||{}, p=d.posture||{}, au=d.autonomy||'recommend';
+    var LV=[{k:'recommend',t:'Recommend-only',s:'Nothing changes without you &mdash; every move is queued for your approval.'},
+            {k:'assist',t:'Assist',s:'Tier 0-1 (enforce cap, pause clear losers, small scale-ups) run automatically; bigger moves wait for you.'},
+            {k:'auto',t:'Auto',s:'Tier 0-1 run automatically. Tier 2 (launch, raise cap, kill, new audience) ALWAYS needs your approval.'}];
+    var pills=LV.map(function(l){return '<button class="pill '+(au===l.k?'active':'gray')+'" onclick="growthSetAutonomy(\''+l.k+'\')" style="cursor:pointer">'+esc(l.t)+'</button>';}).join(' ');
+    var lvNote=(LV.filter(function(l){return l.k===au;})[0]||LV[0]).s;
+    function brk(o,label){ o=o||{}; var st=o.status||'idle'; var cls=(st==='ok'?'gpos':(st==='warn'?'gneg':'mut')); var dot=(st==='ok'?String.fromCharCode(9679):(st==='warn'?String.fromCharCode(9888):String.fromCharCode(9675)));
+      return '<span class="chip" title="'+esc(o.detail||'')+'"><span class="'+cls+'">'+dot+'</span> '+esc(label)+(o.coverage_pct!=null?' '+o.coverage_pct+'%':'')+'</span>'; }
+    var breakers='<div style="display:flex;gap:8px;flex-wrap:wrap">'+brk(b.data_quality,'Data quality')+brk(b.overspend,'Overspend')+brk(b.performance,'Performance')+'</div>';
+    var rules=(d.rules||[]).map(function(x){ var on=!!x.enabled; var tb=(x.tier===0?'auto':(x.tier===1?'auto+notify':'your approval'));
+      return '<div style="display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid var(--line)">'+
+        '<button class="pill '+(on?'active':'gray')+'" onclick="growthToggleRule(\''+esc(x.id)+'\','+(on?0:1)+')" style="cursor:pointer;flex:0 0 auto">'+(on?'On':'Off')+'</button>'+
+        '<div style="flex:1 1 auto;min-width:0"><b>'+esc(x.name)+'</b><div class="mut" style="font-size:11px">'+esc(x.descr||'')+'</div></div>'+
+        '<span class="chip" style="flex:0 0 auto;white-space:nowrap;align-self:center">tier '+x.tier+' &middot; '+tb+'</span>'+
+        '</div>'; }).join('');
+    var apps=(d.approvals||[]);
+    var appHtml=apps.length? apps.map(function(a){return '<div style="padding:7px 0;border-top:1px solid var(--line)"><b>'+esc(a.action||'change')+'</b> <span class="mut">'+esc(a.reason||'')+'</span></div>';}).join('')
+      : '<div class="mut">Nothing waiting for your approval.</div>';
+    rb.innerHTML=''
+      +'<div style="margin-bottom:6px"><b>Autonomy level</b></div>'
+      +'<div style="margin-bottom:6px">'+pills+'</div>'
+      +'<div class="mut" style="font-size:11.5px;margin-bottom:12px">'+lvNote+'</div>'
+      +'<div style="display:flex;gap:16px;flex-wrap:wrap;align-items:flex-end;margin-bottom:4px">'
+        +'<div><div class="mut" style="font-size:11px;margin-bottom:3px">Max CAC you will pay (0 = auto from LTV)</div>$ <input type="number" id="gCpaInput" min="0" step="1" value="'+(p.cpa_ceiling_cents?Math.round(p.cpa_ceiling_cents/100):0)+'" style="width:92px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surf2);color:var(--ink)"></div>'
+        +'<div><div class="mut" style="font-size:11px;margin-bottom:3px">Max daily budget step</div><input type="number" id="gStepInput" min="1" max="100" step="1" value="'+(p.max_daily_step_pct||20)+'" style="width:64px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surf2);color:var(--ink)"> %</div>'
+        +'<button class="btn sm" onclick="growthSavePosture()">Save limits</button>'
+      +'</div>'
+      +'<div style="margin:14px 0 6px"><b>Circuit breakers</b> <span class="mut" style="font-size:11px">&mdash; auto-halt triggers (data quality is live now; spend/performance wake with campaigns)</span></div>'
+      +breakers
+      +'<div style="margin:16px 0 2px"><b>Rules</b> <span class="mut" style="font-size:11px">&mdash; toggle what the optimizer is allowed to do</span></div>'
+      +'<div>'+rules+'</div>'
+      +'<div style="margin:16px 0 2px"><b>Approval queue</b></div>'+appHtml
+      +'<div class="mut" style="font-size:11px;margin-top:10px">'+esc(d.note||'')+'</div>';
+  }).catch(function(){});
+}
+function growthSetAutonomy(lv){ api('/api/admin/mktg/rules',{method:'POST',body:{autonomy:lv}}).then(function(){ growthRulesLoad(); }); }
+function growthToggleRule(id,on){ api('/api/admin/mktg/rules',{method:'POST',body:{rule_id:id,enabled:!!on}}).then(function(){ growthRulesLoad(); }); }
+function growthSavePosture(){ var c=$('gCpaInput'), s=$('gStepInput');
+  var cc=(c&&c.value!=='')?Math.max(0,parseInt(c.value,10)||0)*100:0;
+  var sp=(s&&s.value!=='')?Math.min(100,Math.max(1,parseInt(s.value,10)||20)):20;
+  api('/api/admin/mktg/rules',{method:'POST',body:{posture:{cpa_ceiling_cents:cc,max_daily_step_pct:sp}}}).then(function(){ growthRulesLoad(); }); }
 function growthCapPreview(v){ v=parseInt(v,10)||0; var i=$('gCapInput'); if(i) i.value=v; var cv=$('gCapVal'); if(cv) cv.textContent=centsUSD0(v*100); }
 function growthCapSync(v){ v=parseInt(v,10)||0; var rg=$('gCapRange'); if(rg) rg.value=v; var cv=$('gCapVal'); if(cv) cv.textContent=centsUSD0(v*100); }
 function growthSaveCap(){ var i=$('gCapInput'); var dollars=parseInt((i&&i.value)||'0',10)||0;
@@ -1764,7 +1814,7 @@ $('scrim').addEventListener('click', function(e){ if(e.target===$('scrim')) clos
 /* ================= AI Command Center ================= */
 var _xI='<svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
 function _mdLite(s){ return esc(s).replace(/\n{2,}/g,'<br><br>').replace(/\n/g,'<br>').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/(Do this first:)/i,'<b style="color:var(--gold2)">$1</b>'); }
-var ATLAS_EXPECT_BUILD='2026.12.12l';
+var ATLAS_EXPECT_BUILD='2026.12.12m';
 function renderBuildBanner(){ var el=$('buildBanner'); if(!el) return; var c=DATA.aiCfg||{}; if(c.build===ATLAS_EXPECT_BUILD){ el.innerHTML=''; return; } if(!c.build){ el.innerHTML='<div style="background:rgba(224,180,80,.12);border:1px solid rgba(224,180,80,.5);border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:13px;color:#d0a53f">Your live worker is <b>out of date</b>. Competitor delete, Deep-read, Generate-brief and the newest features will not work until you paste the latest <b>worker.js</b> into Cloudflare, then reload this page.</div>'; return; } el.innerHTML='<div style="background:rgba(224,180,80,.10);border:1px solid rgba(224,180,80,.4);border-radius:10px;padding:9px 14px;margin-bottom:14px;font-size:12.5px;color:#d0a53f">Live worker build <b>'+esc(c.build)+'</b>; this dashboard expects <b>'+ATLAS_EXPECT_BUILD+'</b>. Paste the latest worker.js to update.</div>'; }
 /* ===== Atlas Counsel: what deserves your attention today ===== */
 function loadCounsel(){ return api('/api/admin/counsel').then(function(r){ if(r.status===404){ DATA.counsel={needsDeploy:true}; } else { DATA.counsel=r.json||{}; } renderCounsel(); }).catch(function(){ var el=$('cxBody'); if(el) el.innerHTML='<div class="mut">Could not reach the platform.</div>'; }); }
