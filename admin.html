@@ -885,8 +885,9 @@
       </div>
       <div class="seg" id="memSeg">
         <button class="on" data-f="all" onclick="setSeg(this)">All</button>
+        <button data-f="paying" onclick="setSeg(this)">Paying</button>
+        <button data-f="active" onclick="setSeg(this)">Active</button>
         <button data-f="trial" onclick="setSeg(this)">Trials</button>
-        <button data-f="active" onclick="setSeg(this)">Paid</button>
         <button data-f="nocard" onclick="setSeg(this)">No card</button>
       </div>
     </div>
@@ -1568,7 +1569,8 @@ function kpiDrill(id){
     H+='<div class="mut" style="font-size:11px;margin-top:8px;padding:0 2px">MRR is the sum of every active subscription\'s monthly plan price (annual normalized to monthly, founder 50%-off applied). Comped and trialing accounts are excluded.</div>';
   } else if(id==='k_mem'){ T='Members'; var byt=mem.by_tier||{}, ms=DATA.members||[];
     var _incM=(mem.incomplete!=null?mem.incomplete:Math.max(0,(mem.trials||0)-(mem.trials_with_card||0))); var _realM=(mem.real!=null?mem.real:Math.max(0,(mem.total||0)-_incM));
-    H=_dsec('Overview')+_dr('<b>Members</b>','<b>'+nfmt(_realM)+'</b>')+_dr('Paying',nfmt(mem.paid||0))+_dr('Comped (free / internal)',nfmt(mem.comped||0))+_dr('On trial (card on file)',nfmt(mem.trials_with_card||0))+_dr('Incomplete (no card &mdash; not counted)',nfmt(_incM))+_dr('All signups (incl. incomplete)',nfmt(mem.total||0));   // .12o: headline Members = real (paid+comped+started trials); cardless incomplete signups kept + viewable but excluded from the count/KPI
+    H=_dsec('Overview')+_dr('<b>Members</b>','<b>'+nfmt(_realM)+'</b>')+_dr('Paying',nfmt(mem.paid||0))+_dr('Comped (free / internal)',nfmt(mem.comped||0))+_dr('On trial (card on file)',nfmt(mem.trials_with_card||0))+_dr('Incomplete (no card &mdash; not counted)',nfmt(_incM))+_dr('All signups (incl. incomplete)',nfmt(mem.total||0));
+    H+='<div class="mut" style="font-size:11px;margin-top:8px;padding:0 2px">&quot;Paying&quot; counts only a live payment method (Stripe sub, Square card + billing period, or active crypto). An active account with none shows as Comped. Open <b>Members &rarr; Paying</b> to see exactly who, or <b>Active</b> to find an active account that is not yet billing.</div>';   // .12o: headline Members = real (paid+comped+started trials); cardless incomplete signups kept + viewable but excluded from the count/KPI
     var tk=Object.keys(byt); if(tk.length){ H+=_dsec('By tier'); for(var i=0;i<tk.length;i++) H+=_dr(esc(TIER_LABEL[tk[i]]||tk[i]),nfmt(byt[tk[i]])); }
     var top=ms.slice().sort(function(a,b){return (b.revenue_cents||0)-(a.revenue_cents||0);}).slice(0,8);
     if(top.length && _canSeeMoney()){ H+=_dsec('Top members by revenue'); top.forEach(function(m){ H+=_dr('<b>'+esc(m.name||m.email||'-')+'</b> <span class="mut">'+esc(TIER_LABEL[m.tier]||m.tier||'')+'</span>',centsUSD(m.revenue_cents||0)); }); }
@@ -1686,6 +1688,7 @@ function contentQueueSchedule(id){ var el=$('csch_'+id); var v=(el&&el.value)?el
 function contentQueuePublish(id){ if(!confirm('Send this to the publisher queue?\n\nIt will NOT post yet -- attach the rendered reel and approve it in the Social tab to publish (or get a manual-assist package until that platform is connected).')) return; api('/api/admin/content',{method:'POST',body:{queue:{id:id,action:'publish'}}}).then(function(r){ if(r.json&&r.json.rate_limited){ if(window.toast) toast(r.json.error); } else if(window.toast){ toast('Sent to the publisher -- finish in the Social tab'); } contentLoad(); }); }
 function renderMembers(){ var _money=_canSeeMoney(); var q=($('memSearch').value||'').toLowerCase().trim();
   var rows=(DATA.members||[]).filter(function(m){
+    if(_seg==='paying' && m.counts_as!=='paid') return false;
     if(_seg==='trial' && m.plan!=='trial') return false;
     if(_seg==='active' && m.plan!=='active') return false;
     if(_seg==='nocard' && (m.card_on_file || m.plan==='active')) return false;
@@ -1698,9 +1701,10 @@ function renderMembers(){ var _money=_canSeeMoney(); var q=($('memSearch').value
   var body=rows.map(function(m){
     var _mNoCard = !(m.card_on_file) && m.plan!=='active' && m.plan!=='past_due';   // WAVE100: no card on file -> the trial has NOT started (new 'pending' signup OR a legacy cardless 'trial'); a card is required to start a trial
     var _cxAt = Number(m.cancel_at)||0; var _cxing = (_cxAt>Date.now() && (m.plan==='active'||m.plan==='trial')); var _cxDays = _cxing?Math.max(0,Math.ceil((_cxAt-Date.now())/86400000)):0;   // CANCEL-AT: an in-progress cancellation (plan still active/trial, access until cancel_at) vs a finalized 'canceled'
+    var _pr = esc(m.paid_reason||'');
     var plan = m.plan==='canceled' ? '<span class="pill gray">Canceled</span>'
-             : m.comp ? '<span class="pill" style="background:rgba(201,169,98,.14);color:#c9a962;border:1px solid rgba(201,169,98,.35)" title="Comped / internal - not a paying member">Comped</span>'
-             : m.plan==='active' ? '<span class="pill active">Paid</span>'
+             : (m.counts_as==='paid') ? '<span class="pill active" title="'+_pr+'">Paid</span>'
+             : (m.comp || m.counts_as==='comped') ? '<span class="pill" style="background:rgba(201,169,98,.14);color:#c9a962;border:1px solid rgba(201,169,98,.35)" title="'+_pr+'">Comped</span>'
              : m.plan==='past_due' ? '<span class="pill past">Past due</span>'
              : _mNoCard ? '<span class="pill gray">Incomplete</span>'
              : '<span class="pill trial">Trial</span>';
@@ -1711,6 +1715,7 @@ function renderMembers(){ var _money=_canSeeMoney(); var q=($('memSearch').value
     var extra = [];
     if(m.customers!=null) extra.push(nfmt(m.customers)+' customers');
     if(m.bookings!=null) extra.push(nfmt(m.bookings)+' bookings');
+    if(m.plan==='active' && m.counts_as!=='paid' && _pr) extra.push('<span style="color:#e5a54b" title="'+_pr+'">'+_pr+'</span>');   // .12u: surface WHY an active tenant is not counted as paying
     if(m.tos_version){ var _cur=DATA.policyCurrent; extra.push('Terms '+esc(m.tos_version)+((_cur&&m.tos_version!==_cur)?' <span style="color:#e5a54b">(outdated)</span>':'')+(m.tos_accepted_at?(' '+dstr(m.tos_accepted_at)):'')); }
     else { extra.push('<span style="color:#e5a54b">Terms not recorded</span>'); }
     return '<tr class="row">'+
@@ -2001,7 +2006,7 @@ $('scrim').addEventListener('click', function(e){ if(e.target===$('scrim')) clos
 /* ================= AI Command Center ================= */
 var _xI='<svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
 function _mdLite(s){ return esc(s).replace(/\n{2,}/g,'<br><br>').replace(/\n/g,'<br>').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/(Do this first:)/i,'<b style="color:var(--gold2)">$1</b>'); }
-var ATLAS_EXPECT_BUILD='2026.12.12t';
+var ATLAS_EXPECT_BUILD='2026.12.12u';
 function renderBuildBanner(){ var el=$('buildBanner'); if(!el) return; var c=DATA.aiCfg||{}; if(c.build===ATLAS_EXPECT_BUILD){ el.innerHTML=''; return; } if(!c.build){ el.innerHTML='<div style="background:rgba(224,180,80,.12);border:1px solid rgba(224,180,80,.5);border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:13px;color:#d0a53f">Your live worker is <b>out of date</b>. Competitor delete, Deep-read, Generate-brief and the newest features will not work until you paste the latest <b>worker.js</b> into Cloudflare, then reload this page.</div>'; return; } el.innerHTML='<div style="background:rgba(224,180,80,.10);border:1px solid rgba(224,180,80,.4);border-radius:10px;padding:9px 14px;margin-bottom:14px;font-size:12.5px;color:#d0a53f">Live worker build <b>'+esc(c.build)+'</b>; this dashboard expects <b>'+ATLAS_EXPECT_BUILD+'</b>. Paste the latest worker.js to update.</div>'; }
 /* ===== Atlas Counsel: what deserves your attention today ===== */
 function loadCounsel(){ return api('/api/admin/counsel').then(function(r){ if(r.status===404){ DATA.counsel={needsDeploy:true}; } else { DATA.counsel=r.json||{}; } renderCounsel(); }).catch(function(){ var el=$('cxBody'); if(el) el.innerHTML='<div class="mut">Could not reach the platform.</div>'; }); }
