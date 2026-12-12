@@ -653,6 +653,10 @@
       <div class="card-b pad" id="gSelfBody"><div class="mut">Loading&hellip;</div></div>
     </div>
     <div class="card">
+      <div class="card-h"><h2>Conversion feedback</h2><span class="sub">feed paying-tenant signals back to the ad platforms so bidding optimizes to revenue, not clicks</span></div>
+      <div class="card-b pad" id="gFeedBody"><div class="mut">Loading&hellip;</div></div>
+    </div>
+    <div class="card">
       <div class="card-h"><h2>Channels</h2><span class="sub">connect in Phase 2</span></div>
       <div class="card-b pad">
         <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px">
@@ -960,6 +964,7 @@ var _gRange='30d';
 function growthSetRange(r){ _gRange=r||'30d'; growthLoad(); }
 function growthLoad(){
   var kw=$('gKpis'); if(!kw) return;
+  try{ growthFeedbackLoad(); }catch(e){}   // .12l #2: load the offline-conversion feedback card alongside the ledger
   api('/api/admin/mktg/overview?range='+encodeURIComponent(_gRange)).then(function(r){
     if(!(r.status===200&&r.json&&r.json.ok)){
       var msg=(r.status===403)?'Owner login required.':'Marketing backend is not deployed yet (built, not shipped).';
@@ -1030,6 +1035,32 @@ function growthRenderCap(cap){
       '<button class="btn sm" onclick="growthSaveCap()">Save cap</button>'+
     '</div>'+
     '<div class="mut" style="font-size:11px;margin-top:8px">Setting the cap never spends money &mdash; it only bounds what a launched campaign or the optimizer may spend per day. Change it anytime.</div>';
+}
+function growthFeedbackLoad(){
+  var fb=$('gFeedBody'); if(!fb) return;
+  api('/api/admin/mktg/feedback?range='+encodeURIComponent(_gRange)).then(function(r){
+    if(!(r.status===200&&r.json&&r.json.ok)){ fb.innerHTML='<div class="mut">'+(r.status===403?'Owner login required.':'&mdash;')+'</div>'; return; }
+    var d=r.json, m=d.maturation||{}, mt=d.match||{}, p=d.predicted||{}, cn=d.connected||{};
+    var statusHtml=d.live
+      ? '<span class="pill active">Live</span> <span class="mut">pushing value-calibrated conversions to connected platform(s)</span>'
+      : '<span class="pill gray">Dormant</span> <span class="mut">activates when you connect Google Ads or Meta &mdash; click ids are already captured so match rates start high</span>';
+    var chips='Google Ads: <b>'+(cn.google?'connected':'not connected')+'</b> &middot; Meta (IG/FB): <b>'+(cn.meta?'connected':'not connected')+'</b>';
+    var tiles=[
+      {l:'Value fed / conversion',v:centsUSD0(p.ltv_cents),s:'predicted LTV'},
+      {l:'Click-match rate',v:(mt.click_pct!=null?mt.click_pct+'%':'--'),s:nfmt(mt.click_matchable||0)+' of '+nfmt(mt.payers||0)+' payers'},
+      {l:'Trial '+String.fromCharCode(8594)+' paid',v:(m.overall_conv_pct!=null?m.overall_conv_pct+'%':'--'),s:'of '+nfmt(m.signups||0)+' signups'},
+      {l:'Median days to pay',v:(m.median_days!=null?m.median_days+'d':'--'),s:nfmt(m.converters||0)+' converters'}
+    ];
+    var kpis=tiles.map(function(k){return '<div class="kpi"><div class="k-l">'+esc(k.l)+'</div><div class="k-v num">'+k.v+'</div><div class="k-s num">'+esc(k.s)+'</div></div>';}).join('');
+    var cur=(m.curve||[]).map(function(c){return '<span style="margin-right:12px">by '+c.day+'d: <b>'+(c.cum_pct!=null?c.cum_pct+'%':'--')+'</b></span>';}).join('');
+    var pv=(d.preview||[]);
+    var prows=pv.length?pv.map(function(o){return '<tr><td><b>'+esc(o.tenant)+'</b></td><td>'+centsUSD0(o.value_cents)+'</td><td>'+esc(o.match_type)+'</td></tr>';}).join(''):'<tr><td colspan="3" class="mut">No paying conversions in this range yet.</td></tr>';
+    fb.innerHTML=''
+      +'<div style="margin-bottom:10px">'+statusHtml+'<div class="mut" style="font-size:11px;margin-top:4px">'+chips+'</div></div>'
+      +'<div class="kpis" style="margin-bottom:10px">'+kpis+'</div>'
+      +'<div class="mut" style="font-size:11.5px;margin-bottom:10px">Maturation (share of eventual payers paid by day N): '+(cur||'&mdash;')+' &mdash; judge a cohort once it is ~60-70% matured.</div>'
+      +'<div class="gwrap"><table class="groas"><thead><tr><th>Would feed back</th><th>Value</th><th>Match</th></tr></thead><tbody>'+prows+'</tbody></table></div>';
+  }).catch(function(){});
 }
 function growthCapPreview(v){ v=parseInt(v,10)||0; var i=$('gCapInput'); if(i) i.value=v; var cv=$('gCapVal'); if(cv) cv.textContent=centsUSD0(v*100); }
 function growthCapSync(v){ v=parseInt(v,10)||0; var rg=$('gCapRange'); if(rg) rg.value=v; var cv=$('gCapVal'); if(cv) cv.textContent=centsUSD0(v*100); }
@@ -1733,7 +1764,7 @@ $('scrim').addEventListener('click', function(e){ if(e.target===$('scrim')) clos
 /* ================= AI Command Center ================= */
 var _xI='<svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
 function _mdLite(s){ return esc(s).replace(/\n{2,}/g,'<br><br>').replace(/\n/g,'<br>').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/(Do this first:)/i,'<b style="color:var(--gold2)">$1</b>'); }
-var ATLAS_EXPECT_BUILD='2026.12.12k';
+var ATLAS_EXPECT_BUILD='2026.12.12l';
 function renderBuildBanner(){ var el=$('buildBanner'); if(!el) return; var c=DATA.aiCfg||{}; if(c.build===ATLAS_EXPECT_BUILD){ el.innerHTML=''; return; } if(!c.build){ el.innerHTML='<div style="background:rgba(224,180,80,.12);border:1px solid rgba(224,180,80,.5);border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:13px;color:#d0a53f">Your live worker is <b>out of date</b>. Competitor delete, Deep-read, Generate-brief and the newest features will not work until you paste the latest <b>worker.js</b> into Cloudflare, then reload this page.</div>'; return; } el.innerHTML='<div style="background:rgba(224,180,80,.10);border:1px solid rgba(224,180,80,.4);border-radius:10px;padding:9px 14px;margin-bottom:14px;font-size:12.5px;color:#d0a53f">Live worker build <b>'+esc(c.build)+'</b>; this dashboard expects <b>'+ATLAS_EXPECT_BUILD+'</b>. Paste the latest worker.js to update.</div>'; }
 /* ===== Atlas Counsel: what deserves your attention today ===== */
 function loadCounsel(){ return api('/api/admin/counsel').then(function(r){ if(r.status===404){ DATA.counsel={needsDeploy:true}; } else { DATA.counsel=r.json||{}; } renderCounsel(); }).catch(function(){ var el=$('cxBody'); if(el) el.innerHTML='<div class="mut">Could not reach the platform.</div>'; }); }

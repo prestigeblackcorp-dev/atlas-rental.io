@@ -2054,6 +2054,16 @@ const Atlas = (function(){
   // worker can stamp WHERE this tenant came from. First-touch-wins: once stored it is never overwritten (a later direct /
   // internal visit can't steal the credit). A pure-direct first visit stores NOTHING here -> the worker records
   // channel='direct' at signup. No cookie, never auto-sent anywhere, all best-effort (a tracking failure never throws).
+  // .12l #2: read the ad CLICK ids (Google gclid/gbraid/wbraid from the URL; Meta fbclid from the URL + the _fbp/_fbc
+  // pixel cookies) so a trial that converts weeks later can be matched back to the exact click for offline-conversion
+  // feedback. Click ids are case-sensitive; read verbatim. Best-effort, never throws.
+  function _clk(){ var o={}; try{
+      var q; try{ q=new URLSearchParams(location.search); }catch(e){ q=null; }
+      function g(n){ try{ return (q&&q.get(n))||''; }catch(e){ return ''; } }
+      function ck(n){ try{ var m=document.cookie.match(new RegExp('(?:^|; )'+n+'=([^;]*)')); return m?decodeURIComponent(m[1]):''; }catch(e){ return ''; } }
+      var gcl=g('gclid'), gbr=g('gbraid'), wbr=g('wbraid'), fbcl=g('fbclid'), fbp=ck('_fbp'), fbc=ck('_fbc');
+      if(gcl)o.gclid=gcl; if(gbr)o.gbraid=gbr; if(wbr)o.wbraid=wbr; if(fbcl)o.fbclid=fbcl; if(fbp)o.fbp=fbp; if(fbc)o.fbc=fbc;
+    }catch(e){} return o; }
   function _acqCapture(){ try{
       if(localStorage.getItem('atlas_attrib')) return;                              // first-touch already locked in
       var q; try{ q=new URLSearchParams(location.search); }catch(e){ q=null; }
@@ -2061,8 +2071,10 @@ const Atlas = (function(){
       var s=g('utm_source'), m=g('utm_medium'), c=g('utm_campaign');
       var ref=document.referrer||'', extRef=false;
       try{ if(ref){ var rh=ref.replace(/^https?:\/\//i,'').split(/[\/?#]/)[0].toLowerCase(); extRef = !!rh && rh.indexOf(String(location.hostname||'').toLowerCase())<0; } }catch(e){ extRef=!!ref; }
-      if(!s && !m && !c && !extRef) return;                                         // no campaign signal yet -> wait (don't lock in 'direct' prematurely)
+      var clk=_clk(), hasClick=false; try{ hasClick=Object.keys(clk).length>0; }catch(e){}   // a gclid/fbclid IS a paid-click signal -> lock first-touch
+      if(!s && !m && !c && !extRef && !hasClick) return;                            // no campaign signal yet -> wait (don't lock in 'direct' prematurely)
       var a={utm_source:s,utm_medium:m,utm_campaign:c,utm_term:g('utm_term'),utm_content:g('utm_content'),ref:ref,landing:(location.pathname||''),at:Date.now()};
+      try{ for(var k in clk){ a[k]=clk[k]; } }catch(e){}
       try{ localStorage.setItem('atlas_attrib', JSON.stringify(a)); }catch(e){}
     }catch(e){} }
   _acqCapture();
@@ -2073,10 +2085,12 @@ const Atlas = (function(){
   // signed up BEFORE attribution shipped -- never an untracked new signup.
   function _acqForSignup(){ try{
       var hv=''; try{ var he=document.getElementById('authHeard'); if(he) hv=String(he.value||'').slice(0,40); }catch(e){}   // .12k #1: the self-reported "how did you hear about us?" the signer picked (optional); rides along on acq.heard_from
-      var s=_acqStored(); if(s){ if(hv){ try{ s.heard_from=hv; }catch(e){} } return s; }
+      var ck2=_clk();   // .12l: ride the click ids along (merge into stored first-touch if it predates them; add to last-resort)
+      var s=_acqStored(); if(s){ try{ for(var k in ck2){ if(!s[k]) s[k]=ck2[k]; } }catch(e){} if(hv){ try{ s.heard_from=hv; }catch(e){} } return s; }
       var q; try{ q=new URLSearchParams(location.search); }catch(e){ q=null; }
       function g(n){ try{ return (q&&q.get(n))||''; }catch(e){ return ''; } }
       var o={utm_source:g('utm_source'),utm_medium:g('utm_medium'),utm_campaign:g('utm_campaign'),utm_term:g('utm_term'),utm_content:g('utm_content'),ref:(document.referrer||''),landing:(location.pathname||''),at:Date.now()};
+      try{ for(var k2 in ck2){ o[k2]=ck2[k2]; } }catch(e){}
       if(hv) o.heard_from=hv; return o;
     }catch(e){ return null; } }
   // #274: first-party, no-cookie visit ping for the master-dashboard "Website visits" KPI + world map (they only
