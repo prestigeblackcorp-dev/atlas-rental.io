@@ -88,9 +88,9 @@
   /* ---- section tabs ---- */
   .hqtabs{display:flex;gap:6px;overflow-x:auto;padding:0 0 12px;margin-top:2px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
   .hqtabs::-webkit-scrollbar{display:none}
-  .hqtabs button{flex:none;border:1px solid var(--line2);background:var(--surf2);color:var(--mut);font-size:12.5px;font-weight:600;padding:8px 14px;border-radius:9px;white-space:nowrap;transition:color .12s,background .12s}
+  .hqtabs button{flex:none;border:1px solid var(--line2);background:var(--surf2);color:var(--mut);font-size:12.5px;font-weight:600;padding:9px 15px;border-radius:999px;white-space:nowrap;transition:color .12s,background .12s}   /* new look: fully-rounded pill tabs */
   .hqtabs button:hover{color:var(--ink);background:var(--surf3)}
-  .hqtabs button.on{color:#04160e;background:linear-gradient(180deg,var(--em),var(--em2));border-color:transparent}
+  .hqtabs button.on{color:#8ff0c4;background:rgba(49,214,138,.13);border-color:rgba(49,214,138,.42)}   /* new look: active tab = emerald tint pill (was solid fill) */
   .hqsec{display:none}
   .hqsec.on{display:block}
   .hqgroup{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--mut);margin:4px 2px 11px;padding-bottom:7px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px}
@@ -111,15 +111,15 @@
   @keyframes hqflash{0%,100%{box-shadow:0 0 0 0 rgba(49,214,138,0)}22%{box-shadow:0 0 0 2px var(--em)}}
 
   /* ---- KPI grid ---- */
-  .kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin:8px 0 16px}
-  .kpi{background:linear-gradient(180deg,var(--surf2),var(--surf));border:1px solid var(--line);border-radius:var(--r2);padding:14px 15px;box-shadow:var(--sh);position:relative;overflow:hidden;min-width:0}
+  .kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:14px;margin:8px 0 18px}   /* new look: a touch more air between tiles */
+  .kpi{background:linear-gradient(180deg,var(--surf2),var(--surf));border:1px solid var(--line);border-radius:var(--r);padding:16px 17px;box-shadow:var(--sh);position:relative;overflow:hidden;min-width:0}   /* new look: 16px radius + roomier padding */
   .kpi.hero{grid-column:span 2}
   /* the 9 KPIs (1 hero=2 cols + 8x1 col = 10 units) fill exactly 6 cols (hero + 4 singles) then TWO trailing rows
      of 2 tiles each on wide screens; give nth-child(6..9) 3 cols each so BOTH trailing rows stay flush, no gap */
   @media(min-width:1081px){ .kpi:nth-child(6),.kpi:nth-child(7),.kpi:nth-child(8),.kpi:nth-child(9){grid-column:span 3} }
   .kpi .k-l{display:flex;align-items:center;gap:7px;flex-wrap:wrap;row-gap:3px;font-size:11px;text-transform:uppercase;letter-spacing:.7px;color:var(--mut);font-weight:600}
   .kpi .k-v{font-size:26px;font-weight:700;letter-spacing:-.4px;margin-top:8px;line-height:1}
-  .kpi.hero .k-v{font-size:34px}
+  .kpi.hero .k-v{font-size:38px}
   .kpi .k-v.money{color:var(--gold2)}
   .kpi .k-s{font-size:11.5px;color:var(--mut2);margin-top:6px}
   .kpi .k-s b{color:var(--em)}
@@ -133,8 +133,8 @@
   /* ---- cards / grid ---- */
   .grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:14px;align-items:start}
   .grid>*{min-width:0}
-  .card{background:linear-gradient(180deg,var(--surf2),var(--surf));border:1px solid var(--line);border-radius:var(--r2);box-shadow:var(--sh);margin-bottom:14px;overflow:hidden;min-width:0}
-  .card-h{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap;row-gap:6px}
+  .card{background:linear-gradient(180deg,var(--surf2),var(--surf));border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh);margin-bottom:16px;overflow:hidden;min-width:0}   /* new look: 16px radius + more space between cards */
+  .card-h{display:flex;align-items:center;gap:10px;padding:16px 18px;border-bottom:1px solid var(--line);flex-wrap:wrap;row-gap:6px}   /* new look: roomier header */
   .card-h h2{font-size:14px;margin:0;letter-spacing:.2px;white-space:nowrap}
   .card-h .sub{font-size:11.5px;color:var(--mut2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
   .card-h .sp{flex:1}
@@ -1580,7 +1580,7 @@ $('scrim').addEventListener('click', function(e){ if(e.target===$('scrim')) clos
 /* ================= AI Command Center ================= */
 var _xI='<svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
 function _mdLite(s){ return esc(s).replace(/\n{2,}/g,'<br><br>').replace(/\n/g,'<br>').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/(Do this first:)/i,'<b style="color:var(--gold2)">$1</b>'); }
-var ATLAS_EXPECT_BUILD='2026.12.10b';
+var ATLAS_EXPECT_BUILD='2026.12.11a';
 function renderBuildBanner(){ var el=$('buildBanner'); if(!el) return; var c=DATA.aiCfg||{}; if(c.build===ATLAS_EXPECT_BUILD){ el.innerHTML=''; return; } if(!c.build){ el.innerHTML='<div style="background:rgba(224,180,80,.12);border:1px solid rgba(224,180,80,.5);border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:13px;color:#d0a53f">Your live worker is <b>out of date</b>. Competitor delete, Deep-read, Generate-brief and the newest features will not work until you paste the latest <b>worker.js</b> into Cloudflare, then reload this page.</div>'; return; } el.innerHTML='<div style="background:rgba(224,180,80,.10);border:1px solid rgba(224,180,80,.4);border-radius:10px;padding:9px 14px;margin-bottom:14px;font-size:12.5px;color:#d0a53f">Live worker build <b>'+esc(c.build)+'</b>; this dashboard expects <b>'+ATLAS_EXPECT_BUILD+'</b>. Paste the latest worker.js to update.</div>'; }
 /* ===== Atlas Counsel: what deserves your attention today ===== */
 function loadCounsel(){ return api('/api/admin/counsel').then(function(r){ if(r.status===404){ DATA.counsel={needsDeploy:true}; } else { DATA.counsel=r.json||{}; } renderCounsel(); }).catch(function(){ var el=$('cxBody'); if(el) el.innerHTML='<div class="mut">Could not reach the platform.</div>'; }); }
@@ -2519,6 +2519,14 @@ function _entRenderToggles(e,owner){ var el=$('entTogglesBody'); if(!el) return;
   h+=(owner?('<label style="display:flex;align-items:center;gap:7px;font-size:12.5px;margin:2px 0 2px"><input type="checkbox" id="founderToggle" '+(e.founder_program?'checked':'')+' onchange="toggleFounderProgram(this.checked)"> Enable the founding-member program <span class="mut">'+(e.founder_program?'(on)':'(off)')+' &middot; '+nfmt(e.founder_count||0)+'/1000 claimed</span></label>'):('<div class="mut" style="font-size:12.5px;margin:2px 0 2px">Founding-member program: <b>'+(e.founder_program?'on':'off')+'</b> ('+nfmt(e.founder_count||0)+'/1000 claimed, owner only to change)</div>'));
   h+='<div class="desc" style="margin:16px 0 5px"><b>Atlas lead follow-up</b> <span class="mut" style="font-weight:400">- On: visitors who leave their email on atlasrental.io but do not start a trial get a short 2-email follow-up nudging them to start their free trial. Off by default (inert). Email capture + the HQ lead alerts always work regardless.</span></div>';
   h+=(owner?('<label style="display:flex;align-items:center;gap:7px;font-size:12.5px;margin:2px 0 2px"><input type="checkbox" id="leadDripToggle" '+(e.lead_drip_enabled?'checked':'')+' onchange="toggleLeadDrip(this.checked)"> Enable Atlas lead follow-up emails <span class="mut">'+(e.lead_drip_enabled?'(on)':'(off)')+'</span></label>'):('<div class="mut" style="font-size:12.5px;margin:2px 0 2px">Atlas lead follow-up: <b>'+(e.lead_drip_enabled?'on':'off')+'</b> (owner only to change)</div>'));
+  if('atelier_default_new' in e){   /* feature-gate: hide until the live worker returns this config key (new worker not yet deployed) */
+  h+='<div class="desc" style="margin:16px 0 5px"><b>1-of-1 Atelier sites by default</b> <span class="mut" style="font-weight:400">- On: every NEW tenant site is created as a bespoke 1-of-1 Atelier design instead of the standard template. Off by default. Existing tenant sites are never changed either way.</span></div>';
+  h+=(owner?('<label style="display:flex;align-items:center;gap:7px;font-size:12.5px;margin:2px 0 2px"><input type="checkbox" id="atelierDefaultToggle" '+(e.atelier_default_new?'checked':'')+' onchange="toggleAtelierDefault(this.checked)"> Make new sites 1-of-1 Atelier by default <span class="mut">'+(e.atelier_default_new?'(on)':'(off)')+'</span></label>'):('<div class="mut" style="font-size:12.5px;margin:2px 0 2px">Atelier-by-default: <b>'+(e.atelier_default_new?'on':'off')+'</b> (owner only to change)</div>'));
+  }
+  if('geofence_server_enabled' in e){   /* feature-gate: hide until the live worker returns this config key (new worker not yet deployed) */
+  h+='<div class="desc" style="margin:16px 0 5px"><b>Server-side geofencing</b> <span class="mut" style="font-weight:400">- On: the worker checks connected GPS trackers on a schedule and alerts the owner when an asset leaves its geofence, even with the app closed. Master switch only -- each tenant also turns it on per account. Off by default (inert).</span></div>';
+  h+=(owner?('<label style="display:flex;align-items:center;gap:7px;font-size:12.5px;margin:2px 0 2px"><input type="checkbox" id="geofenceServerToggle" '+(e.geofence_server_enabled?'checked':'')+' onchange="toggleGeofenceServer(this.checked)"> Enable server-side geofence alerts platform-wide <span class="mut">'+(e.geofence_server_enabled?'(on)':'(off)')+'</span></label>'):('<div class="mut" style="font-size:12.5px;margin:2px 0 2px">Server-side geofencing: <b>'+(e.geofence_server_enabled?'on':'off')+'</b> (owner only to change)</div>'));
+  }
   if(owner){ h+='<div class="desc" style="margin:16px 0 5px"><b>Sale alerts on this device</b> <span class="mut" style="font-weight:400">- Cha-ching push + breakdown the instant money hits Atlas (new subs, upgrades, packs, trials). The owner email + HQ feed always fire; this adds a lock-screen push to THIS device. Needs the VAPID keys set on the worker first.</span></div>'; h+='<button class="btn" onclick="hqPushSubscribe()" style="font-size:12.5px;padding:7px 12px">Enable sale alerts on this device</button> <span id="hqPushMsg" class="mut" style="font-size:12px;margin-left:8px"></span>'; }
   el.innerHTML=h;
 }
@@ -2547,6 +2555,8 @@ function hqPushSubscribe(){ var m=$('hqPushMsg'); function say(t){ if(m) m.textC
   }).catch(function(){ say('Could not enable push on this device.'); });
 }
 function toggleFounderProgram(on){ if(on && !confirm('Turn ON the founding-member program?\n\nThe next 1,000 new signups become founders: 1 week free + 50% off plans for life + founding-member number/badge + beta-first access, and the landing page shows the offer. You can turn it off anytime; existing founders keep their status.')){ renderEnterprise(); return; } api('/api/admin/config',{method:'POST',body:{founder_program:on}}).then(function(r){ if(r.json&&r.json.enterprise){ DATA.enterprise=r.json.enterprise; renderEnterprise(); toast('Founding-member program '+(on?'enabled':'disabled')); } else { renderEnterprise(); toast('Could not update'); } }); }
+function toggleAtelierDefault(on){ api('/api/admin/config',{method:'POST',body:{atelier_default_new:on}}).then(function(r){ if(r.json&&r.json.enterprise){ DATA.enterprise=r.json.enterprise; renderEnterprise(); toast('Atelier-by-default '+(on?'enabled (new sites only)':'disabled')); } else { renderEnterprise(); toast('Could not update'); } }); }
+function toggleGeofenceServer(on){ if(on && !confirm('Turn ON server-side geofencing platform-wide?\n\nThis arms the worker to check connected GPS trackers on a schedule and alert owners when an asset leaves its geofence (even with the app closed). It stays inert for any tenant who has not also enabled it on their own account. Off by default.')){ renderEnterprise(); return; } api('/api/admin/config',{method:'POST',body:{geofence_server_enabled:on}}).then(function(r){ if(r.json&&r.json.enterprise){ DATA.enterprise=r.json.enterprise; renderEnterprise(); toast('Server-side geofencing '+(on?'enabled':'disabled')); } else { renderEnterprise(); toast('Could not update'); } }); }
 function _entRenderPayGate(e,owner){ var el=$('entPayGateBody'); if(!el) return;
   el.innerHTML=
     '<div class="desc" style="margin:0 0 5px">Once a tenant\'s MAIN subscription is past-due, canceled, or their trial expired, this locks their dashboard until they pay (they can always still sign in, see why, and pay). Off by default.</div>'
