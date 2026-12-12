@@ -711,11 +711,13 @@
   <div class="card">
     <div class="card-h"><h2>Hook library</h2><span class="sub" id="cstHookCount"></span></div>
     <div class="card-b pad">
+      <div id="cstPerf" class="mut" style="font-size:11.5px;margin-bottom:10px"></div>
       <div id="cstHooks"></div>
       <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;align-items:center">
         <select id="cstHookPillar" class="cstsel" aria-label="Hook pillar"></select>
         <input id="cstHookTpl" class="cstsel" placeholder="New hook with {slots}" style="flex:1 1 220px;min-width:0">
         <button class="chip" onclick="contentAddHook()">Add hook</button>
+        <button class="chip" onclick="contentScoreRefresh()" title="Rescore hooks from which posts drove signups">Refresh learning</button>
       </div>
     </div>
   </div>
@@ -1645,18 +1647,28 @@ function _cstRenderQueue(q, publishReady, dailyCap, sentToday){ var w=$('cstQueu
 function _cstRenderHooks(hooks){ var w=$('cstHooks'); if(!w) return; hooks=hooks||[];
   var hc=$('cstHookCount'); if(hc) hc.textContent=hooks.length?(nfmt(hooks.length)+' hooks'):'';
   if(!hooks.length){ w.innerHTML='<div class="mut">No hooks yet.</div>'; return; }
-  w.innerHTML=hooks.map(function(h){ return '<div class="chook"><div class="ctxt"><span class="cpill">'+esc(h.pillar||'')+'</span> '+esc(h.template||'')+
-    ' <span class="mut" style="font-size:10px">('+nfmt(h.uses||0)+' used)</span>'+(h.enabled?'':' <span class="cpill">off</span>')+'</div>'+
+  w.innerHTML=hooks.map(function(h){
+    var wins=Number(h.wins||0), sc=(Math.round((Number(h.score)||0)*100)/100).toFixed(2);
+    var stat=' <span class="mut" style="font-size:10px">('+nfmt(h.uses||0)+' posted'+(wins>0?(' &middot; <b style="color:#30a46c">'+nfmt(wins)+' signup'+(wins===1?'':'s')+'</b>'):'')+' &middot; score '+sc+')</span>';
+    return '<div class="chook"><div class="ctxt"><span class="cpill">'+esc(h.pillar||'')+'</span> '+esc(h.template||'')+stat+(h.enabled?'':' <span class="cpill">off</span>')+'</div>'+
     '<div class="cact"><button class="chip" onclick="contentHookToggle(&quot;'+esc(h.id)+'&quot;,'+(h.enabled?'false':'true')+')">'+(h.enabled?'Disable':'Enable')+'</button>'+
     '<button class="chip" style="color:#e5484d" onclick="contentHookDelete(&quot;'+esc(h.id)+'&quot;)">Delete</button></div></div>'; }).join('');
 }
+function _cstRenderPerf(perf){ var w=$('cstPerf'); if(!w) return; perf=perf||{};
+  var ps=(perf.pillars||[]).filter(function(p){return (p.signups||0)>0;});
+  if(!ps.length){ w.innerHTML='Learning loop active &mdash; hooks rescore from which posts drive signups (none attributed yet).'; return; }
+  var tot=ps.reduce(function(a,p){return a+(p.signups||0);},0);
+  var parts=ps.slice(0,6).map(function(p){ return '<b>'+esc(p.pillar)+'</b> '+nfmt(p.signups||0); }).join(' &middot; ');
+  w.innerHTML='Converting ('+nfmt(tot)+' content signup'+(tot===1?'':'s')+'): '+parts;
+}
+function contentScoreRefresh(){ if(window.toast) toast('Rescoring hooks...'); api('/api/admin/content',{method:'POST',body:{score:1}}).then(function(r){ if(window.toast) toast((r.json&&r.json.ok)?'Learning refreshed':'Could not refresh'); contentLoad(); }); }
 function contentLoad(){ var w=$('cstIdeas'); if(!w) return; w.innerHTML='<div class="mut">Loading&hellip;</div>';
   api('/api/admin/content').then(function(r){
     if(!(r.status===200&&r.json&&r.json.ok)){ var m=(r.status===403)?'Owner login required.':'Content backend not deployed yet (built, not shipped).'; w.innerHTML='<div class="mut">'+m+'</div>'; return; }
     var d=r.json; _CST_AI=!!d.ai_on; _cstFillPillars(d.pillars||[]);
     var bn=$('cstBanner'); if(bn){ bn.innerHTML = d.publish_ready ? '<span class="pill active">Publishing connected</span> Approved posts can be scheduled.' : '<span class="pill gray">Publishing dormant</span> Approved posts wait in the queue &mdash; nothing posts until Meta is connected (App Review + OAuth).'; }
     var st=$('cstStat'); if(st){ var c=d.counts||{}; st.innerHTML=nfmt(c.ideas||0)+' ideas &middot; '+nfmt(c.queued||0)+' queued &middot; '+nfmt(c.posted||0)+' posted'+(d.ai_on?'':' &middot; <span class="mut">AI off (templates)</span>'); }
-    _cstRenderIdeas(d.ideas||[]); _cstRenderQueue(d.queue||[], d.publish_ready, d.daily_cap, d.sent_today); _cstRenderHooks(d.hooks||[]);
+    _cstRenderIdeas(d.ideas||[]); _cstRenderQueue(d.queue||[], d.publish_ready, d.daily_cap, d.sent_today); _cstRenderHooks(d.hooks||[]); _cstRenderPerf(d.perf);
     var v=d.voice||{}; if($('cstTone')) $('cstTone').value=v.tone||''; if($('cstAud')) $('cstAud').value=v.audience||''; if($('cstAvoid')) $('cstAvoid').value=v.avoid||''; if($('cstCta')) $('cstCta').value=v.cta||'';
   });
 }
@@ -1989,7 +2001,7 @@ $('scrim').addEventListener('click', function(e){ if(e.target===$('scrim')) clos
 /* ================= AI Command Center ================= */
 var _xI='<svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
 function _mdLite(s){ return esc(s).replace(/\n{2,}/g,'<br><br>').replace(/\n/g,'<br>').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/(Do this first:)/i,'<b style="color:var(--gold2)">$1</b>'); }
-var ATLAS_EXPECT_BUILD='2026.12.12r';
+var ATLAS_EXPECT_BUILD='2026.12.12s';
 function renderBuildBanner(){ var el=$('buildBanner'); if(!el) return; var c=DATA.aiCfg||{}; if(c.build===ATLAS_EXPECT_BUILD){ el.innerHTML=''; return; } if(!c.build){ el.innerHTML='<div style="background:rgba(224,180,80,.12);border:1px solid rgba(224,180,80,.5);border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:13px;color:#d0a53f">Your live worker is <b>out of date</b>. Competitor delete, Deep-read, Generate-brief and the newest features will not work until you paste the latest <b>worker.js</b> into Cloudflare, then reload this page.</div>'; return; } el.innerHTML='<div style="background:rgba(224,180,80,.10);border:1px solid rgba(224,180,80,.4);border-radius:10px;padding:9px 14px;margin-bottom:14px;font-size:12.5px;color:#d0a53f">Live worker build <b>'+esc(c.build)+'</b>; this dashboard expects <b>'+ATLAS_EXPECT_BUILD+'</b>. Paste the latest worker.js to update.</div>'; }
 /* ===== Atlas Counsel: what deserves your attention today ===== */
 function loadCounsel(){ return api('/api/admin/counsel').then(function(r){ if(r.status===404){ DATA.counsel={needsDeploy:true}; } else { DATA.counsel=r.json||{}; } renderCounsel(); }).catch(function(){ var el=$('cxBody'); if(el) el.innerHTML='<div class="mut">Could not reach the platform.</div>'; }); }
