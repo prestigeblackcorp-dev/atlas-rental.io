@@ -1615,6 +1615,7 @@ body.trk-fs-on .trk-fs-exit{display:grid}
       <div class="field" id="authTokenField" style="display:none"><label>Owner access code</label><input class="input" id="authToken" type="password" placeholder="Owner access code" autocomplete="off" autocapitalize="off" spellcheck="false" onkeydown="if(event.key==='Enter')Atlas.authSubmit()"><div style="font-size:12px;color:var(--muted);margin-top:4px">This email is reserved for the platform owner. Enter your owner access code to continue &mdash; this is not your login password.</div></div>
       <p id="authForgot" style="text-align:right;margin:-6px 0 10px;display:none"><a onclick="Atlas.forgotPassword();return false" style="color:var(--muted);font-size:12.5px;cursor:pointer;text-decoration:underline">Forgot password?</a></p>
       <div class="field" id="authRefField" style="display:none"><label>Referral or affiliate code <span style="color:var(--muted);font-weight:400">&mdash; optional</span></label><input class="input" id="authRef" type="text" placeholder="Enter a code" autocomplete="off" autocapitalize="characters" spellcheck="false" oninput="Atlas._refOnInput&&Atlas._refOnInput(this.value)" onkeydown="if(event.key==='Enter')Atlas.authSubmit()"><div id="authRefBenefit" style="display:none;margin-top:7px;font-size:12.5px;line-height:1.5;color:var(--body);background:var(--brand-050);border:1px solid var(--brand-100);border-radius:9px;padding:9px 11px"></div></div>
+      <div class="field" id="authHeardField"><label>How did you hear about us? <span style="color:var(--muted);font-weight:400">&mdash; optional</span></label><select class="input" id="authHeard"><option value="">Select one&hellip;</option><option value="search_engine">Search engine (Google, Bing)</option><option value="social_media">Social media (Instagram, Facebook, TikTok)</option><option value="youtube">YouTube</option><option value="friend_referral">Friend or colleague</option><option value="ai_assistant">AI assistant (ChatGPT, etc.)</option><option value="blog_article">Blog or article</option><option value="podcast">Podcast</option><option value="event">Event or trade show</option><option value="other">Other</option></select></div>
       <div id="authConsent" style="margin:2px 0 6px"><label class="cfg-check" style="align-items:flex-start;gap:9px;font-size:12px;color:var(--muted);text-align:left"><input type="checkbox" id="authAgree" style="margin-top:2px;flex:none"><span>I agree to the <a href="/terms" target="_blank" rel="noopener" style="color:var(--brand);font-weight:600">Terms</a> &amp; <a href="/privacy" target="_blank" rel="noopener" style="color:var(--brand);font-weight:600">Privacy Policy</a>. My 7-day free trial converts to a paid plan after the trial unless I cancel &mdash; founding members pay $49.50/mo for life (50% off the $99 plan), cancel anytime.</span></label></div>
       <button class="btn btn--primary btn--full btn--lg" id="authBtn" onclick="Atlas.authSubmit()" style="margin-top:6px">Create account</button>
       <div id="ssoBlock" style="display:none;margin-top:14px">
@@ -2071,10 +2072,12 @@ const Atlas = (function(){
   // This way EVERY post-deploy signup gets a non-null acq_channel, so a NULL acq_* in HQ unambiguously means a tenant that
   // signed up BEFORE attribution shipped -- never an untracked new signup.
   function _acqForSignup(){ try{
-      var s=_acqStored(); if(s) return s;
+      var hv=''; try{ var he=document.getElementById('authHeard'); if(he) hv=String(he.value||'').slice(0,40); }catch(e){}   // .12k #1: the self-reported "how did you hear about us?" the signer picked (optional); rides along on acq.heard_from
+      var s=_acqStored(); if(s){ if(hv){ try{ s.heard_from=hv; }catch(e){} } return s; }
       var q; try{ q=new URLSearchParams(location.search); }catch(e){ q=null; }
       function g(n){ try{ return (q&&q.get(n))||''; }catch(e){ return ''; } }
-      return {utm_source:g('utm_source'),utm_medium:g('utm_medium'),utm_campaign:g('utm_campaign'),utm_term:g('utm_term'),utm_content:g('utm_content'),ref:(document.referrer||''),landing:(location.pathname||''),at:Date.now()};
+      var o={utm_source:g('utm_source'),utm_medium:g('utm_medium'),utm_campaign:g('utm_campaign'),utm_term:g('utm_term'),utm_content:g('utm_content'),ref:(document.referrer||''),landing:(location.pathname||''),at:Date.now()};
+      if(hv) o.heard_from=hv; return o;
     }catch(e){ return null; } }
   // #274: first-party, no-cookie visit ping for the master-dashboard "Website visits" KPI + world map (they only
   // ever saw a WORKER-SERVED tenant booking page -- this app is served by GitHub Pages and never hit the worker
@@ -3695,6 +3698,7 @@ const Atlas = (function(){
       var _nfi=document.getElementById('authNameField'); if(_nfi) _nfi.style.display='none';   // WAVE104: no first/last name fields on the invite/join screen
       var _cwi=document.getElementById('authConsent'); if(_cwi) _cwi.style.display='none';
       var _rfi=document.getElementById('authRefField'); if(_rfi) _rfi.style.display='none';   // no referral code on the invite/join screen
+      var _hfi=document.getElementById('authHeardField'); if(_hfi) _hfi.style.display='none';   // .12k: no "how did you hear" on the invite/join screen (they were invited)
       var _fwi=document.getElementById('authForgot'); if(_fwi) _fwi.style.display='none';
       var _pwi=document.getElementById('authPass'); if(_pwi){ _pwi.type='password'; _pwi.setAttribute('autocomplete','new-password'); _pwi.placeholder='At least 8 characters'; }
       var _pei=document.getElementById('authPassEye'); if(_pei) _pei.textContent='Show';
@@ -3711,6 +3715,7 @@ const Atlas = (function(){
       : 'Already have an account? <a onclick="Atlas.goAuth(\'login\')" style="color:var(--brand);font-weight:700;cursor:pointer">Sign in</a>';
     var _cw=document.getElementById('authConsent'); if(_cw) _cw.style.display=login?'none':'block';   // consent shown only when creating an account
     var _rf=document.getElementById('authRefField'); if(_rf) _rf.style.display=login?'none':'';   // referral/partner code only when creating an account
+    var _hf=document.getElementById('authHeardField'); if(_hf) _hf.style.display=login?'none':'';   // .12k: "how did you hear about us?" only when creating an account
     if(!login){ var _ri=document.getElementById('authRef'); var _sc=_refStoredCode(); if(_ri && !_ri.value && _sc){ _ri.value=_sc; } try{ _refRenderPreview((_ri&&_ri.value)||_sc); }catch(e){} }   // prefill from an affiliate link + show the bonus preview
     var _fw=document.getElementById('authForgot'); if(_fw) _fw.style.display=login?'block':'none';   // forgot-password link: only meaningful once an account (and a password) already exists
     var _ag=document.getElementById('authAgree'); if(_ag) _ag.checked=false;
