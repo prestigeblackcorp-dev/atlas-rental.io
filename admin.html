@@ -681,10 +681,10 @@
   <div class="hqgroup">Content Studio</div>
   <style>
     [data-sec="content"] .cstsel{padding:7px 9px;border:1px solid var(--line);border-radius:9px;background:var(--surf2);color:inherit;font-size:12.5px}
-    [data-sec="content"] .cidea{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line)}
+    [data-sec="content"] .cidea{display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--line)}
     [data-sec="content"] .cidea:last-child{border-bottom:none}
-    [data-sec="content"] .cidea .ctxt{flex:1 1 auto;min-width:0}
-    [data-sec="content"] .cidea .cact{display:flex;gap:6px;flex-wrap:wrap;flex:0 0 auto}
+    [data-sec="content"] .cidea .ctxt{flex:1 1 240px;min-width:0}
+    [data-sec="content"] .cidea .cact{display:flex;gap:6px;flex-wrap:wrap;flex:0 0 auto;align-content:flex-start}
     [data-sec="content"] .cpill{font-size:10px;text-transform:uppercase;letter-spacing:.04em;padding:2px 7px;border-radius:999px;border:1px solid var(--line);color:var(--mut2);white-space:nowrap}
     [data-sec="content"] .chook{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-bottom:1px solid var(--line);font-size:12px}
     [data-sec="content"] .chook:last-child{border-bottom:none}
@@ -1605,17 +1605,26 @@ function _cstFillPillars(pillars){ pillars=pillars||[];
   var sel=$('cstPillar'); if(sel){ var o='<option value="">All pillars</option>'; pillars.forEach(function(p){ o+='<option value="'+esc(p.key)+'">'+esc(p.label)+'</option>'; }); sel.innerHTML=o; }
   var hsel=$('cstHookPillar'); if(hsel){ var o2=''; pillars.forEach(function(p){ o2+='<option value="'+esc(p.key)+'">'+esc(p.label)+'</option>'; }); hsel.innerHTML=o2; }
 }
+var _CST_AI=false;
 function _cstRenderIdeas(ideas){ var w=$('cstIdeas'); if(!w) return; ideas=ideas||[];
   if(!ideas.length){ w.innerHTML='<div class="mut">No open ideas. Pick a pillar and click Generate ideas.</div>'; return; }
-  w.innerHTML=ideas.map(function(it){ return '<div class="cidea"><div class="ctxt">'+
-    '<div><span class="cpill">'+esc(it.pillar||'')+'</span> <span class="cpill">'+esc(it.platform||'')+'</span></div>'+
-    '<div style="font-weight:600;margin:5px 0 3px">'+esc(it.title||'')+'</div>'+
-    '<div class="mut" style="font-size:11.5px">'+esc(it.body||'')+'</div></div>'+
-    '<div class="cact">'+
-      '<button class="chip" onclick="contentApprove(&quot;'+esc(it.id)+'&quot;)">Approve</button>'+
-      '<button class="chip" onclick="contentEditIdea(&quot;'+esc(it.id)+'&quot;)">Edit</button>'+
-      '<button class="chip" style="color:#e5484d" onclick="contentReject(&quot;'+esc(it.id)+'&quot;)">Reject</button>'+
-    '</div></div>'; }).join('');
+  w.innerHTML=ideas.map(function(it){
+    var isDraft=(it.status==='draft'); var slop=null, tags='';
+    try{ var f=JSON.parse(it.flags||'{}'); slop=f.slop||null; tags=f.hashtags||''; }catch(e){}
+    var slopBadge = slop ? (' <span class="cpill" style="color:'+(slop.pass?'#3bbd85':'#e2667a')+'" title="'+esc((slop.flags||[]).join('; ')||'clean')+'">slop '+nfmt(slop.score)+(slop.pass?' OK':' check')+'</span>') : '';
+    var draftedPill = isDraft ? ' <span class="cpill" style="color:#3bbd85">drafted</span>' : '';
+    var reel = (isDraft && it.angle) ? ('<div class="mut" style="font-size:11px;margin-top:4px;white-space:pre-wrap">Reel brief: '+esc(String(it.angle).slice(0,320))+'</div>') : '';
+    var tagLine = tags ? ('<div class="mut" style="font-size:11px;margin-top:3px">'+esc(tags)+'</div>') : '';
+    var draftBtn = _CST_AI ? ('<button class="chip" onclick="contentDraft(&quot;'+esc(it.id)+'&quot;)">'+(isDraft?'Redraft':'Draft with AI')+'</button>') : '';
+    return '<div class="cidea"><div class="ctxt">'+
+      '<div><span class="cpill">'+esc(it.pillar||'')+'</span> <span class="cpill">'+esc(it.platform||'')+'</span>'+draftedPill+slopBadge+'</div>'+
+      '<div style="font-weight:600;margin:5px 0 3px">'+esc(it.title||'')+'</div>'+
+      '<div class="mut" style="font-size:11.5px;white-space:pre-wrap">'+esc(it.body||'')+'</div>'+reel+tagLine+'</div>'+
+      '<div class="cact">'+draftBtn+
+        '<button class="chip" onclick="contentApprove(&quot;'+esc(it.id)+'&quot;)">Approve</button>'+
+        '<button class="chip" onclick="contentEditIdea(&quot;'+esc(it.id)+'&quot;)">Edit</button>'+
+        '<button class="chip" style="color:#e5484d" onclick="contentReject(&quot;'+esc(it.id)+'&quot;)">Reject</button>'+
+      '</div></div>'; }).join('');
 }
 function _cstRenderQueue(q, publishReady){ var w=$('cstQueue'); if(!w) return; q=q||[];
   var qc=$('cstQCount'); if(qc) qc.textContent=q.length?(nfmt(q.length)+(publishReady?' ready':' waiting')):'';
@@ -1638,7 +1647,7 @@ function _cstRenderHooks(hooks){ var w=$('cstHooks'); if(!w) return; hooks=hooks
 function contentLoad(){ var w=$('cstIdeas'); if(!w) return; w.innerHTML='<div class="mut">Loading&hellip;</div>';
   api('/api/admin/content').then(function(r){
     if(!(r.status===200&&r.json&&r.json.ok)){ var m=(r.status===403)?'Owner login required.':'Content backend not deployed yet (built, not shipped).'; w.innerHTML='<div class="mut">'+m+'</div>'; return; }
-    var d=r.json; _cstFillPillars(d.pillars||[]);
+    var d=r.json; _CST_AI=!!d.ai_on; _cstFillPillars(d.pillars||[]);
     var bn=$('cstBanner'); if(bn){ bn.innerHTML = d.publish_ready ? '<span class="pill active">Publishing connected</span> Approved posts can be scheduled.' : '<span class="pill gray">Publishing dormant</span> Approved posts wait in the queue &mdash; nothing posts until Meta is connected (App Review + OAuth).'; }
     var st=$('cstStat'); if(st){ var c=d.counts||{}; st.innerHTML=nfmt(c.ideas||0)+' ideas &middot; '+nfmt(c.queued||0)+' queued &middot; '+nfmt(c.posted||0)+' posted'+(d.ai_on?'':' &middot; <span class="mut">AI off (templates)</span>'); }
     _cstRenderIdeas(d.ideas||[]); _cstRenderQueue(d.queue||[], d.publish_ready); _cstRenderHooks(d.hooks||[]);
@@ -1648,6 +1657,7 @@ function contentLoad(){ var w=$('cstIdeas'); if(!w) return; w.innerHTML='<div cl
 function contentGenerate(){ var b={generate:true, count:parseInt(($('cstCount')||{}).value,10)||5, pillar:($('cstPillar')||{}).value||'', platform:($('cstPlatform')||{}).value||'reel'}; api('/api/admin/content',{method:'POST',body:b}).then(function(){ contentLoad(); }); }
 function contentApprove(id){ api('/api/admin/content',{method:'POST',body:{idea:{id:id,action:'approve'}}}).then(function(){ contentLoad(); }); }
 function contentReject(id){ if(!confirm('Reject this idea?')) return; api('/api/admin/content',{method:'POST',body:{idea:{id:id,action:'reject'}}}).then(function(){ contentLoad(); }); }
+function contentDraft(id){ api('/api/admin/content',{method:'POST',body:{draft:{id:id}}}).then(function(r){ if(r.json&&r.json.ai_off){ if(window.toast) toast('HQ AI is off -- fill the brief in by hand, or turn on AI'); } else if(r.json&&r.json.error){ if(window.toast) toast(r.json.error); } contentLoad(); }); }
 function contentEditIdea(id){ var t=prompt('Edit the hook / title:'); if(t==null) return; api('/api/admin/content',{method:'POST',body:{idea:{id:id,action:'edit',title:t}}}).then(function(){ contentLoad(); }); }
 function contentAddHook(){ var p=($('cstHookPillar')||{}).value||'product'; var t=($('cstHookTpl')||{}).value||''; if(!t.trim()) return; api('/api/admin/content',{method:'POST',body:{hook:{add:{pillar:p,template:t}}}}).then(function(){ if($('cstHookTpl')) $('cstHookTpl').value=''; contentLoad(); }); }
 function contentHookToggle(id,on){ api('/api/admin/content',{method:'POST',body:{hook:{toggle:id,on:on}}}).then(function(){ contentLoad(); }); }
@@ -1971,7 +1981,7 @@ $('scrim').addEventListener('click', function(e){ if(e.target===$('scrim')) clos
 /* ================= AI Command Center ================= */
 var _xI='<svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
 function _mdLite(s){ return esc(s).replace(/\n{2,}/g,'<br><br>').replace(/\n/g,'<br>').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/(Do this first:)/i,'<b style="color:var(--gold2)">$1</b>'); }
-var ATLAS_EXPECT_BUILD='2026.12.12p';
+var ATLAS_EXPECT_BUILD='2026.12.12q';
 function renderBuildBanner(){ var el=$('buildBanner'); if(!el) return; var c=DATA.aiCfg||{}; if(c.build===ATLAS_EXPECT_BUILD){ el.innerHTML=''; return; } if(!c.build){ el.innerHTML='<div style="background:rgba(224,180,80,.12);border:1px solid rgba(224,180,80,.5);border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:13px;color:#d0a53f">Your live worker is <b>out of date</b>. Competitor delete, Deep-read, Generate-brief and the newest features will not work until you paste the latest <b>worker.js</b> into Cloudflare, then reload this page.</div>'; return; } el.innerHTML='<div style="background:rgba(224,180,80,.10);border:1px solid rgba(224,180,80,.4);border-radius:10px;padding:9px 14px;margin-bottom:14px;font-size:12.5px;color:#d0a53f">Live worker build <b>'+esc(c.build)+'</b>; this dashboard expects <b>'+ATLAS_EXPECT_BUILD+'</b>. Paste the latest worker.js to update.</div>'; }
 /* ===== Atlas Counsel: what deserves your attention today ===== */
 function loadCounsel(){ return api('/api/admin/counsel').then(function(r){ if(r.status===404){ DATA.counsel={needsDeploy:true}; } else { DATA.counsel=r.json||{}; } renderCounsel(); }).catch(function(){ var el=$('cxBody'); if(el) el.innerHTML='<div class="mut">Could not reach the platform.</div>'; }); }
