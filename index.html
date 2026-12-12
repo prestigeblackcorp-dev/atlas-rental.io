@@ -1448,11 +1448,11 @@ body.trk-fs-on .trk-fs-exit{display:grid}
     <div class="hero__in">
       <div>
         <div id="founderBanner" style="display:none;margin:0 0 4px;background:linear-gradient(90deg,var(--brand),var(--brand-700,#0f4230));color:#fff;border-radius:12px;padding:11px 15px;font-size:13.5px;font-weight:700;box-shadow:0 6px 22px rgba(15,66,48,.22)"></div>
-        <h1>The operating system for the <em>rental economy</em>.</h1>
+        <h1 id="pzHead">The operating system for the <em>rental economy</em>.</h1>
         <div class="hero__pun"><b>AT&#8209;LAS</b> &mdash; as in, <em>at&nbsp;last.</em> Finally a dashboard with no set rules on how <em>your</em> business runs. Customize the app, the portal and your site to fit you &mdash; not the other way around.</div>
-        <p class="hero__sub">Bookings, contracts, payments, a branded customer portal, deep analytics, and the Atlas.io&nbsp;AI assistant &mdash; one dashboard you make your own. If your company rents it out &mdash; cars, homes, construction &amp; equipment, tools, events, boats, anything &mdash; you run it on Atlas. From your first rental to a 300-location operation, it fits.</p>
+        <p class="hero__sub" id="pzSub">Bookings, contracts, payments, a branded customer portal, deep analytics, and the Atlas.io&nbsp;AI assistant &mdash; one dashboard you make your own. If your company rents it out &mdash; cars, homes, construction &amp; equipment, tools, events, boats, anything &mdash; you run it on Atlas. From your first rental to a 300-location operation, it fits.</p>
         <div class="hero__cta">
-          <button class="btn btn--primary btn--lg" onclick="Atlas.goAuth('signup')">Start free 7-day trial
+          <button class="btn btn--primary btn--lg" onclick="Atlas.goAuth('signup')"><span id="pzCta">Start free 7-day trial</span>
             <svg viewBox="0 0 16 16" fill="none"><path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
           <button class="btn btn--outline btn--lg" onclick="Atlas.demoStart()">
             <svg viewBox="0 0 16 16" fill="none"><path d="M2 4.5A1.5 1.5 0 013.5 3h9A1.5 1.5 0 0114 4.5v7A1.5 1.5 0 0112.5 13h-9A1.5 1.5 0 012 11.5v-7z" stroke="currentColor" stroke-width="1.3"/><path d="M6.5 6.2v3.6l3-1.8-3-1.8z" fill="currentColor"/></svg>See the live demo</button>
@@ -2078,6 +2078,23 @@ const Atlas = (function(){
       try{ localStorage.setItem('atlas_attrib', JSON.stringify(a)); }catch(e){}
     }catch(e){} }
   _acqCapture();
+  // .12n #5 LANDING PERSONALIZATION -- client-side, gated, FAIL-SAFE. Reads a landing key (?v= / utm_term / utm_campaign),
+  // asks the worker (read-only) for the owner-authored hero copy, and swaps ONLY the matched slots via textContent (no HTML
+  // injection). Global-off / no key / no match / ANY error -> the page is left byte-identical. Default + organic traffic
+  // never calls it (no key) so they see zero change and zero flash.
+  function _pzApply(){ try{
+      var q; try{ q=new URLSearchParams(location.search); }catch(e){ q=null; }
+      function g(n){ try{ return (q&&q.get(n))||''; }catch(e){ return ''; } }
+      var k=(g('v')||g('utm_term')||g('utm_campaign')||'').toLowerCase().replace(/[^a-z0-9._-]/g,'').slice(0,60);
+      if(!k) return;
+      fetch(ATLAS_API+'/api/mktg/variant?k='+encodeURIComponent(k)).then(function(r){ return r.json(); }).then(function(j){
+        if(!j || !j.ok || j.off || j.nomatch) return;                                  // not on, or no matching enabled variant
+        function set(id,val){ try{ if(val){ var el=document.getElementById(id); if(el) el.textContent=val; } }catch(e){} }
+        set('pzHead', j.headline); set('pzSub', j.subhead); set('pzCta', j.cta);
+        try{ localStorage.setItem('atlas_pz', j.key||k); }catch(e){}                    // remember which variant was shown -> rides the signup payload for CVR
+      }).catch(function(){});
+    }catch(e){} }
+  _pzApply();
   function _acqStored(){ try{ var v=localStorage.getItem('atlas_attrib'); return v?JSON.parse(v):null; }catch(e){ return null; } }
   // At signup: ride the stored first-touch if one exists, else a last-resort "current" record built at the signup moment
   // (document.referrer is still the ORIGINAL external referrer in a SPA, so a direct signup classifies as channel='direct').
@@ -2086,12 +2103,13 @@ const Atlas = (function(){
   function _acqForSignup(){ try{
       var hv=''; try{ var he=document.getElementById('authHeard'); if(he) hv=String(he.value||'').slice(0,40); }catch(e){}   // .12k #1: the self-reported "how did you hear about us?" the signer picked (optional); rides along on acq.heard_from
       var ck2=_clk();   // .12l: ride the click ids along (merge into stored first-touch if it predates them; add to last-resort)
-      var s=_acqStored(); if(s){ try{ for(var k in ck2){ if(!s[k]) s[k]=ck2[k]; } }catch(e){} if(hv){ try{ s.heard_from=hv; }catch(e){} } return s; }
+      var pz=''; try{ pz=localStorage.getItem('atlas_pz')||''; }catch(e){}   // .12n #5: the landing variant this signer was shown -> rides along for per-variant CVR
+      var s=_acqStored(); if(s){ try{ for(var k in ck2){ if(!s[k]) s[k]=ck2[k]; } }catch(e){} if(hv){ try{ s.heard_from=hv; }catch(e){} } if(pz){ try{ s.variant=pz; }catch(e){} } return s; }
       var q; try{ q=new URLSearchParams(location.search); }catch(e){ q=null; }
       function g(n){ try{ return (q&&q.get(n))||''; }catch(e){ return ''; } }
       var o={utm_source:g('utm_source'),utm_medium:g('utm_medium'),utm_campaign:g('utm_campaign'),utm_term:g('utm_term'),utm_content:g('utm_content'),ref:(document.referrer||''),landing:(location.pathname||''),at:Date.now()};
       try{ for(var k2 in ck2){ o[k2]=ck2[k2]; } }catch(e){}
-      if(hv) o.heard_from=hv; return o;
+      if(hv) o.heard_from=hv; if(pz) o.variant=pz; return o;
     }catch(e){ return null; } }
   // #274: first-party, no-cookie visit ping for the master-dashboard "Website visits" KPI + world map (they only
   // ever saw a WORKER-SERVED tenant booking page -- this app is served by GitHub Pages and never hit the worker

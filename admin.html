@@ -661,6 +661,10 @@
       <div class="card-b pad" id="gRulesBody"><div class="mut">Loading&hellip;</div></div>
     </div>
     <div class="card">
+      <div class="card-h"><h2>Landing personalization</h2><span class="sub">swap the hero per ad angle or vertical for paid traffic &mdash; default traffic always sees the standard page</span></div>
+      <div class="card-b pad" id="gPzBody"><div class="mut">Loading&hellip;</div></div>
+    </div>
+    <div class="card">
       <div class="card-h"><h2>Channels</h2><span class="sub">connect in Phase 2</span></div>
       <div class="card-b pad">
         <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px">
@@ -970,6 +974,7 @@ function growthLoad(){
   var kw=$('gKpis'); if(!kw) return;
   try{ growthFeedbackLoad(); }catch(e){}   // .12l #2: load the offline-conversion feedback card alongside the ledger
   try{ growthRulesLoad(); }catch(e){}   // .12m #4: load the automation/guardrails card (autonomy posture + rules + breakers + approval queue)
+  try{ growthPzLoad(); }catch(e){}   // .12n #5: load the landing-personalization card (hero variants + global on/off + per-variant CVR)
   api('/api/admin/mktg/overview?range='+encodeURIComponent(_gRange)).then(function(r){
     if(!(r.status===200&&r.json&&r.json.ok)){
       var msg=(r.status===403)?'Owner login required.':'Marketing backend is not deployed yet (built, not shipped).';
@@ -1112,6 +1117,46 @@ function growthSavePosture(){ var c=$('gCpaInput'), s=$('gStepInput');
   var cc=(c&&c.value!=='')?Math.max(0,parseInt(c.value,10)||0)*100:0;
   var sp=(s&&s.value!=='')?Math.min(100,Math.max(1,parseInt(s.value,10)||20)):20;
   api('/api/admin/mktg/rules',{method:'POST',body:{posture:{cpa_ceiling_cents:cc,max_daily_step_pct:sp}}}).then(function(){ growthRulesLoad(); }); }
+var _pzIn='padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--surf2);color:var(--ink);font-size:12.5px';
+function growthPzLoad(){
+  var pb=$('gPzBody'); if(!pb) return;
+  api('/api/admin/mktg/variants').then(function(r){
+    if(!(r.status===200&&r.json&&r.json.ok)){ pb.innerHTML='<div class="mut">'+(r.status===403?'Owner login required.':'&mdash;')+'</div>'; return; }
+    var d=r.json, vs=d.variants||[], on=!!d.enabled;
+    var toggle='<button class="pill '+(on?'active':'gray')+'" onclick="growthPzToggle('+(on?0:1)+')" style="cursor:pointer">'+(on?'Personalization ON':'Personalization OFF')+'</button>';
+    try{ window.__pzVars={}; vs.forEach(function(v){ window.__pzVars[v.vkey]=v; }); }catch(e){}
+    var rows=vs.length? vs.map(function(v){
+      var vsp=(v.view_signup_pct!=null?v.view_signup_pct+'%':'--'), sap=(v.signup_active_pct!=null?v.signup_active_pct+'%':'--');
+      return '<div style="display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid var(--line)">'+
+        '<button class="pill '+(v.enabled?'active':'gray')+'" onclick="growthPzVarToggle(\''+esc(v.vkey)+'\','+(v.enabled?0:1)+')" style="cursor:pointer;flex:0 0 auto">'+(v.enabled?'On':'Off')+'</button>'+
+        '<div style="flex:1 1 auto;min-width:0"><b>?v='+esc(v.vkey)+'</b>'+(v.label?' <span class="mut">'+esc(v.label)+'</span>':'')+
+          '<div class="mut" style="font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(v.headline||'(hero headline unchanged)')+'</div>'+
+          '<div class="mut" style="font-size:11px">'+nfmt(v.views||0)+' views &middot; '+nfmt(v.signups||0)+' signups ('+vsp+') &middot; '+nfmt(v.active||0)+' active ('+sap+')</div>'+
+        '</div>'+
+        '<span style="flex:0 0 auto;display:flex;gap:6px;align-self:center"><button class="btn sm" onclick="growthPzEdit(\''+esc(v.vkey)+'\')">Edit</button><button class="btn sm" onclick="growthPzDelete(\''+esc(v.vkey)+'\')">Del</button></span>'+
+        '</div>'; }).join('')
+      : '<div class="mut">No variants yet. Add one below, then point that campaign at atlasrental.io/?v=&lt;key&gt;.</div>';
+    pb.innerHTML=''
+      +'<div style="margin-bottom:8px">'+toggle+' <span class="mut" style="font-size:11px">&mdash; off keeps every visitor on the standard page (reversible instantly)</span></div>'
+      +'<div>'+rows+'</div>'
+      +'<div style="margin:16px 0 6px"><b>Add / edit a variant</b></div>'
+      +'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px">'
+        +'<input id="pzfKey" placeholder="landing key (e.g. boats)" style="'+_pzIn+'">'
+        +'<input id="pzfLabel" placeholder="label (optional)" style="'+_pzIn+'">'
+        +'</div>'
+      +'<input id="pzfHead" placeholder="hero headline (blank = keep default)" style="'+_pzIn+';width:100%;margin-top:8px;box-sizing:border-box">'
+      +'<input id="pzfSub" placeholder="hero subhead (optional)" style="'+_pzIn+';width:100%;margin-top:8px;box-sizing:border-box">'
+      +'<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px"><input id="pzfCta" placeholder="button text (optional)" style="'+_pzIn+'"><button class="btn sm" onclick="growthPzSave()">Save variant</button><span id="pzSaveMsg" class="mut" style="font-size:11px"></span></div>'
+      +'<div class="mut" style="font-size:11px;margin-top:10px">'+esc(d.note||'')+'</div>';
+  }).catch(function(){});
+}
+function growthPzToggle(on){ api('/api/admin/mktg/variants',{method:'POST',body:{personalize:!!on}}).then(function(){ growthPzLoad(); }); }
+function growthPzVarToggle(k,on){ api('/api/admin/mktg/variants',{method:'POST',body:{toggle:k,on:!!on}}).then(function(){ growthPzLoad(); }); }
+function growthPzDelete(k){ if(!confirm('Delete variant "'+k+'"? Visitors with ?v='+k+' will then see the standard page.')) return; api('/api/admin/mktg/variants',{method:'POST',body:{delete:k}}).then(function(){ growthPzLoad(); }); }
+function growthPzEdit(k){ try{ var v=(window.__pzVars||{})[k]||{}; $('pzfKey').value=v.vkey||k; $('pzfLabel').value=v.label||''; $('pzfHead').value=v.headline||''; $('pzfSub').value=v.subhead||''; $('pzfCta').value=v.cta||''; $('pzfKey').focus(); }catch(e){} }
+function growthPzSave(){ var kf=$('pzfKey'); var k=(kf&&kf.value||'').trim(); var m=$('pzSaveMsg'); if(!k){ if(m) m.textContent='A landing key is required.'; return; }
+  var body={save:{vkey:k,label:($('pzfLabel')&&$('pzfLabel').value)||'',headline:($('pzfHead')&&$('pzfHead').value)||'',subhead:($('pzfSub')&&$('pzfSub').value)||'',cta:($('pzfCta')&&$('pzfCta').value)||'',enabled:true}};
+  api('/api/admin/mktg/variants',{method:'POST',body:body}).then(function(r){ var ok=(r.status===200&&r.json&&r.json.ok); if(m) m.textContent=ok?'Saved.':((r.json&&r.json.error)||'Save failed.'); if(ok){ try{ $('pzfKey').value='';$('pzfLabel').value='';$('pzfHead').value='';$('pzfSub').value='';$('pzfCta').value=''; }catch(e){} growthPzLoad(); } }); }
 function growthCapPreview(v){ v=parseInt(v,10)||0; var i=$('gCapInput'); if(i) i.value=v; var cv=$('gCapVal'); if(cv) cv.textContent=centsUSD0(v*100); }
 function growthCapSync(v){ v=parseInt(v,10)||0; var rg=$('gCapRange'); if(rg) rg.value=v; var cv=$('gCapVal'); if(cv) cv.textContent=centsUSD0(v*100); }
 function growthSaveCap(){ var i=$('gCapInput'); var dollars=parseInt((i&&i.value)||'0',10)||0;
@@ -1814,7 +1859,7 @@ $('scrim').addEventListener('click', function(e){ if(e.target===$('scrim')) clos
 /* ================= AI Command Center ================= */
 var _xI='<svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
 function _mdLite(s){ return esc(s).replace(/\n{2,}/g,'<br><br>').replace(/\n/g,'<br>').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/(Do this first:)/i,'<b style="color:var(--gold2)">$1</b>'); }
-var ATLAS_EXPECT_BUILD='2026.12.12m';
+var ATLAS_EXPECT_BUILD='2026.12.12n';
 function renderBuildBanner(){ var el=$('buildBanner'); if(!el) return; var c=DATA.aiCfg||{}; if(c.build===ATLAS_EXPECT_BUILD){ el.innerHTML=''; return; } if(!c.build){ el.innerHTML='<div style="background:rgba(224,180,80,.12);border:1px solid rgba(224,180,80,.5);border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:13px;color:#d0a53f">Your live worker is <b>out of date</b>. Competitor delete, Deep-read, Generate-brief and the newest features will not work until you paste the latest <b>worker.js</b> into Cloudflare, then reload this page.</div>'; return; } el.innerHTML='<div style="background:rgba(224,180,80,.10);border:1px solid rgba(224,180,80,.4);border-radius:10px;padding:9px 14px;margin-bottom:14px;font-size:12.5px;color:#d0a53f">Live worker build <b>'+esc(c.build)+'</b>; this dashboard expects <b>'+ATLAS_EXPECT_BUILD+'</b>. Paste the latest worker.js to update.</div>'; }
 /* ===== Atlas Counsel: what deserves your attention today ===== */
 function loadCounsel(){ return api('/api/admin/counsel').then(function(r){ if(r.status===404){ DATA.counsel={needsDeploy:true}; } else { DATA.counsel=r.json||{}; } renderCounsel(); }).catch(function(){ var el=$('cxBody'); if(el) el.innerHTML='<div class="mut">Could not reach the platform.</div>'; }); }
