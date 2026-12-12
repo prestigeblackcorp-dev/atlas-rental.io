@@ -1626,15 +1626,21 @@ function _cstRenderIdeas(ideas){ var w=$('cstIdeas'); if(!w) return; ideas=ideas
         '<button class="chip" style="color:#e5484d" onclick="contentReject(&quot;'+esc(it.id)+'&quot;)">Reject</button>'+
       '</div></div>'; }).join('');
 }
-function _cstRenderQueue(q, publishReady){ var w=$('cstQueue'); if(!w) return; q=q||[];
-  var qc=$('cstQCount'); if(qc) qc.textContent=q.length?(nfmt(q.length)+(publishReady?' ready':' waiting')):'';
+function _cstRenderQueue(q, publishReady, dailyCap, sentToday){ var w=$('cstQueue'); if(!w) return; q=q||[];
+  var qc=$('cstQCount'); if(qc) qc.textContent=(q.length?(nfmt(q.length)+' queued'):'')+(dailyCap?(' -- '+nfmt(sentToday||0)+'/'+nfmt(dailyCap)+' sent today'):'');
   if(!q.length){ w.innerHTML='<div class="mut">Nothing approved yet. Approve an idea to queue it.</div>'; return; }
-  w.innerHTML=q.map(function(it){ return '<div class="cidea"><div class="ctxt">'+
+  w.innerHTML=q.map(function(it){
+    var sched=(Number(it.scheduled_at)>0)?('<div class="mut" style="font-size:10.5px">Scheduled: '+esc(dstr(it.scheduled_at))+'</div>'):'';
+    return '<div class="cidea"><div class="ctxt">'+
     '<div><span class="cpill">'+esc(it.platform||'')+'</span> <span class="cpill">'+esc(it.status||'')+'</span></div>'+
     '<div style="margin:5px 0;white-space:pre-wrap;font-size:12px">'+esc((it.caption||'').slice(0,400))+'</div>'+
     (it.media_spec?('<div class="mut" style="font-size:11px">Reel brief: '+esc(String(it.media_spec).slice(0,240))+'</div>'):'')+
-    (it.utm?('<div class="mut" style="font-size:10.5px">'+esc(it.utm)+'</div>'):'')+
-    '</div><div class="cact"><button class="chip" style="color:#e5484d" onclick="contentQueueDelete(&quot;'+esc(it.id)+'&quot;)">Remove</button></div></div>'; }).join('');
+    (it.utm?('<div class="mut" style="font-size:10.5px">'+esc(it.utm)+'</div>'):'')+ sched +
+    '<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;align-items:center"><input type="datetime-local" id="csch_'+esc(it.id)+'" class="cstsel" style="font-size:11px" aria-label="Schedule time"><button class="chip" onclick="contentQueueSchedule(&quot;'+esc(it.id)+'&quot;)">Schedule</button></div>'+
+    '</div><div class="cact">'+
+      '<button class="chip" onclick="contentQueuePublish(&quot;'+esc(it.id)+'&quot;)">Send to publisher</button>'+
+      '<button class="chip" style="color:#e5484d" onclick="contentQueueDelete(&quot;'+esc(it.id)+'&quot;)">Remove</button>'+
+    '</div></div>'; }).join('');
 }
 function _cstRenderHooks(hooks){ var w=$('cstHooks'); if(!w) return; hooks=hooks||[];
   var hc=$('cstHookCount'); if(hc) hc.textContent=hooks.length?(nfmt(hooks.length)+' hooks'):'';
@@ -1650,7 +1656,7 @@ function contentLoad(){ var w=$('cstIdeas'); if(!w) return; w.innerHTML='<div cl
     var d=r.json; _CST_AI=!!d.ai_on; _cstFillPillars(d.pillars||[]);
     var bn=$('cstBanner'); if(bn){ bn.innerHTML = d.publish_ready ? '<span class="pill active">Publishing connected</span> Approved posts can be scheduled.' : '<span class="pill gray">Publishing dormant</span> Approved posts wait in the queue &mdash; nothing posts until Meta is connected (App Review + OAuth).'; }
     var st=$('cstStat'); if(st){ var c=d.counts||{}; st.innerHTML=nfmt(c.ideas||0)+' ideas &middot; '+nfmt(c.queued||0)+' queued &middot; '+nfmt(c.posted||0)+' posted'+(d.ai_on?'':' &middot; <span class="mut">AI off (templates)</span>'); }
-    _cstRenderIdeas(d.ideas||[]); _cstRenderQueue(d.queue||[], d.publish_ready); _cstRenderHooks(d.hooks||[]);
+    _cstRenderIdeas(d.ideas||[]); _cstRenderQueue(d.queue||[], d.publish_ready, d.daily_cap, d.sent_today); _cstRenderHooks(d.hooks||[]);
     var v=d.voice||{}; if($('cstTone')) $('cstTone').value=v.tone||''; if($('cstAud')) $('cstAud').value=v.audience||''; if($('cstAvoid')) $('cstAvoid').value=v.avoid||''; if($('cstCta')) $('cstCta').value=v.cta||'';
   });
 }
@@ -1664,6 +1670,8 @@ function contentHookToggle(id,on){ api('/api/admin/content',{method:'POST',body:
 function contentHookDelete(id){ if(!confirm('Delete this hook?')) return; api('/api/admin/content',{method:'POST',body:{hook:{delete:id}}}).then(function(){ contentLoad(); }); }
 function contentSaveVoice(){ var b={voice:{tone:($('cstTone')||{}).value||'',audience:($('cstAud')||{}).value||'',avoid:($('cstAvoid')||{}).value||'',cta:($('cstCta')||{}).value||''}}; api('/api/admin/content',{method:'POST',body:b}).then(function(){ toast&&toast('Brand voice saved'); contentLoad(); }); }
 function contentQueueDelete(id){ if(!confirm('Remove this from the queue?')) return; api('/api/admin/content',{method:'POST',body:{queue:{id:id,action:'delete'}}}).then(function(){ contentLoad(); }); }
+function contentQueueSchedule(id){ var el=$('csch_'+id); var v=(el&&el.value)?el.value:''; if(!v){ if(window.toast) toast('Pick a date and time first'); return; } var ts=new Date(v).getTime(); if(!ts||isNaN(ts)){ if(window.toast) toast('Could not read that time'); return; } api('/api/admin/content',{method:'POST',body:{queue:{id:id,action:'schedule',scheduled_at:ts}}}).then(function(){ contentLoad(); }); }
+function contentQueuePublish(id){ if(!confirm('Send this to the publisher queue?\n\nIt will NOT post yet -- attach the rendered reel and approve it in the Social tab to publish (or get a manual-assist package until that platform is connected).')) return; api('/api/admin/content',{method:'POST',body:{queue:{id:id,action:'publish'}}}).then(function(r){ if(r.json&&r.json.rate_limited){ if(window.toast) toast(r.json.error); } else if(window.toast){ toast('Sent to the publisher -- finish in the Social tab'); } contentLoad(); }); }
 function renderMembers(){ var _money=_canSeeMoney(); var q=($('memSearch').value||'').toLowerCase().trim();
   var rows=(DATA.members||[]).filter(function(m){
     if(_seg==='trial' && m.plan!=='trial') return false;
@@ -1981,7 +1989,7 @@ $('scrim').addEventListener('click', function(e){ if(e.target===$('scrim')) clos
 /* ================= AI Command Center ================= */
 var _xI='<svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
 function _mdLite(s){ return esc(s).replace(/\n{2,}/g,'<br><br>').replace(/\n/g,'<br>').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/(Do this first:)/i,'<b style="color:var(--gold2)">$1</b>'); }
-var ATLAS_EXPECT_BUILD='2026.12.12q';
+var ATLAS_EXPECT_BUILD='2026.12.12r';
 function renderBuildBanner(){ var el=$('buildBanner'); if(!el) return; var c=DATA.aiCfg||{}; if(c.build===ATLAS_EXPECT_BUILD){ el.innerHTML=''; return; } if(!c.build){ el.innerHTML='<div style="background:rgba(224,180,80,.12);border:1px solid rgba(224,180,80,.5);border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:13px;color:#d0a53f">Your live worker is <b>out of date</b>. Competitor delete, Deep-read, Generate-brief and the newest features will not work until you paste the latest <b>worker.js</b> into Cloudflare, then reload this page.</div>'; return; } el.innerHTML='<div style="background:rgba(224,180,80,.10);border:1px solid rgba(224,180,80,.4);border-radius:10px;padding:9px 14px;margin-bottom:14px;font-size:12.5px;color:#d0a53f">Live worker build <b>'+esc(c.build)+'</b>; this dashboard expects <b>'+ATLAS_EXPECT_BUILD+'</b>. Paste the latest worker.js to update.</div>'; }
 /* ===== Atlas Counsel: what deserves your attention today ===== */
 function loadCounsel(){ return api('/api/admin/counsel').then(function(r){ if(r.status===404){ DATA.counsel={needsDeploy:true}; } else { DATA.counsel=r.json||{}; } renderCounsel(); }).catch(function(){ var el=$('cxBody'); if(el) el.innerHTML='<div class="mut">Could not reach the platform.</div>'; }); }
