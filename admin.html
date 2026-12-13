@@ -515,16 +515,22 @@
     <div class="card-h"><h2>Post composer &amp; approval queue</h2><span class="sub" id="pqSub"></span><div class="sp"></div><button class="btn ghost sm" onclick="pqLoad()">Refresh</button></div>
     <div class="card-b pad">
       <div class="desc" style="margin:0 0 8px">Compose once, approve, post everywhere <span class="mut" style="font-weight:400">-- nothing publishes until you approve it. A connected platform auto-publishes once its app is approved; every other one gives you a copy-caption + open-composer shortcut.</span></div>
-      <textarea id="pqCaption" class="inp" rows="4" style="width:100%;resize:vertical" placeholder="Caption / post text..."></textarea>
+      <textarea id="pqCaption" class="inp" rows="4" style="width:100%;resize:vertical" placeholder="Caption / post text..." oninput="pqPreview()"></textarea>
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;align-items:center">
         <input id="pqAngle" class="inp" style="flex:1;min-width:220px" placeholder="AI angle/topic (optional) -- e.g. double-booking, white-label, pricing">
         <button class="btn sm" id="pqGenBtn" onclick="pqGenerate()">Generate with AI (Claude + GPT)</button>
         <span id="pqGenMsg" class="mut" style="font-size:12px"></span>
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">
-        <input id="pqMedia" class="inp" style="flex:1;min-width:220px" placeholder="Media URL (optional) -- link to the Reel/image to post">
+        <input id="pqMedia" class="inp" style="flex:1;min-width:220px" placeholder="Media URL -- paste one, or upload below" oninput="pqPreview()">
         <input id="pqCta" class="inp" style="width:160px" placeholder="CTA keyword (e.g. ATLAS)">
       </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;align-items:center">
+        <input id="pqFile" type="file" accept="image/*,video/*" style="display:none" onchange="pqUpload(this)">
+        <button class="btn sm" id="pqUpBtn" onclick="var f=$('pqFile'); if(f){f.value='';f.click();}">Upload image / video</button>
+        <span id="pqUpMsg" class="mut" style="font-size:12px"></span>
+      </div>
+      <div id="pqPreview" style="margin-top:10px"></div>
       <div id="pqPlats" style="display:flex;flex-wrap:wrap;gap:7px 16px;margin-top:10px"></div>
       <div style="display:flex;align-items:center;gap:10px;margin-top:10px">
         <button class="btn gold sm" onclick="pqQueue()">Queue for approval</button>
@@ -2030,7 +2036,7 @@ $('scrim').addEventListener('click', function(e){ if(e.target===$('scrim')) clos
 /* ================= AI Command Center ================= */
 var _xI='<svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
 function _mdLite(s){ return esc(s).replace(/\n{2,}/g,'<br><br>').replace(/\n/g,'<br>').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/(Do this first:)/i,'<b style="color:var(--gold2)">$1</b>'); }
-var ATLAS_EXPECT_BUILD='2026.12.12zb';
+var ATLAS_EXPECT_BUILD='2026.12.12zc';
 function renderBuildBanner(){ var el=$('buildBanner'); if(!el) return; var c=DATA.aiCfg||{}; if(c.build===ATLAS_EXPECT_BUILD){ el.innerHTML=''; return; } if(!c.build){ el.innerHTML='<div style="background:rgba(224,180,80,.12);border:1px solid rgba(224,180,80,.5);border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:13px;color:#d0a53f">Your live worker is <b>out of date</b>. Competitor delete, Deep-read, Generate-brief and the newest features will not work until you paste the latest <b>worker.js</b> into Cloudflare, then reload this page.</div>'; return; } el.innerHTML='<div style="background:rgba(224,180,80,.10);border:1px solid rgba(224,180,80,.4);border-radius:10px;padding:9px 14px;margin-bottom:14px;font-size:12.5px;color:#d0a53f">Live worker build <b>'+esc(c.build)+'</b>; this dashboard expects <b>'+ATLAS_EXPECT_BUILD+'</b>. Paste the latest worker.js to update.</div>'; }
 /* ===== Intelligence: money leaks, gaps & plain-English conclusions (/api/admin/intelligence) ===== */
 function intelHeadLoad(){ var el=$('intelHead'); if(!el) return; return api('/api/admin/intelligence').then(function(r){ if(!(r.status===200&&r.json&&r.json.ok)){ el.style.display='none'; return; } var d=r.json; var mr=d.money_at_risk||{}; var risk=mr.total_cents||0; var top=(d.conclusions&&d.conclusions[0])||''; el.style.display='block'; el.innerHTML='<div class="cx-brief" style="display:flex;align-items:center;gap:13px;cursor:pointer;margin-bottom:0" onclick="setSection(\'analytics\')" title="Open Intelligence"><div class="num" style="flex:none;font-weight:800;font-size:16px;color:'+(risk>0?'var(--bad)':'var(--good)')+'">'+centsUSD0(risk)+'<span class="mut" style="font-size:11px;font-weight:400"> /mo at risk</span></div><div style="flex:1;min-width:0;font-size:12.5px;color:var(--mut);line-height:1.45">'+esc(top)+'</div><div class="chip" style="flex:none">Intelligence &rarr;</div></div>'; }).catch(function(){ el.style.display='none'; }); }
@@ -2826,11 +2832,25 @@ var _pqAssist={};
 function pqRenderPlats(){ var el=$('pqPlats'); if(!el) return; var P=DATA.socialPlatforms||{};
   el.innerHTML='<span class="mut" style="font-size:11px;width:100%">Post to:</span>'+PQ_PLATS.map(function(p){ var st=P[p[0]], auto=(st&&st.connected)?' <span class="mut" style="font-size:10px">auto</span>':''; var def=(['instagram','tiktok','youtube'].indexOf(p[0])>=0)?' checked':''; return '<label style="display:flex;align-items:center;gap:5px;font-size:12.5px;cursor:pointer"><input type="checkbox" class="pqck" value="'+p[0]+'"'+def+'>'+esc(p[1])+auto+'</label>'; }).join(''); }
 function pqTargets(){ var out=[], cks=document.querySelectorAll('.pqck'); for(var i=0;i<cks.length;i++){ if(cks[i].checked) out.push(cks[i].value); } return out; }
+var pqMediaType='';
+function pqIsVideo(url,ct){ if(ct) return ct.indexOf('video')===0; return /\.(mp4|webm|mov|m4v|ogg)(\?|#|$)/i.test(url||''); }
+function pqPreview(){ var el=$('pqPreview'); if(!el) return; var url=(($('pqMedia')||{}).value||'').trim(), cap=(($('pqCaption')||{}).value||'').trim();
+  if(!url&&!cap){ el.innerHTML=''; return; }
+  var m=''; if(url){ m=pqIsVideo(url,pqMediaType)?('<video src="'+esc(url)+'" controls playsinline style="max-width:240px;max-height:380px;border-radius:10px;background:#000"></video>'):('<img src="'+esc(url)+'" alt="" style="max-width:240px;max-height:380px;border-radius:10px" onerror="this.style.opacity=.3">'); }
+  el.innerHTML='<div class="mut" style="font-size:11px;margin-bottom:6px">Preview -- check it before you post</div><div style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start">'+(m?('<div>'+m+'</div>'):'')+'<div style="flex:1;min-width:200px;white-space:pre-wrap;font-size:13px;line-height:1.5">'+(cap?esc(cap):'<span class="mut">No caption yet</span>')+'</div></div>'; }
+function pqUpload(inp){ var f=inp&&inp.files&&inp.files[0]; if(!f) return; var btn=$('pqUpBtn'), msg=$('pqUpMsg');
+  if(f.size>30*1024*1024){ if(msg) msg.textContent='Too large (max 30MB).'; return; }
+  var nm=(f.name||'media').replace(/[^a-zA-Z0-9._-]/g,'').slice(-40)||'media';
+  if(btn) btn.disabled=true; if(msg) msg.textContent='Uploading '+nm+'...';
+  fetch(ATLAS_API+'/api/admin/social/upload',{method:'POST',headers:{'Content-Type':f.type||'application/octet-stream','X-Admin-Token':_tok,'X-Filename':nm},credentials:'same-origin',body:f})
+    .then(function(r){ return r.json().catch(function(){return {};}); })
+    .then(function(j){ if(btn) btn.disabled=false; if(j&&j.ok&&j.url){ pqMediaType=j.ct||''; if($('pqMedia')) $('pqMedia').value=j.url; if(msg) msg.textContent='Uploaded ('+(j.kind||'file')+')'; pqPreview(); } else { if(msg) msg.textContent=(j&&j.message)||'Upload failed.'; } })
+    .catch(function(e){ if(btn) btn.disabled=false; if(msg) msg.textContent='Upload failed -- try again.'; }); }
 function pqGenerate(){ var btn=$('pqGenBtn'), msg=$('pqGenMsg'); var angle=(($('pqAngle')||{}).value||'').trim(); var tg=pqTargets(); var plat=(tg&&tg.length)?tg[0]:'instagram'; var kw=(($('pqCta')||{}).value||'').trim();
   if(btn) btn.disabled=true; if(msg) msg.textContent='Claude + GPT drafting, then merging...';
   var done=function(t){ if(btn) btn.disabled=false; if(msg) msg.textContent=t||''; };
   api('/api/admin/social/ai-compose',{method:'POST',body:{angle:angle,platform:plat,cta_keyword:kw}}).then(function(r){ var j=(r&&r.json)||{};
-    if(j&&j.ok&&j.caption){ if($('pqCaption')) $('pqCaption').value=j.caption; done(j.synthesized?('Merged from '+((j.models||[]).join(' + '))):('Drafted by '+(((j.models||[])[0])||'AI'))); }
+    if(j&&j.ok&&j.caption){ if($('pqCaption')) $('pqCaption').value=j.caption; pqPreview(); done(j.synthesized?('Merged from '+((j.models||[]).join(' + '))):('Drafted by '+(((j.models||[])[0])||'AI'))); }
     else done((j&&j.message)||'Could not generate -- check the AI keys in the AI tab.');
   }).catch(function(e){ done('Generate failed -- try again.'); });
 }
@@ -2839,7 +2859,7 @@ function pqQueue(){ var cap=(($('pqCaption')||{}).value||'').trim(), media=(($('
   if(!tg.length){ $('pqMsg').textContent='Pick at least one platform.'; return; }
   $('pqMsg').textContent='Queuing...';
   api('/api/admin/social/posts',{method:'POST',body:{caption:cap,media_url:media,cta_keyword:cta,targets:tg}}).then(function(r){ var j=r.json||{};
-    if(j.ok){ $('pqCaption').value=''; $('pqMedia').value=''; $('pqCta').value=''; $('pqMsg').textContent=''; toast('Queued for approval'); pqLoad(); }
+    if(j.ok){ $('pqCaption').value=''; $('pqMedia').value=''; $('pqCta').value=''; $('pqMsg').textContent=''; pqMediaType=''; pqPreview(); toast('Queued for approval'); pqLoad(); }
     else { $('pqMsg').textContent=(j.error)||'Could not queue.'; } }); }
 function _pqPill(st){ var c={pending:'#e0b33a',approved:'#3fb57f',posted:'#3fb57f',rejected:'#8791a0'}[st]||'#8791a0'; return '<span style="font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:'+c+'">'+esc(st)+'</span>'; }
 function pqLoad(){ var el=$('pqList'); if(!el) return; api('/api/admin/social/posts').then(function(r){ var j=r.json||{};
@@ -2852,10 +2872,11 @@ function pqRow(p){ var st=p.status||'pending', tg=(p.targets||[]).join(', ');
   var acts=''; if(st==='pending'){ acts='<button class="btn gold sm" onclick="pqApprove(\''+p.id+'\')">Approve</button> <button class="chip" onclick="pqReject(\''+p.id+'\')">Reject</button>'; }
   else if(st==='approved'){ acts='<button class="chip" onclick="pqAssistShow(\''+p.id+'\')">Assist</button> <button class="chip" onclick="pqMarkPosted(\''+p.id+'\')">Mark posted</button>'; }
   acts+=' <button class="chip" onclick="pqDelete(\''+p.id+'\')">Delete</button>';
-  var media=p.media_url?(' &middot; <a href="'+esc(p.media_url)+'" target="_blank" rel="noopener">media</a>'):'';
+  var media=p.media_url?(' &middot; <a href="'+esc(p.media_url)+'" target="_blank" rel="noopener">open</a>'):'';
+  var mprev=p.media_url?('<div style="margin:4px 0">'+(pqIsVideo(p.media_url,'')?('<video src="'+esc(p.media_url)+'" controls playsinline style="max-width:180px;max-height:280px;border-radius:8px;background:#000"></video>'):('<img src="'+esc(p.media_url)+'" alt="" style="max-width:180px;max-height:280px;border-radius:8px" onerror="this.style.display=\'none\'">'))+'</div>'):'';
   return '<div style="border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px">'
     +'<div style="display:flex;align-items:center;gap:8px"><div class="sp"></div>'+_pqPill(st)+'</div>'
-    +'<div style="font-size:13px;margin:4px 0;white-space:pre-wrap">'+esc((p.caption||'').slice(0,400))+'</div>'
+    +'<div style="font-size:13px;margin:4px 0;white-space:pre-wrap">'+esc((p.caption||'').slice(0,400))+'</div>'+mprev
     +'<div class="mut" style="font-size:11px">'+esc(tg)+(p.cta_keyword?(' &middot; CTA '+esc(p.cta_keyword)):'')+media+'</div>'
     +'<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;align-items:center">'+acts+'</div>'
     +'<div id="assist_'+p.id+'"></div></div>'; }
