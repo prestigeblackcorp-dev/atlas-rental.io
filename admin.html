@@ -516,6 +516,11 @@
     <div class="card-b pad">
       <div class="desc" style="margin:0 0 8px">Compose once, approve, post everywhere <span class="mut" style="font-weight:400">-- nothing publishes until you approve it. A connected platform auto-publishes once its app is approved; every other one gives you a copy-caption + open-composer shortcut.</span></div>
       <textarea id="pqCaption" class="inp" rows="4" style="width:100%;resize:vertical" placeholder="Caption / post text..."></textarea>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;align-items:center">
+        <input id="pqAngle" class="inp" style="flex:1;min-width:220px" placeholder="AI angle/topic (optional) -- e.g. double-booking, white-label, pricing">
+        <button class="btn sm" id="pqGenBtn" onclick="pqGenerate()">Generate with AI (Claude + GPT)</button>
+        <span id="pqGenMsg" class="mut" style="font-size:12px"></span>
+      </div>
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">
         <input id="pqMedia" class="inp" style="flex:1;min-width:220px" placeholder="Media URL (optional) -- link to the Reel/image to post">
         <input id="pqCta" class="inp" style="width:160px" placeholder="CTA keyword (e.g. ATLAS)">
@@ -2025,7 +2030,7 @@ $('scrim').addEventListener('click', function(e){ if(e.target===$('scrim')) clos
 /* ================= AI Command Center ================= */
 var _xI='<svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
 function _mdLite(s){ return esc(s).replace(/\n{2,}/g,'<br><br>').replace(/\n/g,'<br>').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/(Do this first:)/i,'<b style="color:var(--gold2)">$1</b>'); }
-var ATLAS_EXPECT_BUILD='2026.12.12za';
+var ATLAS_EXPECT_BUILD='2026.12.12zb';
 function renderBuildBanner(){ var el=$('buildBanner'); if(!el) return; var c=DATA.aiCfg||{}; if(c.build===ATLAS_EXPECT_BUILD){ el.innerHTML=''; return; } if(!c.build){ el.innerHTML='<div style="background:rgba(224,180,80,.12);border:1px solid rgba(224,180,80,.5);border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:13px;color:#d0a53f">Your live worker is <b>out of date</b>. Competitor delete, Deep-read, Generate-brief and the newest features will not work until you paste the latest <b>worker.js</b> into Cloudflare, then reload this page.</div>'; return; } el.innerHTML='<div style="background:rgba(224,180,80,.10);border:1px solid rgba(224,180,80,.4);border-radius:10px;padding:9px 14px;margin-bottom:14px;font-size:12.5px;color:#d0a53f">Live worker build <b>'+esc(c.build)+'</b>; this dashboard expects <b>'+ATLAS_EXPECT_BUILD+'</b>. Paste the latest worker.js to update.</div>'; }
 /* ===== Intelligence: money leaks, gaps & plain-English conclusions (/api/admin/intelligence) ===== */
 function intelHeadLoad(){ var el=$('intelHead'); if(!el) return; return api('/api/admin/intelligence').then(function(r){ if(!(r.status===200&&r.json&&r.json.ok)){ el.style.display='none'; return; } var d=r.json; var mr=d.money_at_risk||{}; var risk=mr.total_cents||0; var top=(d.conclusions&&d.conclusions[0])||''; el.style.display='block'; el.innerHTML='<div class="cx-brief" style="display:flex;align-items:center;gap:13px;cursor:pointer;margin-bottom:0" onclick="setSection(\'analytics\')" title="Open Intelligence"><div class="num" style="flex:none;font-weight:800;font-size:16px;color:'+(risk>0?'var(--bad)':'var(--good)')+'">'+centsUSD0(risk)+'<span class="mut" style="font-size:11px;font-weight:400"> /mo at risk</span></div><div style="flex:1;min-width:0;font-size:12.5px;color:var(--mut);line-height:1.45">'+esc(top)+'</div><div class="chip" style="flex:none">Intelligence &rarr;</div></div>'; }).catch(function(){ el.style.display='none'; }); }
@@ -2821,6 +2826,14 @@ var _pqAssist={};
 function pqRenderPlats(){ var el=$('pqPlats'); if(!el) return; var P=DATA.socialPlatforms||{};
   el.innerHTML='<span class="mut" style="font-size:11px;width:100%">Post to:</span>'+PQ_PLATS.map(function(p){ var st=P[p[0]], auto=(st&&st.connected)?' <span class="mut" style="font-size:10px">auto</span>':''; var def=(['instagram','tiktok','youtube'].indexOf(p[0])>=0)?' checked':''; return '<label style="display:flex;align-items:center;gap:5px;font-size:12.5px;cursor:pointer"><input type="checkbox" class="pqck" value="'+p[0]+'"'+def+'>'+esc(p[1])+auto+'</label>'; }).join(''); }
 function pqTargets(){ var out=[], cks=document.querySelectorAll('.pqck'); for(var i=0;i<cks.length;i++){ if(cks[i].checked) out.push(cks[i].value); } return out; }
+function pqGenerate(){ var btn=$('pqGenBtn'), msg=$('pqGenMsg'); var angle=(($('pqAngle')||{}).value||'').trim(); var tg=pqTargets(); var plat=(tg&&tg.length)?tg[0]:'instagram'; var kw=(($('pqCta')||{}).value||'').trim();
+  if(btn) btn.disabled=true; if(msg) msg.textContent='Claude + GPT drafting, then merging...';
+  var done=function(t){ if(btn) btn.disabled=false; if(msg) msg.textContent=t||''; };
+  api('/api/admin/social/ai-compose',{method:'POST',body:{angle:angle,platform:plat,cta_keyword:kw}}).then(function(r){ var j=(r&&r.json)||{};
+    if(j&&j.ok&&j.caption){ if($('pqCaption')) $('pqCaption').value=j.caption; done(j.synthesized?('Merged from '+((j.models||[]).join(' + '))):('Drafted by '+(((j.models||[])[0])||'AI'))); }
+    else done((j&&j.message)||'Could not generate -- check the AI keys in the AI tab.');
+  }).catch(function(e){ done('Generate failed -- try again.'); });
+}
 function pqQueue(){ var cap=(($('pqCaption')||{}).value||'').trim(), media=(($('pqMedia')||{}).value||'').trim(), cta=(($('pqCta')||{}).value||'').trim(), tg=pqTargets();
   if(!cap&&!media){ $('pqMsg').textContent='Add a caption or media first.'; return; }
   if(!tg.length){ $('pqMsg').textContent='Pick at least one platform.'; return; }
