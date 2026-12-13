@@ -539,6 +539,14 @@
       <div id="pqList" style="margin-top:14px"></div>
     </div>
   </div>
+  <!-- WINNER TRACKING (Phase 3): data-rich per-post / per-platform breakdown + winner scoring -> boost + Google campaign feed. Owner-only; reads only. -->
+  <div class="card" id="pqMxCard">
+    <div class="card-h"><h2>Post performance &amp; winners</h2><span class="sub" id="pqMxSub"></span><div class="sp"></div><button class="btn ghost sm" id="pqMxBtn" onclick="pqMetricsRefresh()">Refresh metrics</button></div>
+    <div class="card-b pad">
+      <div class="mut" style="font-size:12px;margin-bottom:10px">Per-post, per-platform breakdown. Trial-starts &amp; leads attribute live from your signups; views / reach / likes / comments / shares / saves / clicks fill in from Meta once insights are connected. Top performers are flagged to <b>boost</b> or feed the <b>Google campaigns</b>.</div>
+      <div id="pqMxList"></div>
+    </div>
+  </div>
   </section>
 
   <section class="hqsec" data-sec="support">
@@ -1053,7 +1061,7 @@ function setSection(name){ if(HQ_SECTIONS.indexOf(name)<0) name='overview';
   try{ if(window._hqA11yPass) window._hqA11yPass(); }catch(e){}
   try{ if(name==='affiliates' && typeof affLoad==='function') affLoad(); }catch(e){}
   try{ var _am=document.getElementById('adminMain'); if(_am) _am.classList.toggle('secflex', name==='marketing'); }catch(e){}
-  try{ if(name==='marketing'){ if(typeof growthLoad==='function') growthLoad(); if(typeof contentLoad==='function') contentLoad(); if(typeof pqLoad==='function') pqLoad(); if(typeof metaHealthLoad==='function') metaHealthLoad(); if(typeof gadsConnectLoad==='function') gadsConnectLoad(); } }catch(e){}
+  try{ if(name==='marketing'){ if(typeof growthLoad==='function') growthLoad(); if(typeof contentLoad==='function') contentLoad(); if(typeof pqLoad==='function') pqLoad(); if(typeof pqMetricsLoad==='function') pqMetricsLoad(); if(typeof metaHealthLoad==='function') metaHealthLoad(); if(typeof gadsConnectLoad==='function') gadsConnectLoad(); } }catch(e){}
   try{ if(name==='analytics' && typeof intelLoad==='function') intelLoad(); }catch(e){}
 }
 /* ===== GROWTH / MARKETING COMMAND CENTER (owner-only; Phase 1 = measure) ===== */
@@ -2036,7 +2044,7 @@ $('scrim').addEventListener('click', function(e){ if(e.target===$('scrim')) clos
 /* ================= AI Command Center ================= */
 var _xI='<svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
 function _mdLite(s){ return esc(s).replace(/\n{2,}/g,'<br><br>').replace(/\n/g,'<br>').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/(Do this first:)/i,'<b style="color:var(--gold2)">$1</b>'); }
-var ATLAS_EXPECT_BUILD='2026.12.12zc';
+var ATLAS_EXPECT_BUILD='2026.12.12zd';
 function renderBuildBanner(){ var el=$('buildBanner'); if(!el) return; var c=DATA.aiCfg||{}; if(c.build===ATLAS_EXPECT_BUILD){ el.innerHTML=''; return; } if(!c.build){ el.innerHTML='<div style="background:rgba(224,180,80,.12);border:1px solid rgba(224,180,80,.5);border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:13px;color:#d0a53f">Your live worker is <b>out of date</b>. Competitor delete, Deep-read, Generate-brief and the newest features will not work until you paste the latest <b>worker.js</b> into Cloudflare, then reload this page.</div>'; return; } el.innerHTML='<div style="background:rgba(224,180,80,.10);border:1px solid rgba(224,180,80,.4);border-radius:10px;padding:9px 14px;margin-bottom:14px;font-size:12.5px;color:#d0a53f">Live worker build <b>'+esc(c.build)+'</b>; this dashboard expects <b>'+ATLAS_EXPECT_BUILD+'</b>. Paste the latest worker.js to update.</div>'; }
 /* ===== Intelligence: money leaks, gaps & plain-English conclusions (/api/admin/intelligence) ===== */
 function intelHeadLoad(){ var el=$('intelHead'); if(!el) return; return api('/api/admin/intelligence').then(function(r){ if(!(r.status===200&&r.json&&r.json.ok)){ el.style.display='none'; return; } var d=r.json; var mr=d.money_at_risk||{}; var risk=mr.total_cents||0; var top=(d.conclusions&&d.conclusions[0])||''; el.style.display='block'; el.innerHTML='<div class="cx-brief" style="display:flex;align-items:center;gap:13px;cursor:pointer;margin-bottom:0" onclick="setSection(\'analytics\')" title="Open Intelligence"><div class="num" style="flex:none;font-weight:800;font-size:16px;color:'+(risk>0?'var(--bad)':'var(--good)')+'">'+centsUSD0(risk)+'<span class="mut" style="font-size:11px;font-weight:400"> /mo at risk</span></div><div style="flex:1;min-width:0;font-size:12.5px;color:var(--mut);line-height:1.45">'+esc(top)+'</div><div class="chip" style="flex:none">Intelligence &rarr;</div></div>'; }).catch(function(){ el.style.display='none'; }); }
@@ -2862,6 +2870,43 @@ function pqQueue(){ var cap=(($('pqCaption')||{}).value||'').trim(), media=(($('
     if(j.ok){ $('pqCaption').value=''; $('pqMedia').value=''; $('pqCta').value=''; $('pqMsg').textContent=''; pqMediaType=''; pqPreview(); toast('Queued for approval'); pqLoad(); }
     else { $('pqMsg').textContent=(j.error)||'Could not queue.'; } }); }
 function _pqPill(st){ var c={pending:'#e0b33a',approved:'#3fb57f',posted:'#3fb57f',rejected:'#8791a0'}[st]||'#8791a0'; return '<span style="font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:'+c+'">'+esc(st)+'</span>'; }
+var _pqMx={winners:[]};
+function _pqN(v){ v=+v||0; return v>=1000?((v/1000).toFixed(v>=10000?0:1).replace(/\.0$/,'')+'k'):String(v); }
+function pqMxCell(v){ return '<td style="text-align:right;padding:6px 8px;font-variant-numeric:tabular-nums">'+_pqN(v)+'</td>'; }
+function pqMetricsLoad(){ var el=$('pqMxList'); if(!el) return; api('/api/admin/social/metrics').then(function(r){ var j=r.json||{};
+  if(r.status===403){ el.innerHTML='<div class="mut">Owner-only.</div>'; return; }
+  if(!j.ok){ el.innerHTML='<div class="mut">No performance data yet -- needs the latest worker.</div>'; return; }
+  _pqMx.winners=j.winners||[]; var posts=j.posts||[]; var sub=$('pqMxSub'); if(sub) sub.textContent=posts.length?(posts.length+' posts tracked'):'';
+  if(!posts.length){ el.innerHTML='<div class="mut">No posted content yet. Approve a post, then Refresh metrics.</div>'; return; }
+  var cols=['Views','Reach','Likes','Comments','Shares','Saves','Clicks','Leads','Trials','Score'];
+  var head='<tr style="color:var(--mut);font-size:11px"><th style="text-align:left;padding:6px 8px">Post</th>'+cols.map(function(c){ return '<th style="text-align:right;padding:6px 8px">'+c+'</th>'; }).join('')+'<th style="text-align:center;padding:6px 8px">Winner &amp; actions</th></tr>';
+  el.innerHTML='<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12.5px;white-space:nowrap">'+head+posts.map(pqMxRow).join('')+'</table></div>';
+}).catch(function(e){ el.innerHTML='<div class="mut">Could not load performance.</div>'; }); }
+function pqMxRow(p){ var e=p.eng||{}, c=p.conv||{}, win=_pqMx.winners.indexOf(p.id)>=0;
+  var cap=esc((p.caption||'(no caption)').slice(0,70));
+  var badge=win?'<span style="font-size:9px;font-weight:800;letter-spacing:.04em;color:#e0b33a;border:1px solid #e0b33a;border-radius:999px;padding:1px 7px;margin-right:6px">WINNER</span>':'';
+  var needs=p.needs?'<div class="mut" style="font-size:10px">connect Meta insights for views/likes</div>':'';
+  var boost=p.boosted?('<button class="chip" style="color:#3fb57f" onclick="pqBoost(\''+p.id+'\',1)">Boosting</button>'):('<button class="chip" onclick="pqBoost(\''+p.id+'\',0)">Boost</button>');
+  var goog=p.in_google?('<button class="chip" style="color:#3fb57f" onclick="pqGoogle(\''+p.id+'\',1)">In Google</button>'):('<button class="chip" onclick="pqGoogle(\''+p.id+'\',0)">+ Google</button>');
+  var expand='<button class="chip" data-id="'+p.id+'" onclick="pqMxExpand(this)">By platform</button>';
+  return '<tr style="border-top:1px solid var(--line)">'
+    +'<td style="text-align:left;padding:6px 8px;max-width:240px;white-space:normal"><div>'+badge+cap+'</div><div class="mut" style="font-size:10px">'+esc((p.targets||[]).join(', '))+'</div>'+needs+'</td>'
+    +pqMxCell(e.views)+pqMxCell(e.reach)+pqMxCell(e.likes)+pqMxCell(e.comments)+pqMxCell(e.shares)+pqMxCell(e.saves)+pqMxCell(e.clicks)
+    +pqMxCell(c.leads)+'<td style="text-align:right;padding:6px 8px;font-weight:700;color:#3fb57f">'+_pqN(c.trial_starts)+'</td>'
+    +'<td style="text-align:right;padding:6px 8px;font-weight:700">'+_pqN(p.score)+'</td>'
+    +'<td style="text-align:center;padding:6px 8px">'+expand+' '+boost+' '+goog+'</td></tr>'
+    +'<tr class="pqmxsub" data-for="'+p.id+'" style="display:none"><td colspan="12" style="padding:0 8px 10px">'+pqMxByPlat(p)+'</td></tr>'; }
+function pqMxByPlat(p){ var bp=p.byPlatform||{}, ks=Object.keys(bp); if(!ks.length) return '<div class="mut" style="font-size:11px">No per-platform insights yet -- Refresh metrics once Meta insights are connected.</div>';
+  var rows=ks.map(function(k){ var m=bp[k]||{}; if(m.needs) return '<tr><td style="padding:3px 8px;text-transform:capitalize">'+esc(k)+'</td><td colspan="7" class="mut" style="font-size:11px">insights not connected</td></tr>';
+    return '<tr><td style="padding:3px 8px;text-transform:capitalize">'+esc(k)+'</td>'+pqMxCell(m.views)+pqMxCell(m.reach)+pqMxCell(m.likes)+pqMxCell(m.comments)+pqMxCell(m.shares)+pqMxCell(m.saves)+pqMxCell(m.clicks)+'</tr>'; }).join('');
+  return '<table style="width:100%;border-collapse:collapse;font-size:11.5px"><tr class="mut"><th style="text-align:left;padding:3px 8px">Platform</th><th style="text-align:right;padding:3px 8px">Views</th><th style="text-align:right;padding:3px 8px">Reach</th><th style="text-align:right;padding:3px 8px">Likes</th><th style="text-align:right;padding:3px 8px">Comments</th><th style="text-align:right;padding:3px 8px">Shares</th><th style="text-align:right;padding:3px 8px">Saves</th><th style="text-align:right;padding:3px 8px">Clicks</th></tr>'+rows+'</table>'; }
+function pqMxExpand(btn){ var id=btn.getAttribute('data-id'); var tr=document.querySelector('tr.pqmxsub[data-for="'+id+'"]'); if(tr) tr.style.display=(tr.style.display==='none'?'':'none'); }
+function pqMetricsRefresh(){ var b=$('pqMxBtn'), s=$('pqMxSub'); if(b) b.disabled=true; if(s) s.textContent='Pulling insights...';
+  api('/api/admin/social/metrics/refresh',{method:'POST',body:{}}).then(function(r){ var j=r.json||{}; if(b) b.disabled=false;
+    if(j.ok){ toast('Refreshed '+(j.refreshed||0)+' posts'); if(j.needs_insights&&!j.page_connected&&s){ s.textContent='Reconnect Meta with insights to fill views/likes'; } pqMetricsLoad(); }
+    else toast('Refresh needs the latest worker'); }).catch(function(e){ if(b) b.disabled=false; toast('Refresh failed'); }); }
+function pqBoost(id,on){ api('/api/admin/social/boost',{method:'POST',body:{id:id,off:on?1:0}}).then(function(r){ var j=r.json||{}; if(j.ok){ toast(j.note||'Updated'); pqMetricsLoad(); } else toast('Could not update'); }); }
+function pqGoogle(id,on){ api('/api/admin/social/google-feed',{method:'POST',body:{id:id,off:on?1:0}}).then(function(r){ var j=r.json||{}; if(j.ok){ toast(j.note||'Updated'); pqMetricsLoad(); } else toast('Could not update'); }); }
 function pqLoad(){ var el=$('pqList'); if(!el) return; api('/api/admin/social/posts').then(function(r){ var j=r.json||{};
   if(r.status===403){ el.innerHTML='<div class="mut">The post queue is owner-only.</div>'; var s0=$('pqSub'); if(s0) s0.textContent=''; return; }
   if(!j.ok){ el.innerHTML='<div class="mut">No queue yet -- needs the latest worker. Paste worker.js into Cloudflare, then reload.</div>'; return; }
