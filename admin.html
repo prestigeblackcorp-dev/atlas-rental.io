@@ -315,7 +315,7 @@
     <button data-sec="marketing" onclick="setSection('marketing')">Marketing</button>
     <button data-sec="members" onclick="setSection('members')">Members</button>
     <button data-sec="affiliates" onclick="setSection('affiliates')">Affiliates</button>
-    <button data-sec="analytics" onclick="setSection('analytics')">Analytics</button>
+    <button data-sec="analytics" onclick="setSection('analytics')">Intelligence</button>
     <button data-sec="support" onclick="setSection('support')">Support</button>
     <button data-sec="ai" onclick="setSection('ai')">AI</button>
     <button data-sec="security" onclick="setSection('security')">Security</button>
@@ -329,6 +329,8 @@
   <!-- KPI ROW -->
   <div id="buildBanner"></div>
   <section class="hqsec" data-sec="overview">
+  <!-- INTELLIGENCE HEADLINE: one-line money-at-risk + top conclusion, links into the Intelligence tab -->
+  <div id="intelHead" style="margin-bottom:10px"></div>
   <div class="kpis" id="kpis"></div>
   <!-- AFFILIATE PROGRAM KPIs: affiliate-program totals on the overview (owner/analyst only); data from /api/admin/affiliate/overview, click a tile to jump to the full Affiliate section -->
   <div id="affKpiWrap" style="display:none;margin-top:8px">
@@ -550,6 +552,15 @@
       <div class="seg" id="inboxSeg"><button class="on" data-s="new" onclick="setInboxSeg(this)">New</button><button data-s="replied" onclick="setInboxSeg(this)">Replied</button><button data-s="all" onclick="setInboxSeg(this)">All</button></div>
     </div>
     <div id="inboxList"><div class="mut" style="padding:10px 12px">Loading&hellip;</div></div>
+  </div>
+  </section>
+
+  <section class="hqsec" data-sec="analytics">
+  <!-- INTELLIGENCE: money leaks, gaps & plain-English conclusions drawn from LIVE data (/api/admin/intelligence). READ-ONLY. -->
+  <div class="hqgroup">Intelligence &mdash; money leaks, gaps &amp; conclusions</div>
+  <div class="card">
+    <div class="card-h"><h2>Money at risk</h2><span class="sub" id="intelSub"></span><div class="sp"></div><button class="chip" onclick="intelLoad(true)">Refresh</button></div>
+    <div class="card-b pad" id="intelBody"><div class="mut">Loading&hellip;</div></div>
   </div>
   </section>
 
@@ -1031,6 +1042,7 @@ function setSection(name){ if(HQ_SECTIONS.indexOf(name)<0) name='overview';
   try{ if(name==='affiliates' && typeof affLoad==='function') affLoad(); }catch(e){}
   try{ var _am=document.getElementById('adminMain'); if(_am) _am.classList.toggle('secflex', name==='marketing'); }catch(e){}
   try{ if(name==='marketing'){ if(typeof growthLoad==='function') growthLoad(); if(typeof contentLoad==='function') contentLoad(); if(typeof pqLoad==='function') pqLoad(); if(typeof metaHealthLoad==='function') metaHealthLoad(); } }catch(e){}
+  try{ if(name==='analytics' && typeof intelLoad==='function') intelLoad(); }catch(e){}
 }
 /* ===== GROWTH / MARKETING COMMAND CENTER (owner-only; Phase 1 = measure) ===== */
 var _gRange='30d';
@@ -1259,7 +1271,7 @@ var _HQ_FIND_EXTRA=[
   {label:'Run a full test subscription', sec:'revenue', sel:'#entPayBody', card:'Payments', aliases:'test sub charge payment readiness'},
   {label:'Register a REAL test domain', sec:'settings', sel:'#entRegBody', card:'Domain registrar', aliases:'dynadot buy domain test'}
 ];
-function _secLabel(s){ return ({overview:'Overview',system:'System',revenue:'Revenue',marketing:'Marketing',members:'Members',affiliates:'Affiliates',analytics:'Analytics',support:'Support',ai:'AI',security:'Security',settings:'Settings',control:'Take Control'})[s]||s; }
+function _secLabel(s){ return ({overview:'Overview',system:'System',revenue:'Revenue',marketing:'Marketing',members:'Members',affiliates:'Affiliates',analytics:'Intelligence',support:'Support',ai:'AI',security:'Security',settings:'Settings',control:'Take Control'})[s]||s; }
 function hqBuildIndex(){ var idx=[]; var secs=document.querySelectorAll('.hqsec');
   for(var i=0;i<secs.length;i++){ var sec=secs[i].getAttribute('data-sec'); var cards=secs[i].querySelectorAll('.card');
     for(var j=0;j<cards.length;j++){ var c=cards[j]; var h=c.querySelector('.card-h h2'); var title=h?(h.textContent||'').trim():'';
@@ -1308,12 +1320,13 @@ function enter(overview){ $('gate').style.display='none'; $('app').style.display
   initSections();
   loadHealth();
   loadCounsel();
+  intelHeadLoad();
   loadSecurity();
   loadDefense();
   loadAlerts();
   loadErrors();
   if(_timer) clearInterval(_timer);
-  _timer=setInterval(function(){ var _ae=document.activeElement; if(_ae && /^(INPUT|TEXTAREA|SELECT)$/.test(_ae.tagName) && _ae.type!=='checkbox' && _ae.type!=='radio'){ return; }   /* don't auto-refresh/re-render while the owner is typing in a field -- it was wiping in-progress forms (e.g. add-staffer) every 15s */ loadAll(true); loadHealth(); loadCounsel(); loadSecurity(); loadDefense(); loadAlerts(); loadErrors(); }, REFRESH_MS);
+  _timer=setInterval(function(){ var _ae=document.activeElement; if(_ae && /^(INPUT|TEXTAREA|SELECT)$/.test(_ae.tagName) && _ae.type!=='checkbox' && _ae.type!=='radio'){ return; }   /* don't auto-refresh/re-render while the owner is typing in a field -- it was wiping in-progress forms (e.g. add-staffer) every 15s */ loadAll(true); loadHealth(); loadCounsel(); intelHeadLoad(); loadSecurity(); loadDefense(); loadAlerts(); loadErrors(); }, REFRESH_MS);
   setInterval(tickLive, 1000);
 }
 
@@ -2011,8 +2024,35 @@ $('scrim').addEventListener('click', function(e){ if(e.target===$('scrim')) clos
 /* ================= AI Command Center ================= */
 var _xI='<svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
 function _mdLite(s){ return esc(s).replace(/\n{2,}/g,'<br><br>').replace(/\n/g,'<br>').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/(Do this first:)/i,'<b style="color:var(--gold2)">$1</b>'); }
-var ATLAS_EXPECT_BUILD='2026.12.12x';
+var ATLAS_EXPECT_BUILD='2026.12.12y';
 function renderBuildBanner(){ var el=$('buildBanner'); if(!el) return; var c=DATA.aiCfg||{}; if(c.build===ATLAS_EXPECT_BUILD){ el.innerHTML=''; return; } if(!c.build){ el.innerHTML='<div style="background:rgba(224,180,80,.12);border:1px solid rgba(224,180,80,.5);border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:13px;color:#d0a53f">Your live worker is <b>out of date</b>. Competitor delete, Deep-read, Generate-brief and the newest features will not work until you paste the latest <b>worker.js</b> into Cloudflare, then reload this page.</div>'; return; } el.innerHTML='<div style="background:rgba(224,180,80,.10);border:1px solid rgba(224,180,80,.4);border-radius:10px;padding:9px 14px;margin-bottom:14px;font-size:12.5px;color:#d0a53f">Live worker build <b>'+esc(c.build)+'</b>; this dashboard expects <b>'+ATLAS_EXPECT_BUILD+'</b>. Paste the latest worker.js to update.</div>'; }
+/* ===== Intelligence: money leaks, gaps & plain-English conclusions (/api/admin/intelligence) ===== */
+function intelHeadLoad(){ var el=$('intelHead'); if(!el) return; return api('/api/admin/intelligence').then(function(r){ if(!(r.status===200&&r.json&&r.json.ok)){ el.style.display='none'; return; } var d=r.json; var mr=d.money_at_risk||{}; var risk=mr.total_cents||0; var top=(d.conclusions&&d.conclusions[0])||''; el.style.display='block'; el.innerHTML='<div class="cx-brief" style="display:flex;align-items:center;gap:13px;cursor:pointer;margin-bottom:0" onclick="setSection(\'analytics\')" title="Open Intelligence"><div class="num" style="flex:none;font-weight:800;font-size:16px;color:'+(risk>0?'var(--bad)':'var(--good)')+'">'+centsUSD0(risk)+'<span class="mut" style="font-size:11px;font-weight:400"> /mo at risk</span></div><div style="flex:1;min-width:0;font-size:12.5px;color:var(--mut);line-height:1.45">'+esc(top)+'</div><div class="chip" style="flex:none">Intelligence &rarr;</div></div>'; }).catch(function(){ el.style.display='none'; }); }
+function _stepLbl(s){ return ({cta_click:'CTA click',signup_open:'Signup opened',signup_submit:'Signup submitted',plan_selected:'Plan selected',checkout_open:'Checkout opened',trial_started:'Trial started'})[s]||s; }
+function intelLoad(force){ var el=$('intelBody'); if(!el) return; if(force||!el.getAttribute('data-loaded')) el.innerHTML='<div class="mut">Analyzing live data&hellip;</div>';
+  return api('/api/admin/intelligence').then(function(r){ var sub=$('intelSub');
+    if(!(r.status===200&&r.json&&r.json.ok)){ el.innerHTML='<div class="mut">'+(r.status===403?'Owner login required.':(r.status===404?'Not deployed yet.':'Could not load intelligence.'))+'</div>'; return; }
+    el.setAttribute('data-loaded','1'); var d=r.json; var mr=d.money_at_risk||{}, leaks=mr.leaks||[], g=d.gaps||{};
+    if(sub) sub.textContent='as of '+new Date(d.generated_at).toLocaleString();
+    var _h=function(t){ return '<div class="mut" style="font-size:11px;text-transform:uppercase;letter-spacing:.06em;font-weight:700;margin:18px 0 6px">'+t+'</div>'; };
+    var tiles='<div class="kpis">'
+      +'<div class="kpi"><div class="glow"></div><div class="k-l">Total at risk</div><div class="k-v num '+((mr.total_cents||0)>0?'gneg':'gpos')+'">'+centsUSD0(mr.total_cents||0)+'</div><div class="k-s num">/mo &middot; '+nfmt(mr.total_accounts||0)+' acct'+((mr.total_accounts===1)?'':'s')+'</div></div>'
+      +'<div class="kpi"><div class="glow"></div><div class="k-l">Current MRR</div><div class="k-v num">'+centsUSD0(d.mrr_cents||0)+'</div><div class="k-s num">'+nfmt(d.paying||0)+' paying &middot; '+nfmt(d.trials||0)+' trial'+((d.trials===1)?'':'s')+'</div></div>'
+      +leaks.map(function(l){ return '<div class="kpi"><div class="glow"></div><div class="k-l">'+esc(l.label)+'</div><div class="k-v num '+((l.cents||0)>0?'gneg':'')+'">'+centsUSD0(l.cents||0)+'</div><div class="k-s num">'+nfmt(l.n||0)+' acct'+((l.n===1)?'':'s')+'</div></div>'; }).join('')
+      +'</div>';
+    var leakRows = leaks.length
+      ? '<div style="margin-top:16px">'+leaks.map(function(l){ return '<div style="display:flex;justify-content:space-between;gap:14px;padding:10px 0;border-bottom:1px solid var(--line)"><div style="min-width:0"><div><b>'+esc(l.label)+'</b> <span class="mut">&middot; '+nfmt(l.n)+' acct'+((l.n===1)?'':'s')+'</span></div><div class="mut" style="font-size:12px;margin-top:3px">'+esc(l.action)+'</div></div><div class="num" style="white-space:nowrap;font-weight:700;color:var(--bad)">'+centsUSD0(l.cents)+'<span class="mut" style="font-weight:400">/mo</span></div></div>'; }).join('')+'</div>'
+      : '<div class="mut" style="margin-top:14px">No active money leaks right now &mdash; past-due, cancellations, and no-card trials are all clear.</div>';
+    var gaps=[];
+    if(g.funnel_drop&&g.funnel_drop.pct!=null) gaps.push('Biggest signup-funnel drop: <b>'+g.funnel_drop.pct+'%</b> from '+esc(_stepLbl(g.funnel_drop.from))+' to '+esc(_stepLbl(g.funnel_drop.to))+' <span class="mut">('+nfmt(g.funnel_drop.from_n)+' &rarr; '+nfmt(g.funnel_drop.to_n)+')</span>');
+    if(g.inactive_paying) gaps.push('<b>'+nfmt(g.inactive_paying)+'</b> paying account'+((g.inactive_paying===1)?'':'s')+' with 0 bookings in 30 days <span class="mut">(activation risk)</span>');
+    if(g.channel_waste&&g.channel_waste.length) gaps.push('Traffic not converting: '+g.channel_waste.map(function(c){return esc(c.source)+' <span class="mut">('+nfmt(c.signups)+' signups, 0 paid)</span>';}).join(', '));
+    var gapsHtml = gaps.length ? _h('Gaps')+'<ul style="margin:0;padding-left:18px;line-height:1.75">'+gaps.map(function(x){return '<li>'+x+'</li>';}).join('')+'</ul>' : '';
+    var conc=(d.conclusions||[]);
+    var concHtml=_h('Conclusions')+'<ul style="margin:0;padding-left:18px;line-height:1.75">'+conc.map(function(x){return '<li>'+esc(x)+'</li>';}).join('')+'</ul>';
+    el.innerHTML=tiles+leakRows+gapsHtml+concHtml+(d.note?'<div class="mut" style="font-size:11px;margin-top:14px;line-height:1.5">'+esc(d.note)+'</div>':'');
+  }).catch(function(){ el.innerHTML='<div class="mut">Could not reach the platform.</div>'; });
+}
 /* ===== Atlas Counsel: what deserves your attention today ===== */
 function loadCounsel(){ return api('/api/admin/counsel').then(function(r){ if(r.status===404){ DATA.counsel={needsDeploy:true}; } else { DATA.counsel=r.json||{}; } renderCounsel(); }).catch(function(){ var el=$('cxBody'); if(el) el.innerHTML='<div class="mut">Could not reach the platform.</div>'; }); }
 function _cxDot(sev){ var c=(sev==='high'?'#e0736f':(sev==='med'?'#e0a94a':(sev==='low'?'#6ea8ff':'#3ecb8f'))); return '<span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:'+c+'"></span>'; }
