@@ -655,6 +655,7 @@
         <div class="kpis" id="gKpis"><div class="mut">Loading&hellip;</div></div>
         <div id="gEconNote" class="mut" style="font-size:11px;margin:4px 2px 0"></div>
         <div id="gMode" class="mut" style="font-size:11px;margin:2px 2px 0"></div>
+        <div id="gadsConnect" style="margin-top:12px"></div>
       </div>
     </div>
     <div class="card">
@@ -1041,7 +1042,7 @@ function setSection(name){ if(HQ_SECTIONS.indexOf(name)<0) name='overview';
   try{ if(window._hqA11yPass) window._hqA11yPass(); }catch(e){}
   try{ if(name==='affiliates' && typeof affLoad==='function') affLoad(); }catch(e){}
   try{ var _am=document.getElementById('adminMain'); if(_am) _am.classList.toggle('secflex', name==='marketing'); }catch(e){}
-  try{ if(name==='marketing'){ if(typeof growthLoad==='function') growthLoad(); if(typeof contentLoad==='function') contentLoad(); if(typeof pqLoad==='function') pqLoad(); if(typeof metaHealthLoad==='function') metaHealthLoad(); } }catch(e){}
+  try{ if(name==='marketing'){ if(typeof growthLoad==='function') growthLoad(); if(typeof contentLoad==='function') contentLoad(); if(typeof pqLoad==='function') pqLoad(); if(typeof metaHealthLoad==='function') metaHealthLoad(); if(typeof gadsConnectLoad==='function') gadsConnectLoad(); } }catch(e){}
   try{ if(name==='analytics' && typeof intelLoad==='function') intelLoad(); }catch(e){}
 }
 /* ===== GROWTH / MARKETING COMMAND CENTER (owner-only; Phase 1 = measure) ===== */
@@ -1370,7 +1371,7 @@ function loadAll(quiet){ _lastFetch=Date.now();
     if(r[9]&&r[9].json&&r[9].json.ok){ DATA.geo=r[9].json; renderGeo(); }
     if(r[10]&&r[10].json&&r[10].json.ok){ DATA.purchases=r[10].json; renderPurchases(); }
     if(r[11]&&r[11].json&&r[11].json.ok){ DATA.growth=r[11].json.growth||null; renderGrowth(); }
-    if(r[12]&&r[12].json&&r[12].json.ok){ DATA.socialHandles=r[12].json.handles||{}; DATA.socialPlatforms=r[12].json.platforms||{}; renderSocial(); }
+    if(r[12]&&r[12].json&&r[12].json.ok){ DATA.socialHandles=r[12].json.handles||{}; DATA.socialPlatforms=r[12].json.platforms||{}; renderSocial(); if(typeof gadsConnectLoad==='function') gadsConnectLoad(); }
     if(r[13]&&r[13].json&&r[13].json.ok){ DATA.pnl=r[13].json; paintOverview(); renderPnl(); renderMargin(); }
     /* site monitoring (added): keep last-good on a transient blip; the render fns show an honest empty state when data is null or []. */
     if(r[14]&&r[14].json&&r[14].json.ok){ DATA.seo=r[14].json; } renderSEO();
@@ -2024,7 +2025,7 @@ $('scrim').addEventListener('click', function(e){ if(e.target===$('scrim')) clos
 /* ================= AI Command Center ================= */
 var _xI='<svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
 function _mdLite(s){ return esc(s).replace(/\n{2,}/g,'<br><br>').replace(/\n/g,'<br>').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/(Do this first:)/i,'<b style="color:var(--gold2)">$1</b>'); }
-var ATLAS_EXPECT_BUILD='2026.12.12y';
+var ATLAS_EXPECT_BUILD='2026.12.12z';
 function renderBuildBanner(){ var el=$('buildBanner'); if(!el) return; var c=DATA.aiCfg||{}; if(c.build===ATLAS_EXPECT_BUILD){ el.innerHTML=''; return; } if(!c.build){ el.innerHTML='<div style="background:rgba(224,180,80,.12);border:1px solid rgba(224,180,80,.5);border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:13px;color:#d0a53f">Your live worker is <b>out of date</b>. Competitor delete, Deep-read, Generate-brief and the newest features will not work until you paste the latest <b>worker.js</b> into Cloudflare, then reload this page.</div>'; return; } el.innerHTML='<div style="background:rgba(224,180,80,.10);border:1px solid rgba(224,180,80,.4);border-radius:10px;padding:9px 14px;margin-bottom:14px;font-size:12.5px;color:#d0a53f">Live worker build <b>'+esc(c.build)+'</b>; this dashboard expects <b>'+ATLAS_EXPECT_BUILD+'</b>. Paste the latest worker.js to update.</div>'; }
 /* ===== Intelligence: money leaks, gaps & plain-English conclusions (/api/admin/intelligence) ===== */
 function intelHeadLoad(){ var el=$('intelHead'); if(!el) return; return api('/api/admin/intelligence').then(function(r){ if(!(r.status===200&&r.json&&r.json.ok)){ el.style.display='none'; return; } var d=r.json; var mr=d.money_at_risk||{}; var risk=mr.total_cents||0; var top=(d.conclusions&&d.conclusions[0])||''; el.style.display='block'; el.innerHTML='<div class="cx-brief" style="display:flex;align-items:center;gap:13px;cursor:pointer;margin-bottom:0" onclick="setSection(\'analytics\')" title="Open Intelligence"><div class="num" style="flex:none;font-weight:800;font-size:16px;color:'+(risk>0?'var(--bad)':'var(--good)')+'">'+centsUSD0(risk)+'<span class="mut" style="font-size:11px;font-weight:400"> /mo at risk</span></div><div style="flex:1;min-width:0;font-size:12.5px;color:var(--mut);line-height:1.45">'+esc(top)+'</div><div class="chip" style="flex:none">Intelligence &rarr;</div></div>'; }).catch(function(){ el.style.display='none'; }); }
@@ -2799,6 +2800,14 @@ function renderSocial(){ var el=$('growSocial'); if(!el) return; var h=DATA.soci
 function setSocial(platform,handle){ api('/api/admin/social',{method:'POST',body:{platform:platform,handle:handle}}).then(function(r){ if(r.json&&r.json.ok){ DATA.socialHandles=r.json.handles||{}; toast('Saved'); } else toast('Could not save'); }); }
 function socialConnect(platform){ api('/api/admin/social/connect?platform='+encodeURIComponent(platform)).then(function(r){ var j=r.json||{}; if(j.configured&&j.url){ window.open(j.url,'_blank','noopener'); toast('Opening '+platform+' sign-in...'); } else if(j.configured===false){ alert(j.need+'\n\nAuthorized redirect URL to add in the '+platform+' app:\n'+j.redirect_uri); } else { toast((j.error)||'Could not start connect'); } }); }
 function socialDisconnect(platform){ if(!confirm('Disconnect '+platform+'?')) return; api('/api/admin/social/disconnect',{method:'POST',body:{platform:platform}}).then(function(r){ if(r.json&&r.json.ok){ toast('Disconnected'); loadAll(true); } else toast('Could not disconnect'); }); }
+/* ---- Google Ads connector (.12z): dormant-until-configured connect control. Reuses the SOCIAL OAuth rails (socialConnect/Disconnect).
+   Reads DATA.socialPlatforms.google_ads (configured/connected). The live ad-spend pull into ROAS is wired at live-test once connected. ---- */
+function gadsConnectLoad(){ var el=$('gadsConnect'); if(!el) return; var st=(DATA.socialPlatforms&&DATA.socialPlatforms.google_ads)||{}; var inner;
+  if(st.connected){ inner='<span class="pill active">Connected</span> <button class="chip" onclick="socialDisconnect(\'google_ads\')">Disconnect</button> <span class="mut" style="font-size:11.5px">Live ad spend will feed ROAS once the spend pull is enabled.</span>'; }
+  else if(st.configured){ inner='<button class="chip" onclick="socialConnect(\'google_ads\')">Connect Google Ads</button> <span class="mut" style="font-size:11.5px">Authorize read-only access so real ad spend replaces manual spend in ROAS.</span>'; }
+  else { inner='<button class="chip" onclick="socialConnect(\'google_ads\')">Set up Google Ads</button> <span class="mut" style="font-size:11.5px">Dormant until the Google Ads API secrets are set (see the connector setup pack). Spend is entered manually until then.</span>'; }
+  el.innerHTML='<div style="border-top:1px solid var(--line);padding-top:10px"><span class="mut" style="font-size:11px;text-transform:uppercase;letter-spacing:.05em;font-weight:700">Ad data source &mdash; Google Ads</span><div style="margin-top:6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">'+inner+'</div></div>';
+}
 /* ---- Meta connection health (read-only probe): resolves the connected Page + linked IG, posts nothing. Safe test + "Connected as" line. ---- */
 function metaHealthLoad(){ var el=$('metaHealth'); if(!el) return; el.textContent='Checking...'; api('/api/admin/social/meta-check').then(function(r){ var j=(r&&r.json)||{}; if(!j.connected){ el.innerHTML='<span class="mut">Not connected</span>'; return; } if(j.ok && j.page){ el.innerHTML='Connected: <b>'+esc(j.page.name||'Page')+'</b>'+((j.instagram&&j.instagram.username)?(' &middot; IG @'+esc(j.instagram.username)):' &middot; <span class="mut">no IG linked</span>'); } else { el.innerHTML='<span style="color:var(--bad,#e2667a)">'+esc(j.message||'No Facebook Page linked -- reconnect and select your Page.')+'</span>'; } }).catch(function(){ el.textContent='Check failed'; }); }
 /* ---- Post composer + approval queue (Phase 1): compose -> owner approves -> auto-publish where connected, manual-assist elsewhere. ---- */
