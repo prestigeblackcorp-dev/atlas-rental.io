@@ -510,6 +510,7 @@
       <div id="growNote" class="mut" style="font-size:11.5px;margin-top:10px"></div>
     </div>
   </div>
+  <div class="hqgroup">Content Studio</div>
   <!-- POST COMPOSER + APPROVAL QUEUE (Phase 1): compose once, get pinged, approve, then auto-publish where a platform is connected or manual-assist elsewhere. Owner-only; NOTHING posts without an explicit Approve. -->
   <div class="card" id="pqCard">
     <div class="card-h"><h2>Post composer &amp; approval queue</h2><span class="sub" id="pqSub"></span><div class="sp"></div><button class="btn ghost sm" onclick="pqLoad()">Refresh</button></div>
@@ -712,63 +713,6 @@
         <div class="mut" style="font-size:11.5px;margin-top:10px">Next (Phase 2): OAuth-connect Google Ads + Meta, then the Content Studio &mdash; AI drafts reels &amp; posts for your one-tap approval. The ledger above already tracks any signup tagged to a campaign.</div>
       </div>
     </div>
-  </section>
-  <section class="hqsec" data-sec="marketing" style="order:4">
-  <div class="hqgroup">Content Studio</div>
-  <style>
-    [data-sec="marketing"] .cstsel{padding:7px 9px;border:1px solid var(--line);border-radius:9px;background:var(--surf2);color:inherit;font-size:12.5px}
-    [data-sec="marketing"] .cidea{display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--line)}
-    [data-sec="marketing"] .cidea:last-child{border-bottom:none}
-    [data-sec="marketing"] .cidea .ctxt{flex:1 1 240px;min-width:0}
-    [data-sec="marketing"] .cidea .cact{display:flex;gap:6px;flex-wrap:wrap;flex:0 0 auto;align-content:flex-start}
-    [data-sec="marketing"] .cpill{font-size:10px;text-transform:uppercase;letter-spacing:.04em;padding:2px 7px;border-radius:999px;border:1px solid var(--line);color:var(--mut2);white-space:nowrap}
-    [data-sec="marketing"] .chook{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-bottom:1px solid var(--line);font-size:12px}
-    [data-sec="marketing"] .chook:last-child{border-bottom:none}
-    [data-sec="marketing"] .chook .ctxt{flex:1 1 auto;min-width:0}
-  </style>
-  <div class="card">
-    <div class="card-h"><h2>Idea engine</h2><span class="sub" id="cstStat"></span>
-      <button class="chip" style="margin-left:auto" onclick="contentLoad()">Refresh</button></div>
-    <div class="card-b pad">
-      <div id="cstBanner" class="mut" style="margin-bottom:10px;font-size:12px"></div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px">
-        <select id="cstPillar" class="cstsel"><option value="">All pillars</option></select>
-        <select id="cstPlatform" class="cstsel"><option value="reel">Reel</option><option value="post">Post</option><option value="story">Story</option><option value="carousel">Carousel</option></select>
-        <input id="cstCount" type="number" value="5" min="1" max="12" class="cstsel" style="width:68px" aria-label="How many ideas">
-        <button class="chip" onclick="contentGenerate()">Generate ideas</button>
-      </div>
-      <div id="cstIdeas"><div class="mut">Loading&hellip;</div></div>
-    </div>
-  </div>
-  <div class="card">
-    <div class="card-h"><h2>Approval queue</h2><span class="sub" id="cstQCount"></span></div>
-    <div class="card-b pad"><div id="cstQueue"></div></div>
-  </div>
-  <div class="card">
-    <div class="card-h"><h2>Hook library</h2><span class="sub" id="cstHookCount"></span></div>
-    <div class="card-b pad">
-      <div id="cstPerf" class="mut" style="font-size:11.5px;margin-bottom:10px"></div>
-      <div id="cstHooks"></div>
-      <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;align-items:center">
-        <select id="cstHookPillar" class="cstsel" aria-label="Hook pillar"></select>
-        <input id="cstHookTpl" class="cstsel" placeholder="New hook with {slots}" style="flex:1 1 220px;min-width:0">
-        <button class="chip" onclick="contentAddHook()">Add hook</button>
-        <button class="chip" onclick="contentScoreRefresh()" title="Rescore hooks from which posts drove signups">Refresh learning</button>
-      </div>
-    </div>
-  </div>
-  <div class="card">
-    <div class="card-h"><h2>Brand voice</h2><span class="sub">Guides drafts &amp; slop gates</span></div>
-    <div class="card-b pad">
-      <div style="display:flex;flex-direction:column;gap:8px;max-width:620px">
-        <input id="cstTone" class="cstsel" placeholder="Tone (e.g. direct, confident, specific, no hype)">
-        <input id="cstAud" class="cstsel" placeholder="Audience (e.g. independent rental business owners)">
-        <input id="cstAvoid" class="cstsel" placeholder="Avoid (banned phrases / cliches, comma-separated)">
-        <input id="cstCta" class="cstsel" placeholder="Default CTA (e.g. Start a free 7-day trial)">
-        <div><button class="chip" onclick="contentSaveVoice()">Save brand voice</button></div>
-      </div>
-    </div>
-  </div>
   </section>
   <section class="hqsec" data-sec="revenue">
   <div class="hqgroup" id="grpRevPnl">Revenue &amp; P&amp;L</div>
@@ -2044,7 +1988,7 @@ $('scrim').addEventListener('click', function(e){ if(e.target===$('scrim')) clos
 /* ================= AI Command Center ================= */
 var _xI='<svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
 function _mdLite(s){ return esc(s).replace(/\n{2,}/g,'<br><br>').replace(/\n/g,'<br>').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/(Do this first:)/i,'<b style="color:var(--gold2)">$1</b>'); }
-var ATLAS_EXPECT_BUILD='2026.12.12zg';
+var ATLAS_EXPECT_BUILD='2026.12.12zh';
 function renderBuildBanner(){ var el=$('buildBanner'); if(!el) return; var c=DATA.aiCfg||{}; if(c.build===ATLAS_EXPECT_BUILD){ el.innerHTML=''; return; } if(!c.build){ el.innerHTML='<div style="background:rgba(224,180,80,.12);border:1px solid rgba(224,180,80,.5);border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:13px;color:#d0a53f">Your live worker is <b>out of date</b>. Competitor delete, Deep-read, Generate-brief and the newest features will not work until you paste the latest <b>worker.js</b> into Cloudflare, then reload this page.</div>'; return; } el.innerHTML='<div style="background:rgba(224,180,80,.10);border:1px solid rgba(224,180,80,.4);border-radius:10px;padding:9px 14px;margin-bottom:14px;font-size:12.5px;color:#d0a53f">Live worker build <b>'+esc(c.build)+'</b>; this dashboard expects <b>'+ATLAS_EXPECT_BUILD+'</b>. Paste the latest worker.js to update.</div>'; }
 /* ===== Intelligence: money leaks, gaps & plain-English conclusions (/api/admin/intelligence) ===== */
 function intelHeadLoad(){ var el=$('intelHead'); if(!el) return; return api('/api/admin/intelligence').then(function(r){ if(!(r.status===200&&r.json&&r.json.ok)){ el.style.display='none'; return; } var d=r.json; var mr=d.money_at_risk||{}; var risk=mr.total_cents||0; var top=(d.conclusions&&d.conclusions[0])||''; el.style.display='block'; el.innerHTML='<div class="cx-brief" style="display:flex;align-items:center;gap:13px;cursor:pointer;margin-bottom:0" onclick="setSection(\'analytics\')" title="Open Intelligence"><div class="num" style="flex:none;font-weight:800;font-size:16px;color:'+(risk>0?'var(--bad)':'var(--good)')+'">'+centsUSD0(risk)+'<span class="mut" style="font-size:11px;font-weight:400"> /mo at risk</span></div><div style="flex:1;min-width:0;font-size:12.5px;color:var(--mut);line-height:1.45">'+esc(top)+'</div><div class="chip" style="flex:none">Intelligence &rarr;</div></div>'; }).catch(function(){ el.style.display='none'; }); }
