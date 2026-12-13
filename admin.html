@@ -1346,7 +1346,7 @@ function enter(overview){ $('gate').style.display='none'; $('app').style.display
   loadAlerts();
   loadErrors();
   if(_timer) clearInterval(_timer);
-  _timer=setInterval(function(){ var _ae=document.activeElement; if(_ae && /^(INPUT|TEXTAREA|SELECT)$/.test(_ae.tagName) && _ae.type!=='checkbox' && _ae.type!=='radio'){ return; }   /* don't auto-refresh/re-render while the owner is typing in a field -- it was wiping in-progress forms (e.g. add-staffer) every 15s */ loadAll(true); loadHealth(); loadCounsel(); intelHeadLoad(); loadSecurity(); loadDefense(); loadAlerts(); loadErrors(); }, REFRESH_MS);
+  _timer=setInterval(function(){ var _ae=document.activeElement; if(_ae && /^(INPUT|TEXTAREA|SELECT)$/.test(_ae.tagName) && _ae.type!=='checkbox' && _ae.type!=='radio'){ return; }   /* don't auto-refresh/re-render while the owner is typing in a field -- it was wiping in-progress forms (e.g. add-staffer) every 15s */ if(document.fullscreenElement){ return; }   /* .12ze don't re-render while a video is playing fullscreen -- it was dropping the owner out */ loadAll(true); loadHealth(); loadCounsel(); intelHeadLoad(); loadSecurity(); loadDefense(); loadAlerts(); loadErrors(); }, REFRESH_MS);
   setInterval(tickLive, 1000);
 }
 
@@ -2044,7 +2044,7 @@ $('scrim').addEventListener('click', function(e){ if(e.target===$('scrim')) clos
 /* ================= AI Command Center ================= */
 var _xI='<svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
 function _mdLite(s){ return esc(s).replace(/\n{2,}/g,'<br><br>').replace(/\n/g,'<br>').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/(Do this first:)/i,'<b style="color:var(--gold2)">$1</b>'); }
-var ATLAS_EXPECT_BUILD='2026.12.12zd';
+var ATLAS_EXPECT_BUILD='2026.12.12ze';
 function renderBuildBanner(){ var el=$('buildBanner'); if(!el) return; var c=DATA.aiCfg||{}; if(c.build===ATLAS_EXPECT_BUILD){ el.innerHTML=''; return; } if(!c.build){ el.innerHTML='<div style="background:rgba(224,180,80,.12);border:1px solid rgba(224,180,80,.5);border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:13px;color:#d0a53f">Your live worker is <b>out of date</b>. Competitor delete, Deep-read, Generate-brief and the newest features will not work until you paste the latest <b>worker.js</b> into Cloudflare, then reload this page.</div>'; return; } el.innerHTML='<div style="background:rgba(224,180,80,.10);border:1px solid rgba(224,180,80,.4);border-radius:10px;padding:9px 14px;margin-bottom:14px;font-size:12.5px;color:#d0a53f">Live worker build <b>'+esc(c.build)+'</b>; this dashboard expects <b>'+ATLAS_EXPECT_BUILD+'</b>. Paste the latest worker.js to update.</div>'; }
 /* ===== Intelligence: money leaks, gaps & plain-English conclusions (/api/admin/intelligence) ===== */
 function intelHeadLoad(){ var el=$('intelHead'); if(!el) return; return api('/api/admin/intelligence').then(function(r){ if(!(r.status===200&&r.json&&r.json.ok)){ el.style.display='none'; return; } var d=r.json; var mr=d.money_at_risk||{}; var risk=mr.total_cents||0; var top=(d.conclusions&&d.conclusions[0])||''; el.style.display='block'; el.innerHTML='<div class="cx-brief" style="display:flex;align-items:center;gap:13px;cursor:pointer;margin-bottom:0" onclick="setSection(\'analytics\')" title="Open Intelligence"><div class="num" style="flex:none;font-weight:800;font-size:16px;color:'+(risk>0?'var(--bad)':'var(--good)')+'">'+centsUSD0(risk)+'<span class="mut" style="font-size:11px;font-weight:400"> /mo at risk</span></div><div style="flex:1;min-width:0;font-size:12.5px;color:var(--mut);line-height:1.45">'+esc(top)+'</div><div class="chip" style="flex:none">Intelligence &rarr;</div></div>'; }).catch(function(){ el.style.display='none'; }); }
@@ -2838,11 +2838,13 @@ function metaHealthLoad(){ var el=$('metaHealth'); if(el) el.textContent='Checki
 var PQ_PLATS=[['instagram','Instagram'],['tiktok','TikTok'],['youtube','YouTube'],['facebook','Facebook'],['linkedin','LinkedIn'],['x','X'],['threads','Threads'],['pinterest','Pinterest'],['reddit','Reddit'],['fb_group','FB Group']];
 var _pqAssist={};
 function pqRenderPlats(){ var el=$('pqPlats'); if(!el) return; var P=DATA.socialPlatforms||{};
-  el.innerHTML='<span class="mut" style="font-size:11px;width:100%">Post to:</span>'+PQ_PLATS.map(function(p){ var st=P[p[0]], auto=(st&&st.connected)?' <span class="mut" style="font-size:10px">auto</span>':''; var def=(['instagram','tiktok','youtube'].indexOf(p[0])>=0)?' checked':''; return '<label style="display:flex;align-items:center;gap:5px;font-size:12.5px;cursor:pointer"><input type="checkbox" class="pqck" value="'+p[0]+'"'+def+'>'+esc(p[1])+auto+'</label>'; }).join(''); }
+  /* .12ze preserve the owner's current picks across re-renders -- the 15s refresh + metaHealthLoad were rebuilding this from defaults, which kept unchecking Facebook. Also label auto vs manual so it's clear which platforms actually auto-post (only IG + FB do). */
+  var _had=el.querySelector('.pqck'), _sel={}; if(_had){ var _cks=document.querySelectorAll('.pqck'); for(var _i=0;_i<_cks.length;_i++){ _sel[_cks[_i].value]=_cks[_i].checked; } }
+  el.innerHTML='<span class="mut" style="font-size:11px;width:100%">Post to:</span>'+PQ_PLATS.map(function(p){ var st=P[p[0]]; var _autoable=(p[0]==='instagram'||p[0]==='facebook')&&st&&st.connected; var badge=_autoable?' <span class="mut" style="font-size:10px;color:#3fb57f">auto</span>':' <span class="mut" style="font-size:10px">manual</span>'; var on=_had?!!_sel[p[0]]:(['instagram','tiktok','youtube'].indexOf(p[0])>=0); return '<label style="display:flex;align-items:center;gap:5px;font-size:12.5px;cursor:pointer"><input type="checkbox" class="pqck" value="'+p[0]+'"'+(on?' checked':'')+'>'+esc(p[1])+badge+'</label>'; }).join(''); }
 function pqTargets(){ var out=[], cks=document.querySelectorAll('.pqck'); for(var i=0;i<cks.length;i++){ if(cks[i].checked) out.push(cks[i].value); } return out; }
 var pqMediaType='';
 function pqIsVideo(url,ct){ if(ct) return ct.indexOf('video')===0; return /\.(mp4|webm|mov|m4v|ogg)(\?|#|$)/i.test(url||''); }
-function pqPreview(){ var el=$('pqPreview'); if(!el) return; var url=(($('pqMedia')||{}).value||'').trim(), cap=(($('pqCaption')||{}).value||'').trim();
+function pqPreview(){ var el=$('pqPreview'); if(!el) return; if(document.fullscreenElement && el.contains(document.fullscreenElement)) return;   /* .12ze don't rebuild while the owner is watching the preview video fullscreen -- the rebuild was dropping them out */ var url=(($('pqMedia')||{}).value||'').trim(), cap=(($('pqCaption')||{}).value||'').trim();
   if(!url&&!cap){ el.innerHTML=''; return; }
   var m=''; if(url){ m=pqIsVideo(url,pqMediaType)?('<video src="'+esc(url)+'" controls playsinline style="max-width:240px;max-height:380px;border-radius:10px;background:#000"></video>'):('<img src="'+esc(url)+'" alt="" style="max-width:240px;max-height:380px;border-radius:10px" onerror="this.style.opacity=.3">'); }
   el.innerHTML='<div class="mut" style="font-size:11px;margin-bottom:6px">Preview -- check it before you post</div><div style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start">'+(m?('<div>'+m+'</div>'):'')+'<div style="flex:1;min-width:200px;white-space:pre-wrap;font-size:13px;line-height:1.5">'+(cap?esc(cap):'<span class="mut">No caption yet</span>')+'</div></div>'; }
@@ -2863,10 +2865,11 @@ function pqGenerate(){ var btn=$('pqGenBtn'), msg=$('pqGenMsg'); var angle=(($('
   }).catch(function(e){ done('Generate failed -- try again.'); });
 }
 function pqQueue(){ var cap=(($('pqCaption')||{}).value||'').trim(), media=(($('pqMedia')||{}).value||'').trim(), cta=(($('pqCta')||{}).value||'').trim(), tg=pqTargets();
-  if(!cap&&!media){ $('pqMsg').textContent='Add a caption or media first.'; return; }
+  if(!media){ $('pqMsg').textContent='Every post needs a video or image -- upload one first.'; return; }   /* .12ze golden-standard rule: no caption-only posts */
+  if(!pqIsVideo(media,pqMediaType) && !confirm('Your golden-standard rule is a VIDEO on every post. This one has an image, not a video. Post it as an image anyway?')){ $('pqMsg').textContent='Add a video to meet the golden-standard rule.'; return; }
   if(!tg.length){ $('pqMsg').textContent='Pick at least one platform.'; return; }
   $('pqMsg').textContent='Queuing...';
-  api('/api/admin/social/posts',{method:'POST',body:{caption:cap,media_url:media,cta_keyword:cta,targets:tg}}).then(function(r){ var j=r.json||{};
+  api('/api/admin/social/posts',{method:'POST',body:{caption:cap,media_url:media,media_type:pqMediaType,cta_keyword:cta,targets:tg}}).then(function(r){ var j=r.json||{};
     if(j.ok){ $('pqCaption').value=''; $('pqMedia').value=''; $('pqCta').value=''; $('pqMsg').textContent=''; pqMediaType=''; pqPreview(); toast('Queued for approval'); pqLoad(); }
     else { $('pqMsg').textContent=(j.error)||'Could not queue.'; } }); }
 function _pqPill(st){ var c={pending:'#e0b33a',approved:'#3fb57f',posted:'#3fb57f',rejected:'#8791a0'}[st]||'#8791a0'; return '<span style="font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:'+c+'">'+esc(st)+'</span>'; }
@@ -2907,15 +2910,16 @@ function pqMetricsRefresh(){ var b=$('pqMxBtn'), s=$('pqMxSub'); if(b) b.disable
     else toast('Refresh needs the latest worker'); }).catch(function(e){ if(b) b.disabled=false; toast('Refresh failed'); }); }
 function pqBoost(id,on){ api('/api/admin/social/boost',{method:'POST',body:{id:id,off:on?1:0}}).then(function(r){ var j=r.json||{}; if(j.ok){ toast(j.note||'Updated'); pqMetricsLoad(); } else toast('Could not update'); }); }
 function pqGoogle(id,on){ api('/api/admin/social/google-feed',{method:'POST',body:{id:id,off:on?1:0}}).then(function(r){ var j=r.json||{}; if(j.ok){ toast(j.note||'Updated'); pqMetricsLoad(); } else toast('Could not update'); }); }
-function pqLoad(){ var el=$('pqList'); if(!el) return; api('/api/admin/social/posts').then(function(r){ var j=r.json||{};
+function pqLoad(){ var el=$('pqList'); if(!el) return; if(document.fullscreenElement && el.contains(document.fullscreenElement)) return;   /* .12ze don't rebuild the queue while a video in it is fullscreen */ api('/api/admin/social/posts').then(function(r){ var j=r.json||{};
   if(r.status===403){ el.innerHTML='<div class="mut">The post queue is owner-only.</div>'; var s0=$('pqSub'); if(s0) s0.textContent=''; return; }
   if(!j.ok){ el.innerHTML='<div class="mut">No queue yet -- needs the latest worker. Paste worker.js into Cloudflare, then reload.</div>'; return; }
   var sub=$('pqSub'); if(sub) sub.textContent=(j.pending||0)+' awaiting approval';
   var posts=j.posts||[]; if(!posts.length){ el.innerHTML='<div class="mut">No posts yet. Compose one above.</div>'; return; }
   el.innerHTML=posts.map(pqRow).join(''); }); }
 function pqRow(p){ var st=p.status||'pending', tg=(p.targets||[]).join(', ');
-  var acts=''; if(st==='pending'){ acts='<button class="btn gold sm" onclick="pqApprove(\''+p.id+'\')">Approve</button> <button class="chip" onclick="pqReject(\''+p.id+'\')">Reject</button>'; }
-  else if(st==='approved'){ acts='<button class="chip" onclick="pqAssistShow(\''+p.id+'\')">Assist</button> <button class="chip" onclick="pqMarkPosted(\''+p.id+'\')">Mark posted</button>'; }
+  var acts=''; if(st==='pending'){ acts='<button class="btn gold sm" onclick="pqApprove(\''+p.id+'\',this)">Approve</button> <button class="chip" onclick="pqReject(\''+p.id+'\')">Reject</button>'; }
+  else if(st==='approved'){ var _pend=false; try{ var _R=p.results||{}; for(var _k in _R){ if(_R[_k]&&_R[_k].pending){ _pend=true; break; } } }catch(e){} acts=(_pend?'<button class="btn gold sm" onclick="pqApprove(\''+p.id+'\',this)">Finish posting</button> ':'')+'<button class="chip" onclick="pqAssistShow(\''+p.id+'\')">Assist</button> <button class="chip" onclick="pqMarkPosted(\''+p.id+'\')">Mark posted</button>'; }
+  else if(st==='publishing'){ acts='<span class="mut" style="font-size:12px">Publishing&hellip;</span>'; }
   acts+=' <button class="chip" onclick="pqDelete(\''+p.id+'\')">Delete</button>';
   var media=p.media_url?(' &middot; <a href="'+esc(p.media_url)+'" target="_blank" rel="noopener">open</a>'):'';
   var mprev=p.media_url?('<div style="margin:4px 0">'+(pqIsVideo(p.media_url,'')?('<video src="'+esc(p.media_url)+'" controls playsinline style="max-width:180px;max-height:280px;border-radius:8px;background:#000"></video>'):('<img src="'+esc(p.media_url)+'" alt="" style="max-width:180px;max-height:280px;border-radius:8px" onerror="this.style.display=\'none\'">'))+'</div>'):'';
@@ -2925,9 +2929,18 @@ function pqRow(p){ var st=p.status||'pending', tg=(p.targets||[]).join(', ');
     +'<div class="mut" style="font-size:11px">'+esc(tg)+(p.cta_keyword?(' &middot; CTA '+esc(p.cta_keyword)):'')+media+'</div>'
     +'<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;align-items:center">'+acts+'</div>'
     +'<div id="assist_'+p.id+'"></div></div>'; }
-function pqApprove(id){ api('/api/admin/social/posts/approve',{method:'POST',body:{id:id}}).then(function(r){ var j=r.json||{};
-  if(j.ok){ toast('Approved'); if(j.assist){ _pqAssist[id]={assist:j.assist,caption:j.caption||'',media:j.media_url||''}; } pqLoad(); if(j.assist&&j.assist.length){ setTimeout(function(){ pqAssistShow(id); },350); } }
-  else toast((j.error)||'Could not approve'); }); }
+function pqApprove(id,btn){ if(btn){ if(btn.disabled) return; btn.disabled=true; btn.textContent='Posting...'; }   /* .12ze lock the button so a double-click can't double-post (the server CAS lock also refuses it -- belt + suspenders) */
+  api('/api/admin/social/posts/approve',{method:'POST',body:{id:id}}).then(function(r){ var j=r.json||{};
+    if(j.busy){ if(btn){ btn.disabled=false; btn.textContent='Approve'; } toast('Already publishing -- give it a moment'); return; }
+    if(j.ok){
+      if(j.assist){ _pqAssist[id]={assist:j.assist,caption:j.caption||'',media:j.media_url||''}; }
+      if(j.pending){ toast('Posted where ready. Instagram is still processing the video -- tap Finish posting in ~1 min.'); }
+      else if(j.already){ toast('Already posted'); }
+      else { toast('Approved & posted'); }
+      pqLoad(); if(j.assist&&j.assist.length){ setTimeout(function(){ pqAssistShow(id); },350); }
+    }
+    else { if(btn){ btn.disabled=false; btn.textContent='Approve'; } toast((j.error)||'Could not approve'); }
+  }).catch(function(e){ if(btn){ btn.disabled=false; btn.textContent='Approve'; } toast('Approve failed -- try again'); }); }
 function pqAssistShow(id){ var box=$('assist_'+id); if(!box) return; var a=_pqAssist[id];
   if(!a){ box.innerHTML='<div class="mut" style="font-size:11px;margin-top:6px">Tap Approve to get the copy-caption + open-composer links.</div>'; return; }
   var links=(a.assist||[]).map(function(x){ return x.compose_url?('<a class="chip" href="'+esc(x.compose_url)+'" target="_blank" rel="noopener">Open '+esc(x.platform)+'</a>'):('<span class="chip" style="opacity:.55">'+esc(x.platform)+' (app only)</span>'); }).join(' ');
