@@ -14285,6 +14285,7 @@ const Atlas = (function(){
       +'<div class="field" id="vNameWrap"><label>Name</label><input class="input" id="vName" placeholder="e.g. '+esc(locLbl)+' #101"></div>'
       +'<div class="row2"><div class="field"><label>Rate</label><div class="rule-input" style="padding:0 12px"><span>$</span><input class="tnum" id="vRate" style="width:auto;flex:1;text-align:left" value="'+_typeRate(_pid)+'"><span>/ '+S.money.rateModel+'</span></div></div>'
       +'<div class="field"><label>Status</label><select class="select" id="vStatus"><option>Available</option><option>Maintenance</option></select></div></div>'
+      +'<div class="field"><label>Security deposit <span style="color:var(--muted);font-weight:400;font-size:12px">(refundable hold &mdash; optional, blank = your global default)</span></label><div class="rule-input" style="padding:0 12px"><span>$</span><input class="tnum" id="vDeposit" inputmode="decimal" style="width:auto;flex:1;text-align:left" value="" placeholder="global"></div></div>'
       +'<div class="bk-lenhint" style="margin:-2px 0 12px;line-height:1.55"><b>This is the price your customers see and pay.</b> It is saved on each '+esc(S.fleet.noun)+' you add here, so every one keeps its <b>own</b> price &mdash; change any single one anytime from Assets. (It also becomes the default for the next '+esc(_typeNoun(_pid))+' you add.)</div>'
       +'<div class="field"><label>Photo <span style="color:var(--muted);font-weight:400;font-size:12px">(optional &mdash; shown on your portal, website + fleet; applies to all units added)</span></label><div style="display:flex;align-items:center;gap:12px"><div id="vPhotoPrev" style="width:56px;height:42px;border-radius:8px;border:1px dashed var(--line);display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:11px;overflow:hidden">None</div><label class="btn btn--ghost btn--sm" style="cursor:pointer;margin:0">Add photo<input type="file" id="vPhoto" accept="image/*" style="display:none" onchange="Atlas._vehPhotoPick(this)"></label></div></div>'
       +'<div class="bk-lenhint" id="vHint" style="margin:0 0 6px"></div>'
@@ -14314,10 +14315,13 @@ const Atlas = (function(){
     if(qty===1){ names=[(val('vName')||'').trim() || _nextFree()]; }
     else { for(var i=0;i<qty;i++){ names.push(_nextFree()); } }
     _setTypeRate(tid,rate); save();   // remember this type's rate (persist S.money.byType, not just assets) so the next same-type add prefills it
-    names.forEach(function(nm){ var a={ id:_assetId(), name:nm, rate:rate, status:status, util:0, tenant:null }; if(loc) a.loc=loc; if(multi) a.type=tid; if(_vehPhotoData) a.photo=_vehPhotoData; DATA.assets.push(a); });   // LIVE-TEST fix: carry the creation photo onto each new unit
+    var _dep=parseFloat(val('vDeposit')); if(!(_dep>0)) _dep=0;   // per-asset security deposit set at creation (blank/0 = use the global Money default)
+    var _newIds=[];
+    names.forEach(function(nm){ var a={ id:_assetId(), name:nm, rate:rate, status:status, util:0, tenant:null }; if(loc) a.loc=loc; if(multi) a.type=tid; if(_dep>0) a.deposit=_dep; if(_vehPhotoData) a.photo=_vehPhotoData; DATA.assets.push(a); _newIds.push(a.id); });   // LIVE-TEST fix: carry the creation photo onto each new unit; carry the deposit set at add time
     _saveAssets(); closeModal(); if(loc) _fleetLocFilter=null; renderFleet(); renderOverview();
     var fb=document.getElementById('fleetBadge'); if(fb) fb.textContent=DATA.assets.length;
     toast(qty>1?(qty+' '+_typeNouns(tid)+' added'+(loc?(' to '+loc):'')):(names[0]+' added'));
+    if(qty===1 && _newIds[0]){ try{ openAsset(_newIds[0]); }catch(e){} }   // parity: a single add lands in the FULL asset editor so deposit, specs, photos, min/max, broker + all details can be set right at creation (matches Edit)
   }
   // ---- CSV importer: bulk-add assets from a spreadsheet (paste or upload) ----
   var _importRows=null;
