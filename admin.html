@@ -507,6 +507,7 @@
       </div>
       <div id="growSocial" style="margin-top:14px"></div>
       <div style="margin-top:10px"><button class="btn ghost sm" onclick="metaHealthLoad()">Check Meta connection</button> <span id="metaHealth" class="mut" style="font-size:12px;margin-left:8px"></span></div>
+      <div id="ytChannel" style="margin-top:12px"></div>
       <div id="growNote" class="mut" style="font-size:11.5px;margin-top:10px"></div>
     </div>
   </div>
@@ -1007,7 +1008,7 @@ function setSection(name){ if(HQ_SECTIONS.indexOf(name)<0) name='overview';
   try{ if(window._hqA11yPass) window._hqA11yPass(); }catch(e){}
   try{ if(name==='affiliates' && typeof affLoad==='function') affLoad(); }catch(e){}
   try{ var _am=document.getElementById('adminMain'); if(_am) _am.classList.toggle('secflex', name==='marketing'); }catch(e){}
-  try{ if(name==='marketing'){ if(typeof growthLoad==='function') growthLoad(); if(typeof contentLoad==='function') contentLoad(); if(typeof pqLoad==='function') pqLoad(); if(typeof pqMetricsLoad==='function') pqMetricsLoad(); if(typeof metaHealthLoad==='function') metaHealthLoad(); if(typeof gadsConnectLoad==='function') gadsConnectLoad(); } }catch(e){}
+  try{ if(name==='marketing'){ if(typeof growthLoad==='function') growthLoad(); if(typeof contentLoad==='function') contentLoad(); if(typeof pqLoad==='function') pqLoad(); if(typeof pqMetricsLoad==='function') pqMetricsLoad(); if(typeof metaHealthLoad==='function') metaHealthLoad(); if(typeof gadsConnectLoad==='function') gadsConnectLoad(); if(typeof ytChannelLoad==='function') ytChannelLoad(); } }catch(e){}
   try{ if(name==='analytics' && typeof intelLoad==='function') intelLoad(); }catch(e){}
 }
 /* ===== GROWTH / MARKETING COMMAND CENTER (owner-only; Phase 1 = measure) ===== */
@@ -1094,10 +1095,16 @@ function growthFeedbackLoad(){
   api('/api/admin/mktg/feedback?range='+encodeURIComponent(_gRange)).then(function(r){
     if(!(r.status===200&&r.json&&r.json.ok)){ fb.innerHTML='<div class="mut">'+(r.status===403?'Owner login required.':'&mdash;')+'</div>'; return; }
     var d=r.json, m=d.maturation||{}, mt=d.match||{}, p=d.predicted||{}, cn=d.connected||{};
-    var statusHtml=d.live
-      ? '<span class="pill active">Live</span> <span class="mut">pushing value-calibrated conversions to connected platform(s)</span>'
-      : '<span class="pill gray">Dormant</span> <span class="mut">activates when you connect Google Ads or Meta &mdash; click ids are already captured so match rates start high</span>';
+    var tg=d.targets||{google:{},meta:{}}, q=d.queue||{};
+    var statusHtml=d.uploading
+      ? '<span class="pill active">Live</span> <span class="mut">uploading value-calibrated conversions to your campaigns</span>'
+      : (d.live
+        ? '<span class="pill" style="background:rgba(224,180,80,.15);color:#d0a53f">Connected</span> <span class="mut">finish the conversion target below to start uploading &mdash; conversions are already queuing</span>'
+        : '<span class="pill gray">Dormant</span> <span class="mut">activates when you connect Google Ads or Meta &mdash; click ids are already captured so match rates start high</span>');
+    var _need=function(ok){return ok?'<span style="color:#4bbf73">yes</span>':'<span style="color:#8a8f98">no</span>';};
     var chips='Google Ads: <b>'+(cn.google?'connected':'not connected')+'</b> &middot; Meta (IG/FB): <b>'+(cn.meta?'connected':'not connected')+'</b>';
+    var ready='<div class="mut" style="font-size:11px;margin-top:4px">To upload &mdash; Google: dev token '+_need(tg.google.dev_token)+', customer id '+_need(tg.google.customer_id)+', conversion action '+_need(tg.google.conversion_action)+' &middot; Meta: pixel '+_need(tg.meta.pixel)+', CAPI token '+_need(tg.meta.capi_token)+'</div>';
+    var qline='<div class="mut" style="font-size:11px;margin-top:4px">Queue &mdash; sent <b>'+nfmt(q.sent||0)+'</b> &middot; pending <b>'+nfmt(q.pending||0)+'</b>'+((q.held||0)?(' &middot; held '+nfmt(q.held)):'')+((q.errored||0)?(' &middot; errors '+nfmt(q.errored)):'')+'</div>';
     var tiles=[
       {l:'Value fed / conversion',v:centsUSD0(p.ltv_cents),s:'predicted LTV'},
       {l:'Click-match rate',v:(mt.click_pct!=null?mt.click_pct+'%':'--'),s:nfmt(mt.click_matchable||0)+' of '+nfmt(mt.payers||0)+' payers'},
@@ -1109,7 +1116,7 @@ function growthFeedbackLoad(){
     var pv=(d.preview||[]);
     var prows=pv.length?pv.map(function(o){return '<tr><td><b>'+esc(o.tenant)+'</b></td><td>'+centsUSD0(o.value_cents)+'</td><td>'+esc(o.match_type)+'</td></tr>';}).join(''):'<tr><td colspan="3" class="mut">No paying conversions in this range yet.</td></tr>';
     fb.innerHTML=''
-      +'<div style="margin-bottom:10px">'+statusHtml+'<div class="mut" style="font-size:11px;margin-top:4px">'+chips+'</div></div>'
+      +'<div style="margin-bottom:10px">'+statusHtml+'<div class="mut" style="font-size:11px;margin-top:4px">'+chips+'</div>'+ready+qline+'</div>'
       +'<div class="kpis" style="margin-bottom:10px">'+kpis+'</div>'
       +'<div class="mut" style="font-size:11.5px;margin-bottom:10px">Maturation (share of eventual payers paid by day N): '+(cur||'&mdash;')+' &mdash; judge a cohort once it is ~60-70% matured.</div>'
       +'<div class="gwrap"><table class="groas"><thead><tr><th>Would feed back</th><th>Value</th><th>Match</th></tr></thead><tbody>'+prows+'</tbody></table></div>';
@@ -1990,7 +1997,7 @@ $('scrim').addEventListener('click', function(e){ if(e.target===$('scrim')) clos
 /* ================= AI Command Center ================= */
 var _xI='<svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
 function _mdLite(s){ return esc(s).replace(/\n{2,}/g,'<br><br>').replace(/\n/g,'<br>').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/(Do this first:)/i,'<b style="color:var(--gold2)">$1</b>'); }
-var ATLAS_EXPECT_BUILD='2026.12.12zk';
+var ATLAS_EXPECT_BUILD='2026.12.12zm';
 function renderBuildBanner(){ var el=$('buildBanner'); if(!el) return; var c=DATA.aiCfg||{}; if(c.build===ATLAS_EXPECT_BUILD){ el.innerHTML=''; return; } if(!c.build){ el.innerHTML='<div style="background:rgba(224,180,80,.12);border:1px solid rgba(224,180,80,.5);border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:13px;color:#d0a53f">Your live worker is <b>out of date</b>. Competitor delete, Deep-read, Generate-brief and the newest features will not work until you paste the latest <b>worker.js</b> into Cloudflare, then reload this page.</div>'; return; } el.innerHTML='<div style="background:rgba(224,180,80,.10);border:1px solid rgba(224,180,80,.4);border-radius:10px;padding:9px 14px;margin-bottom:14px;font-size:12.5px;color:#d0a53f">Live worker build <b>'+esc(c.build)+'</b>; this dashboard expects <b>'+ATLAS_EXPECT_BUILD+'</b>. Paste the latest worker.js to update.</div>'; }
 /* ===== Intelligence: money leaks, gaps & plain-English conclusions (/api/admin/intelligence) ===== */
 function intelHeadLoad(){ var el=$('intelHead'); if(!el) return; return api('/api/admin/intelligence').then(function(r){ if(!(r.status===200&&r.json&&r.json.ok)){ el.style.display='none'; return; } var d=r.json; var mr=d.money_at_risk||{}; var risk=mr.total_cents||0; var top=(d.conclusions&&d.conclusions[0])||''; el.style.display='block'; el.innerHTML='<div class="cx-brief" style="display:flex;align-items:center;gap:13px;cursor:pointer;margin-bottom:0" onclick="setSection(\'analytics\')" title="Open Intelligence"><div class="num" style="flex:none;font-weight:800;font-size:16px;color:'+(risk>0?'var(--bad)':'var(--good)')+'">'+centsUSD0(risk)+'<span class="mut" style="font-size:11px;font-weight:400"> /mo at risk</span></div><div style="flex:1;min-width:0;font-size:12.5px;color:var(--mut);line-height:1.45">'+esc(top)+'</div><div class="chip" style="flex:none">Intelligence &rarr;</div></div>'; }).catch(function(){ el.style.display='none'; }); }
@@ -2757,7 +2764,7 @@ function renderGrowth(){ var g=DATA.growth||{}; var s=g.series||[]; var el=$('gr
 function renderSocial(){ var el=$('growSocial'); if(!el) return; var h=DATA.socialHandles||{}, P=DATA.socialPlatforms||{};
   var plats=[['instagram','Instagram'],['tiktok','TikTok'],['x','X'],['linkedin','LinkedIn'],['facebook','Facebook'],['youtube','YouTube']];
   var handlesHtml='<div class="desc" style="margin:0 0 6px">Your social handles <span class="mut" style="font-weight:400">- the AI writes posts that reference these.</span></div><div style="display:flex;flex-wrap:wrap;gap:8px 12px">'+plats.map(function(p){ return '<div style="display:flex;align-items:center;gap:5px"><span class="mut" style="font-size:11.5px;width:62px">'+p[1]+'</span><input class="inp" style="padding:6px 8px;font-size:12px;width:132px" value="'+esc(h[p[0]]||'')+'" placeholder="@handle" onchange="setSocial(\''+p[0]+'\',this.value)"></div>'; }).join('')+'</div>';
-  var conns=[['linkedin','LinkedIn'],['x','X'],['facebook','Facebook'],['instagram','Instagram'],['tiktok','TikTok'],['google_ads','Google Ads']];
+  var conns=[['linkedin','LinkedIn'],['x','X'],['facebook','Facebook'],['instagram','Instagram'],['tiktok','TikTok'],['youtube','YouTube'],['google_ads','Google Ads']];
   var connHtml='<div class="desc" style="margin:14px 0 6px">Connect accounts <span class="mut" style="font-weight:400">- links your account (OAuth). Direct posting activates after each platform approves your app.</span></div><div style="display:flex;flex-wrap:wrap;gap:8px">'+conns.map(function(c){ var st=P[c[0]]||{}, chip; if(c[0]==='instagram'){ if(st.connected){ chip='<span class="pill active">Connected</span> <span class="mut" style="font-size:11px">'+(st.account?('@'+esc(st.account)):'linked')+(st.via_page?(' &middot; via '+esc(st.via_page)):'')+'</span>'; } else { chip='<span class="mut" style="font-size:11px">Link an IG Business account to your Page, then Check Meta connection.</span>'; } } else if(st.connected){ chip='<span class="pill active">Connected</span> <button class="chip" onclick="socialDisconnect(\''+c[0]+'\')">Disconnect</button>'; } else if(st.configured){ chip='<button class="chip" onclick="socialConnect(\''+c[0]+'\')">Connect</button>'; } else { chip='<button class="chip" onclick="socialConnect(\''+c[0]+'\')">Set up</button>'; } return '<div style="display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:8px;padding:6px 9px"><span style="font-size:12.5px">'+esc(c[1])+'</span>'+chip+'</div>'; }).join('')+'</div>';
   el.innerHTML=handlesHtml+connHtml;
   try{ pqRenderPlats(); pqLoad(); }catch(e){}
@@ -2780,6 +2787,19 @@ function metaHealthLoad(){ var el=$('metaHealth'); if(el) el.textContent='Checki
   if(el){ if(!j.connected){ el.innerHTML='<span class="mut">Not connected</span>'; } else if(j.ok && j.page){ el.innerHTML='Connected: <b>'+esc(j.page.name||'Page')+'</b>'+((j.instagram&&j.instagram.username)?(' &middot; IG @'+esc(j.instagram.username)):' &middot; <span class="mut">no IG linked</span>'); } else { el.innerHTML='<span style="color:var(--bad,#e2667a)">'+esc(j.message||'No Facebook Page linked -- reconnect and select your Page.')+'</span>'; } }
   try{ if($('growSocial')) renderSocial(); else if(typeof pqRenderPlats==='function') pqRenderPlats(); }catch(e){}
 }).catch(function(){ if(el) el.textContent='Check failed'; }); }
+/* ---- YouTube channel view (.12zl): all channel videos + per-video analytics, ranked so the current winners surface. Read-only GET;
+   renders a Connect nudge until YouTube is linked. Reuses socialConnect('youtube') (the Connect button is in the Connect-accounts row). ---- */
+function ytChannelLoad(){ var el=$('ytChannel'); if(!el) return; el.innerHTML='<span class="mut" style="font-size:12px">Loading YouTube channel...</span>';
+  api('/api/admin/social/youtube/videos').then(function(r){ var j=(r&&r.json)||{};
+    if(!j||!j.ok){ el.innerHTML=''; return; }
+    if(!j.connected){ el.innerHTML='<div style="border-top:1px solid var(--line);padding-top:10px"><span class="mut" style="font-size:11px;text-transform:uppercase;letter-spacing:.05em;font-weight:700">YouTube channel</span><div class="mut" style="font-size:12px;margin-top:6px">Not connected yet &mdash; use <b>Connect</b> on YouTube above to pull all your videos + analytics and auto-track winners.</div></div>'; return; }
+    var ch=j.channel||{}, vids=j.videos||[], win={}; (j.winners||[]).forEach(function(id){ win[id]=1; });
+    var head='<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px"><span class="mut" style="font-size:11px;text-transform:uppercase;letter-spacing:.05em;font-weight:700">YouTube channel'+(ch.title?(' &middot; '+esc(ch.title)):'')+'</span><button class="chip" onclick="ytChannelLoad()">Refresh</button></div>';
+    var stat='<div style="display:flex;gap:16px;flex-wrap:wrap;margin:8px 0"><div><b style="font-size:16px">'+nfmt(ch.subs||0)+'</b> <span class="mut" style="font-size:11px">subscribers</span></div><div><b style="font-size:16px">'+nfmt(ch.views||0)+'</b> <span class="mut" style="font-size:11px">total views</span></div><div><b style="font-size:16px">'+nfmt(ch.videos||0)+'</b> <span class="mut" style="font-size:11px">videos</span></div></div>';
+    var rows=vids.map(function(v){ var w=win[v.id]?' <span class="pill active" style="font-size:10px">winner</span>':''; return '<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line)"><img src="'+esc(v.thumb||'')+'" alt="" style="width:46px;height:46px;object-fit:cover;border-radius:6px;background:#000;flex:none" onerror="this.style.opacity=.2"><div style="flex:1;min-width:0"><div style="font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(v.title||'(untitled)')+w+'</div><div class="mut" style="font-size:11px">'+nfmt(v.views||0)+' views &middot; '+nfmt(v.likes||0)+' likes &middot; '+nfmt(v.comments||0)+' comments</div></div><a class="chip" href="'+esc(v.url||'#')+'" target="_blank" rel="noopener">Open</a></div>'; }).join('');
+    if(!rows) rows='<div class="mut" style="font-size:12px;padding-top:6px">No videos on the connected channel yet.</div>';
+    el.innerHTML='<div style="border-top:1px solid var(--line);padding-top:10px">'+head+stat+rows+'</div>';
+  }).catch(function(){ if(el) el.innerHTML=''; }); }
 /* ---- Post composer + approval queue (Phase 1): compose -> owner approves -> auto-publish where connected, manual-assist elsewhere. ---- */
 var PQ_PLATS=[['instagram','Instagram'],['tiktok','TikTok'],['youtube','YouTube'],['facebook','Facebook'],['linkedin','LinkedIn'],['x','X'],['threads','Threads'],['pinterest','Pinterest'],['reddit','Reddit'],['fb_group','FB Group']];
 var _pqAssist={};
