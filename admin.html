@@ -1715,7 +1715,7 @@ function renderMembers(){ var _money=_canSeeMoney(); var q=($('memSearch').value
       '<td class="hide-sm"><span class="tier-tag">'+esc(TIER_LABEL[m.tier]||m.tier||'--')+'</span></td>'+
       '<td class="hide-sm mut num">'+dstr(m.created_at)+'</td>'+
       (_money?('<td style="text-align:right" class="money num">'+centsUSD(m.revenue_cents||0)+'</td>'):'')+
-      '<td style="text-align:right;white-space:nowrap">'+((DATA.aiCfg&&DATA.aiCfg.ai_hq_enabled)?('<button class="chip" onclick="aiHealth(&quot;'+esc(m.tenant_id)+'&quot;)">Health</button> '):'')+(_isOwner()?((m.custom_domain?('<button class="chip" title="Re-provision '+esc(m.custom_domain)+' at the edge (fixes a stuck / 522 custom domain)" onclick="fixMemberDomain(&quot;'+esc(m.tenant_id)+'&quot;)">Fix domain</button> '+(m.custom_domain_status!=='live'?('<button class="chip" style="color:#2ea043" title="Flip '+esc(m.custom_domain)+' to LIVE now (requires an active edge certificate)" onclick="promoteMemberDomain(&quot;'+esc(m.tenant_id)+'&quot;)">Go live</button> '):'')):'')+'<button class="chip" onclick="openGrant(&quot;'+esc(m.tenant_id)+'&quot;)">Grant</button> <button class="chip" style="color:#e5484d;margin-left:4px" onclick="delMember(&quot;'+esc(m.tenant_id)+'&quot;)">Delete</button>'):'')+'</td>'+
+      '<td style="text-align:right;white-space:nowrap">'+((DATA.aiCfg&&DATA.aiCfg.ai_hq_enabled)?('<button class="chip" onclick="aiHealth(&quot;'+esc(m.tenant_id)+'&quot;)">Health</button> '):'')+(_isOwner()?((m.custom_domain?('<button class="chip" title="Re-provision '+esc(m.custom_domain)+' at the edge (fixes a stuck / 522 custom domain)" onclick="fixMemberDomain(&quot;'+esc(m.tenant_id)+'&quot;)">Fix domain</button> '+'<button class="chip" title="Re-assert the bare-root (apex) cert for '+esc(m.custom_domain)+' with NO reset -- use when www works but the bare root is dead" onclick="reassertApexCert(&quot;'+esc(m.tenant_id)+'&quot;)">Apex cert</button> '+(m.custom_domain_status!=='live'?('<button class="chip" style="color:#2ea043" title="Flip '+esc(m.custom_domain)+' to LIVE now (requires an active edge certificate)" onclick="promoteMemberDomain(&quot;'+esc(m.tenant_id)+'&quot;)">Go live</button> '):'')):'')+'<button class="chip" onclick="openGrant(&quot;'+esc(m.tenant_id)+'&quot;)">Grant</button> <button class="chip" style="color:#e5484d;margin-left:4px" onclick="delMember(&quot;'+esc(m.tenant_id)+'&quot;)">Delete</button>'):'')+'</td>'+
     '</tr>';
   }).join('');
   $('memTbl').innerHTML=head+'<tbody>'+body+'</tbody>';
@@ -1932,6 +1932,19 @@ function promoteMemberDomain(tid){ var L=DATA.members||[], m=null; for(var i=0;i
     else { alert('Could not promote '+dom+':\n\n'+((j&&j.error)||('HTTP '+res.status))); }
   }).catch(function(){ toast('Network error promoting domain'); });
 }
+/* #30i one-click APEX CERT re-assert (NO RESET): the fix when a name serves on www. but the bare root is dead because its cert never
+   issued. Writes the bare-root cert's DNS validation token on the EXISTING edge hostname -- NO delete, NO reset -- so the standing
+   cert order issues in ~15 min. Fix domain deletes + re-creates the hostname (cancelling any in-flight apex cert and restarting the
+   validation race), which is why pressing it repeatedly never got the apex up; use THIS instead for a stuck bare root. */
+function reassertApexCert(tid){ var L=DATA.members||[], m=null; for(var i=0;i<L.length;i++){ if(L[i].tenant_id===tid){ m=L[i]; break; } } if(!m) return;
+  var dom=m.custom_domain||''; if(!dom){ toast('No custom domain on this account'); return; }
+  if(!confirm('Re-assert the apex cert for '+dom+'?\n\nUse this when the site works on www. but the bare root ('+dom+') is dead. It writes the bare-root certificate validation token on the EXISTING edge hostname -- NO delete, NO reset -- so the cert issues on its own in ~15 min. Unlike Fix domain it never cancels an in-flight cert, so after this just WAIT: do NOT press Fix domain.')) return;
+  toast('Re-asserting the apex cert for '+dom+'...');
+  api('/api/admin/domain/apex-cert',{method:'POST',body:{tenant_id:tid,domain:dom}}).then(function(res){ var j=res.json||{};
+    if(res.status===200&&j.ok){ alert(j.message||('Apex cert re-asserted for '+dom)); }
+    else { alert('Could not re-assert the apex cert for '+dom+':\n\n'+((j&&j.error)||('HTTP '+res.status))); }
+  }).catch(function(){ toast('Network error re-asserting the apex cert'); });
+}
 /* ================= grant / comp ================= */
 var _grant = {id:null, action:'tier', tier:'pro', credits:500, days:7, webGrant:true};
 function openGrant(tid){ var m=null, _L=DATA.members||[]; for(var _i=0;_i<_L.length;_i++){ if(_L[_i].tenant_id===tid){ m=_L[_i]; break; } } if(!m) return;   // look up by safe id -> no tenant-controlled text in the onclick attribute (was a stored-XSS sink)
@@ -2004,7 +2017,7 @@ $('scrim').addEventListener('click', function(e){ if(e.target===$('scrim')) clos
 /* ================= AI Command Center ================= */
 var _xI='<svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
 function _mdLite(s){ return esc(s).replace(/\n{2,}/g,'<br><br>').replace(/\n/g,'<br>').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/(Do this first:)/i,'<b style="color:var(--gold2)">$1</b>'); }
-var ATLAS_EXPECT_BUILD='2026.12.12zze';
+var ATLAS_EXPECT_BUILD='2026.12.12zzf';
 function renderBuildBanner(){ var el=$('buildBanner'); if(!el) return; var c=DATA.aiCfg||{}; if(c.build===ATLAS_EXPECT_BUILD){ el.innerHTML=''; return; } if(!c.build){ el.innerHTML='<div style="background:rgba(224,180,80,.12);border:1px solid rgba(224,180,80,.5);border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:13px;color:#d0a53f">Your live worker is <b>out of date</b>. Competitor delete, Deep-read, Generate-brief and the newest features will not work until you paste the latest <b>worker.js</b> into Cloudflare, then reload this page.</div>'; return; } el.innerHTML='<div style="background:rgba(224,180,80,.10);border:1px solid rgba(224,180,80,.4);border-radius:10px;padding:9px 14px;margin-bottom:14px;font-size:12.5px;color:#d0a53f">Live worker build <b>'+esc(c.build)+'</b>; this dashboard expects <b>'+ATLAS_EXPECT_BUILD+'</b>. Paste the latest worker.js to update.</div>'; }
 /* ===== Intelligence: money leaks, gaps & plain-English conclusions (/api/admin/intelligence) ===== */
 function intelHeadLoad(){ var el=$('intelHead'); if(!el) return; return api('/api/admin/intelligence').then(function(r){ if(!(r.status===200&&r.json&&r.json.ok)){ el.style.display='none'; return; } var d=r.json; var mr=d.money_at_risk||{}; var risk=mr.total_cents||0; var top=(d.conclusions&&d.conclusions[0])||''; el.style.display='block'; el.innerHTML='<div class="cx-brief" style="display:flex;align-items:center;gap:13px;cursor:pointer;margin-bottom:0" onclick="setSection(\'analytics\')" title="Open Intelligence"><div class="num" style="flex:none;font-weight:800;font-size:16px;color:'+(risk>0?'var(--bad)':'var(--good)')+'">'+centsUSD0(risk)+'<span class="mut" style="font-size:11px;font-weight:400"> /mo at risk</span></div><div style="flex:1;min-width:0;font-size:12.5px;color:var(--mut);line-height:1.45">'+esc(top)+'</div><div class="chip" style="flex:none">Intelligence &rarr;</div></div>'; }).catch(function(){ el.style.display='none'; }); }
