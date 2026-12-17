@@ -2369,31 +2369,56 @@ const Atlas = (function(){
     var _pend={}; for(var pk in parts){ var pjs=_profKeyJson(pk,parts[pk]); if(_pushedKeys[pk]!==pjs){ S._kt[pk]=nowT; _pend[pk]=pjs; changed=true; } }   // audit400 re-audit #17: compare + record the secret-STRIPPED (on-wire) form so trackers/comms with an unchanged non-secret body reconcile clean instead of re-stamping every sync
     if(changed){ S._t=nowT; _srvMirrorProfile(_pend); }
   }
-  // #360 Live dashboard: a flag-gated (livePoll, DEFAULT OFF) poll so a website booking appears in an already-open
-  // dashboard WITHOUT a manual refresh. Safety first (see project_sync_deep_audit): it FLUSHES local edits (_srvSyncPush
-  // stamps a newer _t on every dirty record) BEFORE hydrating, so the newest-wins merge can never strand/clobber a local
-  // edit; it skips a hidden tab and any open modal (never yanks the UI mid-edit); and it re-renders ONLY when the booking
-  // COUNT actually grew (a genuinely new booking), so it is silent otherwise. Toggling the owner flag takes effect next tick.
-  var _livePolling=false, _livePollDeferredBuild=false;   // defer a live-poll re-render if a modal opened during the async hydrate -> buildApp on the next closeModal instead of yanking the modal out mid-edit
+  // #360 + LIVE SYNC (device-to-device): a near-real-time delta poll so EVERY open device stays current without a manual
+  // refresh -- a booking/asset added, edited or DELETED on one device shows up (or disappears) on the rest within seconds.
+  // It asks the worker's /api/sync "what changed since <cursor>" endpoint for just the delta (bookings/assets whose
+  // updated_at passed the cursor + deletion tombstones), then merges newest-wins via _srvMergeColl -- the SAME proven
+  // hydrate merge, canPrune=FALSE since a delta is NOT the complete set -- and drops tombstoned ids, so a local unsynced
+  // edit is never stranded/clobbered (it is newer -> it wins -> it stays dirty -> it pushes on its own). ON by default
+  // (see _flags); the cursor carries a 12s overlap so a read/commit race re-sends + dedupes, and a `more` overflow falls
+  // back to a full hydrate. It skips a hidden tab + any open modal (never yanks the UI mid-edit) and re-renders ONLY the
+  // data-driven panels (no full-page rebuild, no scroll jump). The PUSH side is unchanged (mutations + the write queue's
+  // own retry); a slow 45s _srvSyncPush reconcile (below) preserves the old poll's dirty-record safety net.
+  var _liveSyncing=false, _livePollDeferredBuild=false, _syncCursor=0; var _SYNC_OVERLAP=12000;   // _livePollDeferredBuild: defer a re-render if a modal opened during the async fetch -> buildApp on the next closeModal instead of yanking the modal out mid-edit
+  function _syncDropLocal(tid,coll,id){ try{ var k=coll==='bookings'?('atlas_bookings_'+tid):(coll==='assets'?('atlas_assets_'+tid):null); if(!k||id==null) return false; var arr=_lsGet(k,[])||[]; var n=arr.length; var out=arr.filter(function(x){ return !(x&&String(x.id)===String(id)); }); if(out.length===n) return false; _lsSet(k,out); try{ delete _pushedHash[coll+':'+id]; }catch(e){} return true; }catch(e){ return false; } }   // a row deleted on another device (worker tombstone) -> drop the local copy + clear its sync marker so _srvSyncPush never re-creates it (matches _dropLocal's drop-the-phantom rule)
+  function _syncApplyRerender(touched){ try{ if(typeof _ensureMoney==='function') _ensureMoney(); }catch(e){} try{ seedData(); }catch(e){}
+    try{ if(typeof renderOverview==='function') renderOverview(); }catch(e){}
+    if(touched.bookings){ try{ if(typeof renderBookings==='function') renderBookings(); }catch(e){} try{ if(typeof renderCustomers==='function') renderCustomers(); }catch(e){} }
+    if(touched.assets){ try{ if(typeof renderFleet==='function') renderFleet(); }catch(e){} }
+    try{ var _na=(DATA.assets||[]).length, _nb=(DATA.bookings||[]).filter(function(b){return b.status!=='Completed';}).length; ['fleetBadge','m_fleetBadge'].forEach(function(idn){ var e=document.getElementById(idn); if(e)e.textContent=_na; }); ['bookBadge','m_bookBadge'].forEach(function(idn){ var e=document.getElementById(idn); if(e)e.textContent=_nb; }); }catch(e){} }   // targeted: refresh DATA + only the booking/asset-derived panels + nav badges (hidden panels repaint silently; the active one only when its own data changed)
+  function _syncAfter(before,tid,touched){ var sc=document.getElementById('modalScrim'); if(sc&&sc.classList.contains('on')){ _livePollDeferredBuild=true; return; }   // a modal opened mid-fetch -> rebuild on close, do not yank it
+    _syncApplyRerender(touched);
+    try{ var after=(typeof _bookings==='function'?_bookings():[]).length; if(after>before){ toast((after-before)+' new booking'+((after-before)>1?'s':'')); } }catch(e){} }
   function _livePollTick(){
     try{
-      if(_livePolling||document.hidden) return;
+      if(_liveSyncing||document.hidden) return;
       if(!ATLAS_BACKEND||!_apiCsrf) return;
       if(!(typeof S!=='undefined'&&S&&(S.onboarded||_profileHydrated))) return;
-      if(!(typeof _flags==='function'&&_flags().livePoll)) return;
-      var sc=document.getElementById('modalScrim'); if(sc&&sc.classList.contains('on')) return;
+      if(!(typeof _flags==='function'&&_flags().livePoll)) return;   // ON by default (see _flags); a tenant can switch it off in Settings
+      var sc=document.getElementById('modalScrim'); if(sc&&sc.classList.contains('on')) return;   // never sync under an open editor
       var sess=(typeof store!=='undefined'&&store.session)?store.session():null; var tid=sess&&sess.tenantId; if(!tid) return;
-      _livePolling=true;
+      _liveSyncing=true;
       var before=(typeof _bookings==='function'?_bookings():[]).length;
-      try{ _srvSyncPush(); }catch(e){}
-      _srvHydrate(tid).then(function(){
-        var after=(typeof _bookings==='function'?_bookings():[]).length;
-        if(after>before){ var _sc2=document.getElementById('modalScrim'); if(_sc2&&_sc2.classList.contains('on')){ _livePollDeferredBuild=true; }   // a modal opened DURING the async hydrate -> don't rebuild under it; refresh when it closes (data is already hydrated into _bookings())
-          else { try{ if(typeof buildApp==='function') buildApp(); }catch(e){} } try{ toast((after-before)+' new booking'+((after-before)>1?'s':'')); }catch(e){} }
-      }).catch(function(){}).then(function(){ _livePolling=false; });
-    }catch(e){ _livePolling=false; }
+      var since=_syncCursor>0?Math.max(0,_syncCursor-_SYNC_OVERLAP):0;
+      _api('/api/sync?since='+since).then(function(res){
+        var j=(res&&res.json)||{};
+        if(!(res&&res.status>=200&&res.status<300)||!j||j.ok!==true) return;
+        if(typeof j.now==='number') _syncCursor=j.now;   // advance the cursor to the server clock; next poll sends cursor - overlap
+        if(j.more){ return _srvHydrate(tid).then(function(){ _syncAfter(before,tid,{bookings:true,assets:true}); }); }   // delta overflowed the page -> full reconcile
+        var ch=j.changed||{}, del=j.deleted||[], touched={bookings:false,assets:false};
+        if(Array.isArray(ch.bookings)&&ch.bookings.length){ try{ _srvMergeColl('atlas_bookings_'+tid,'bookings',ch.bookings,false); }catch(e){} touched.bookings=true; }
+        if(Array.isArray(ch.assets)&&ch.assets.length){ try{ _srvMergeColl('atlas_assets_'+tid,'assets',ch.assets,false); }catch(e){} touched.assets=true; }
+        if(del.length){ del.forEach(function(t){ if(t&&_syncDropLocal(tid,t.coll,t.id)) touched[t.coll]=true; }); }
+        if(touched.bookings||touched.assets) _syncAfter(before,tid,touched);
+      }).catch(function(){}).then(function(){ _liveSyncing=false; });
+    }catch(e){ _liveSyncing=false; }
   }
-  setInterval(_livePollTick, 45000);
+  setInterval(_livePollTick, 5000);   // near-real-time delta pull (cheap: one indexed "what changed since" query, usually empty)
+  try{ window.addEventListener('focus',function(){ try{ _livePollTick(); }catch(e){} }); }catch(e){}   // instant catch-up the moment you switch back to a device
+  try{ document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible'){ try{ _livePollTick(); }catch(e){} } }); }catch(e){}
+  try{ window.addEventListener('online',function(){ try{ _livePollTick(); }catch(e){} }); }catch(e){}   // and the moment the connection returns
+  try{ setTimeout(function(){ try{ _livePollTick(); }catch(e){} }, 2500); }catch(e){}   // establish the cursor shortly after load
+  setInterval(function(){ try{ if(!document.hidden && ATLAS_BACKEND && _apiCsrf && typeof S!=='undefined' && S && (S.onboarded||_profileHydrated) && typeof _srvSyncPush==='function') _srvSyncPush(); }catch(e){} }, 45000);   // slow push reconcile: preserves the old 45s poll's dirty-record safety net (the fast pull above is read-only)
   // SESSION KEEPALIVE -- "while active, do not expire". /api/auth/me is always-open + authed: each call slides the server
   // idle window AND rolls the session's absolute expiry forward (resolveSession), and re-arms the 30-day session cookie
   // (Set-Cookie on that route) so an actively-open tab's browser cookie never drops either. Fires every 5 min while the
@@ -2771,11 +2796,11 @@ const Atlas = (function(){
     ['smartReceipts','Auto-email a receipt the moment a booking is paid (needs a connected mailer)'],
     ['aiActions','Atlas.io can make changes for you (preview + one-tap undo)'],
     ['aiSiteCopy','Atlas.io writes your website copy with live AI (falls back to the built-in template)'],
-    ['livePoll','Live dashboard &mdash; new website bookings appear on their own, no manual refresh'],
+    ['livePoll','Live sync &mdash; bookings, fleet and changes update across all your open devices automatically, no manual refresh'],
     ['dreaming','Dreaming &mdash; while you are away, Atlas studies YOUR numbers for gaps + plays (free: 0 credits/day, 0/week)'],
     ['liveCurrency','Live currency conversion &mdash; this dashboard, your customer portal and your booking page show amounts in the viewer\'s local currency at live rates. Your public marketing pages stay in USD. You always price, charge and settle in USD.']
   ];
-  function _flags(){ if(!S.flags)S.flags={}; if(S.flags.aiActions==null) S.flags.aiActions=true; if(S.flags.aiSiteCopy==null) S.flags.aiSiteCopy=true; if(S.flags.dreaming==null) S.flags.dreaming=true; return S.flags; }   // aiActions defaults ON: the edit engine is RBAC-gated + preview-before-apply on money + fully undoable; owner can still toggle it off in Settings.
+  function _flags(){ if(!S.flags)S.flags={}; if(S.flags.aiActions==null) S.flags.aiActions=true; if(S.flags.aiSiteCopy==null) S.flags.aiSiteCopy=true; if(S.flags.dreaming==null) S.flags.dreaming=true; if(S.flags.livePoll==null) S.flags.livePoll=true; return S.flags; }   // livePoll (device-to-device live sync) defaults ON: every open device stays current automatically; read-only delta poll, owner can still toggle it off in Settings.   // aiActions defaults ON: the edit engine is RBAC-gated + preview-before-apply on money + fully undoable; owner can still toggle it off in Settings.
   /* ---- Team roles & granular, enforced permissions ---- */
   // Modules = which tabs a worker can SEE. Caps = what they can DO. Every action re-checks a cap (client guard;
   // the real backend must mirror the same check server-side so a hidden button can't be forced).
