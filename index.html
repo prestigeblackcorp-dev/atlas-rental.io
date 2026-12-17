@@ -2414,11 +2414,32 @@ const Atlas = (function(){
     }catch(e){ _liveSyncing=false; }
   }
   setInterval(_livePollTick, 5000);   // near-real-time delta pull (cheap: one indexed "what changed since" query, usually empty)
-  try{ window.addEventListener('focus',function(){ try{ _livePollTick(); }catch(e){} }); }catch(e){}   // instant catch-up the moment you switch back to a device
-  try{ document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible'){ try{ _livePollTick(); }catch(e){} } }); }catch(e){}
-  try{ window.addEventListener('online',function(){ try{ _livePollTick(); }catch(e){} }); }catch(e){}   // and the moment the connection returns
-  try{ setTimeout(function(){ try{ _livePollTick(); }catch(e){} }, 2500); }catch(e){}   // establish the cursor shortly after load
-  setInterval(function(){ try{ if(!document.hidden && ATLAS_BACKEND && _apiCsrf && typeof S!=='undefined' && S && (S.onboarded||_profileHydrated) && typeof _srvSyncPush==='function') _srvSyncPush(); }catch(e){} }, 45000);   // slow push reconcile: preserves the old 45s poll's dirty-record safety net (the fast pull above is read-only)
+  // LIVE SYNC -- the SLOWER full reconcile the fast delta does not carry: Atlas credits, billing/plan/trial/cancel, caps +
+  // customers + the rest of the tenant profile (all server-authoritative, adopted by _srvHydrate from /api/tenant/profile).
+  // It also flushes dirty records (the old 45s poll's safety net) BEFORE adopting, and rebuilds ONLY when a material value
+  // actually changed (credits/plan/cancel/tier/booking-count/asset-count) so there is no idle flash; deferred under a modal.
+  function _liveReconcile(){
+    try{
+      if(document.hidden||!ATLAS_BACKEND||!_apiCsrf) return;
+      if(!(typeof S!=='undefined'&&S&&(S.onboarded||_profileHydrated))) return;
+      if(!(typeof _flags==='function'&&_flags().livePoll)) return;
+      var sess=(typeof store!=='undefined'&&store.session)?store.session():null; var tid=sess&&sess.tenantId; if(!tid) return;
+      try{ _srvSyncPush(); }catch(e){}
+      var _sig=function(){ try{ return [((S.credits&&S.credits.bal)||0), S.plan, S.cancelAt||0, S.tier, (typeof _bookings==='function'?_bookings():[]).length, ((store.assets&&store.assets())||[]).length].join('|'); }catch(e){ return ''; } };
+      var b4=_sig();
+      _srvHydrate(tid).then(function(){
+        if(_sig()===b4) return;   // nothing material changed -> stay silent (credits/billing adopted into S + localStorage regardless)
+        var sc=document.getElementById('modalScrim'); if(sc&&sc.classList.contains('on')){ _livePollDeferredBuild=true; return; }   // mid-edit -> rebuild on modal close
+        try{ if(typeof buildApp==='function') buildApp(); }catch(e){}   // credits/billing surface across many panels -> the proven full rebuild, but only on a REAL change, so no flash
+      }).catch(function(){});
+    }catch(e){}
+  }
+  setInterval(_liveReconcile, 45000);   // slower full reconcile (credits/billing/caps/customers/profile + push safety net); the 5s pull above carries only booking/asset deltas
+  var _syncKick=function(){ try{ _livePollTick(); }catch(e){} try{ _liveReconcile(); }catch(e){} };   // a device coming back to life catches up on EVERYTHING at once (bookings/assets instantly + credits/billing)
+  try{ window.addEventListener('focus',_syncKick); }catch(e){}   // instant catch-up the moment you switch back to a device
+  try{ document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible') _syncKick(); }); }catch(e){}
+  try{ window.addEventListener('online',_syncKick); }catch(e){}   // and the moment the connection returns
+  try{ setTimeout(_syncKick, 2500); }catch(e){}   // establish the cursor + first full adopt shortly after load
   // SESSION KEEPALIVE -- "while active, do not expire". /api/auth/me is always-open + authed: each call slides the server
   // idle window AND rolls the session's absolute expiry forward (resolveSession), and re-arms the 30-day session cookie
   // (Set-Cookie on that route) so an actively-open tab's browser cookie never drops either. Fires every 5 min while the
