@@ -1906,6 +1906,13 @@ function fixMemberDomain(tid){ var L=DATA.members||[], m=null; for(var i=0;i<L.l
     lines.push(''); lines.push('Fallback origin: '+(fo.origin||'(NONE SET)')+'   status: '+(fo.status||'?'));
     if('fixApplied' in j){ lines.push('Re-assert fallback origin -> '+(j.fixApplied?'OK':'FAILED')); if(!j.fixApplied) lines.push('  (the API token likely cannot set it -- fix it in the Cloudflare dashboard: SSL/TLS > Custom Hostnames > Fallback Origin -> set to '+(j.saasTarget||'saas.atlasrental.io')+', Save)'); if(j.fixErrors) lines.push('  errors: '+JSON.stringify(j.fixErrors).slice(0,180)); if(foA) lines.push('Fallback origin now: '+(foA.origin||'(none)')+'   status: '+(foA.status||'?')); }
     if(j.hostname&&j.hostname.www){ var w=j.hostname.www; lines.push(''); lines.push('Hostname www.'+dom+': found='+(!!w.found)+' status='+(w.status||'?')+' ssl='+(w.ssl||'?')); }
+    if(j.hostname&&j.hostname.apex){ var ax=j.hostname.apex; lines.push('Hostname '+dom+' (bare root): found='+(!!ax.found)+' status='+(ax.status||'?')+' ssl='+(ax.ssl||'?'));
+      var _axHint='';
+      if(!ax.found){ _axHint='The bare root was never onboarded at the edge -- the rebuild below creates it (TXT-validated).'; }
+      else if((ax.ssl||'')!=='active'){ _axHint='The bare-root certificate is still issuing (ssl='+(ax.ssl||'?')+'). Wait ~15 min after the rebuild, then use Go live.'; }
+      else if((ax.status||'')!=='active'){ _axHint='Cert is ACTIVE but Cloudflare has NOT verified bare-root ownership (status='+(ax.status||'?')+'). This is the exact "error 1001 on the apex while www serves" cause. The rebuild re-writes the ownership TXT; if it stays pending after ~15 min the _cf-custom-hostname TXT is not matching (stale token / registrar write failing).'; }
+      else { _axHint='Bare root is ACTIVE at the edge -- if it still errors, use Go live to flip it to serving.'; }
+      if(_axHint){ lines.push('  -> '+_axHint); } }
     if(j.origin&&('customOrigin' in j.origin)){ lines.push('Per-hostname origin override: '+(j.origin.customOrigin||'(none -- routes via the zone fallback above, correct)')); if(j.origin.customOrigin) lines.push('  ^^ THIS stale override is the 522 cause -- the rebuild below clears it.'); }
     lines.push(''); lines.push('Next: rebuilding the hostname so it picks up the fallback origin. Watch the site for ~1-15 min.');
     alert(lines.join('\n'));
