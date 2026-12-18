@@ -7778,8 +7778,9 @@ const Atlas = (function(){
       +((b.portal&&b.portal.requests&&b.portal.requests.length)?('<div class="cond-sec"><div class="cond-hd"><span>Requests from the customer</span></div><div class="cond-sub" style="margin-bottom:2px">They asked for a change from their portal. Turn it into a charge to collect, or dismiss it.</div>'+b.portal.requests.map(function(rq,ri){ var pend=(rq.status==='requested'||!rq.status); return '<div class="cond-sub" style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:7px'+(pend?'':';opacity:.55')+'"><span>'+(rq.type==='addon'?'Add-on':'Extension')+': <b>'+esc(rq.extra||'change')+'</b>'+(rq.note?(' &mdash; '+esc(rq.note)):'')+'</span>'+(pend?('<span style="white-space:nowrap;flex:none"><button class="btn btn--ghost btn--sm" onclick="Atlas.bkReqCharge(\''+b.id+'\','+ri+')">Turn into charge</button> <button class="btn btn--ghost btn--sm" onclick="Atlas.bkReqDone(\''+b.id+'\','+ri+')">Dismiss</button></span>'):('<span class="chip chip--muted" style="flex:none">'+esc(rq.status)+'</span>'))+'</div>'; }).join('')+'</div>'):'')
       +'<div style="display:flex;gap:10px;flex-wrap:wrap">'+a+'</div>'
       +'<div style="display:flex;gap:10px;margin-top:10px"><button class="btn btn--ghost btn--full btn--sm" onclick="Atlas.openReceipt(\''+b.id+'\')">Receipt</button><button class="btn btn--ghost btn--full btn--sm" onclick="Atlas.openPortal(\''+b.id+'\')">Customer portal</button></div>'
-      +'<div style="display:flex;gap:10px;margin-top:10px;flex-wrap:wrap"><button class="btn btn--ghost btn--full btn--sm" style="color:#5aa9e6;border-color:rgba(56,132,204,.4)" onclick="Atlas.bkEvidence(\''+b.id+'\')" title="Downloadable proof this transaction was authorized + fulfilled, to defend a false chargeback">&#128737; Fraud / chargeback evidence report</button><button class="btn btn--ghost btn--full btn--sm" style="color:#5aa9e6;border-color:rgba(56,132,204,.4)" onclick="Atlas.bkRebuttalLetter(\''+b.id+'\')" title="Draft an editable rebuttal cover letter to submit with the evidence report">&#9997; Dispute rebuttal letter</button></div></div>');
+      +'<div style="display:flex;gap:10px;margin-top:10px;flex-wrap:wrap"><button class="btn btn--ghost btn--full btn--sm" style="color:#5aa9e6;border-color:rgba(56,132,204,.4)" onclick="Atlas.bkEvidence(\''+b.id+'\')" title="Downloadable proof this transaction was authorized + fulfilled, to defend a false chargeback">&#128737; Fraud / chargeback evidence report</button><button class="btn btn--ghost btn--full btn--sm" style="color:#5aa9e6;border-color:rgba(56,132,204,.4)" onclick="Atlas.bkRebuttalLetter(\''+b.id+'\')" title="Draft an editable rebuttal cover letter to submit with the evidence report">&#9997; Dispute rebuttal letter</button></div><div class="cond-sec" id="bkActSec" style="margin-top:14px"><div class="cond-hd"><span>Activity log</span></div><div class="cond-sub" style="margin-bottom:6px">Everything on this booking, newest first -- renter &amp; staff actions, payments, signatures and emails, each audited with its exact time and date. Scroll down to load the full history.</div><div id="bkActInline" style="font-size:13px;color:var(--muted)">&#8595; Scroll down to load the activity log&hellip;</div><div id="bkActSentinel" style="height:1px"></div></div></div>');
     try{ _bkLoadSig(b.id); }catch(_e){}   // WAVE34b: live-load the signature image into #bkSigImg once the modal is in the DOM
+    try{ _bkActWatch(b.id); }catch(_e){}   // #activitylog: lazy-load the full audited per-booking activity log when the owner scrolls to the very bottom of the booking
   }
   function setBookingStatus(id,st){ if(!_guard('bookEdit','Updating bookings'))return; var b=_getBooking(id); if(!b)return;
     var _prevSt=b.status;   // WAVE34b: remember prior status for the auto-send-on-confirm hook below
@@ -8261,8 +8262,29 @@ const Atlas = (function(){
   // #activitylog: a timestamped timeline of EVERYTHING on a booking -- staff actions + comms (from the local event log, which carries
   // who/when/role/IP/device) AND renter-side actions (payments, uploads, signatures from the synced booking blob + the server signing
   // trail). Newest-first, each line with its exact time + date. Also reachable per-client from the customer view.
-  async function bkActivityLog(id){ if(!_guard('bookEdit','Viewing the activity log'))return; var b=_getBooking(id); if(!b)return;
-    openModal('<div class="modal__head"><h3>Activity &amp; comms log</h3>'+_xBtn()+'</div><div class="modal__body"><div style="margin-bottom:10px;color:var(--muted);font-size:12.5px">Everything on booking <b>'+esc(b.id)+'</b> ('+esc(b.cust||'')+'), newest first &mdash; renter and staff, each with its exact time and date.</div><div id="actLogBody" style="font-size:13px;color:var(--muted)">Loading the full log&hellip;</div></div>');
+  // ---- Per-booking ACTIVITY LOG (shared by the inline section at the bottom of a booking + the "Activity log" popup) ----
+  // One merged, newest-first timeline: booking-field milestones + this booking's client log events + the signing trail + the
+  // AUTHORITATIVE server audit feed (/api/bookings/:id/activity -- staff actor + emails + refunds/cancels, every row audited).
+  function _actLabel(action){ action=String(action||'');
+    var SKIP={'portal.signed':1,'portal.cosigned':1,'stripe.paid':1,'square.paid':1,'paypal.paid':1,'portal.upload':1,'portal.review':1,'booking.created':1,'booking.ingested':1};
+    if(SKIP[action]) return '';   // already shown richly by the booking-field + signature rows -- skip the server copy to avoid a near-duplicate
+    var M={'booking.cancel':'Booking cancelled','booking.uncancel':'Cancellation reversed','booking.unvoid':'Booking restored','booking.payment_recorded':'Payment recorded (manual)','booking.card_on_file_charge':'Card on file charged','booking.card_on_file_charge_unconfirmed':'Card on file charge attempted','booking.agreement_sent':'Agreement emailed','booking.sign_link_sent':'Signing link emailed','booking.idv_nudge':'ID-check reminder emailed','booking.cosigner_added':'Co-signer added','booking.cosigner_removed':'Co-signer removed','booking.disputed':'Payment disputed (chargeback)','booking.dispute_won':'Chargeback won','booking.dispute_lost':'Chargeback lost','booking.auto_expired':'Auto-expired (unpaid)','booking.gift_confirmed':'Gift card applied','booking.portal_restore':'Portal link restored','booking.portal_revoke':'Portal link revoked','portal.request':'Request from customer','portal.idv_verified':'ID verified','portal.prefs':'Portal preferences updated','receipt.send':'Receipt emailed'};
+    if(M[action]) return M[action];
+    if(action.indexOf('pay.')===0){ var op=action.slice(4); return op==='refund'?'Refund issued':op==='capture'?'Deposit captured (kept)':op==='release'?'Deposit released':'Payment action'; }
+    if(action.indexOf('email.')===0) return 'Email sent';
+    return '';
+  }
+  function _actDet(meta){ meta=meta||{}; var p=[];
+    if(meta.kind) p.push(String(meta.kind).replace(/_/g,' '));
+    if(meta.to) p.push('to '+String(meta.to));
+    if(meta.cents!=null&&meta.cents!=='') p.push(_moneyBase(meta.cents));
+    if(meta.method) p.push(String(meta.method));
+    return p.join(' \u00b7 ');
+  }
+  function _bkActRows(ev){ return ev.length? ev.map(function(x){ return '<div style="display:flex;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)"><div style="flex:0 0 150px;color:var(--muted);font-size:11.5px;line-height:1.35">'+esc(_stamp(x.t))+'</div><div style="flex:1;min-width:0"><div style="color:var(--ink);font-weight:600;font-size:13px">'+esc(x.label)+'</div>'+((x.by||x.det)?('<div style="color:var(--muted);font-size:11.5px;margin-top:2px">'+[x.by?('by '+esc(x.by)):'',esc(x.det||'')].filter(Boolean).join(' &middot; ')+'</div>'):'')+'</div></div>'; }).join('') : '<div style="color:var(--muted)">No activity recorded yet.</div>'; }
+  async function _bkActBuild(id,elId){
+    var b=_getBooking(id);
+    if(!b){ var e0=document.getElementById(elId); if(e0)e0.innerHTML='<div style="color:var(--muted)">No activity.</div>'; return; }
     var ev=[]; var add=function(t,label,det,by){ t=Number(t)||0; if(!t)return; ev.push({t:t,label:label,det:det||'',by:by||''}); };
     var P=b.portal||{};
     add(b.createdAt,'Booking created',(b.cust||'')+(b.asset?(' / '+b.asset):''),(b.rep&&b.rep.email)||'staff');
@@ -8274,11 +8296,22 @@ const Atlas = (function(){
     (b.extensions||[]).forEach(function(x){ if(x&&x.signedAt) add(x.signedAt,'Extension addendum signed','+'+(x.addedPeriods||0)+' '+(S.money.rateModel||'day')+(x.addedPeriods===1?'':'s'),x.signerName||b.cust||'renter'); });
     if(b.review&&b.review.at) add(b.review.at,'Review left',((b.review.rating||'')+'-star').replace(/^-/,''),b.cust||'renter');
     (_events()||[]).forEach(function(e){ if(e&&e.meta&&String(e.meta.booking)===String(id)){ var by=(e.by||'Owner')+(e.role&&e.role!=='Owner'?(' ('+e.role+')'):''); ev.push({t:Number(e.t)||0,label:String(e.text||'Action'),det:[e.ip?('IP '+e.ip):'',e.dev?esc(e.dev):''].filter(Boolean).join(' '),by:by}); } });
-    if(typeof ATLAS_BACKEND!=='undefined'&&ATLAS_BACKEND&&_apiCsrf){ try{ var r=await _api('/api/bookings/'+encodeURIComponent(id)+'/signature'); var j=(r&&r.json)||{}; (j.history||[]).forEach(function(h){ add(h.signedAt,(h.kind==='agreement'?'Rental agreement signed':h.kind==='extension'?'Extension addendum signed':'Co-signer signed')+' by '+(h.signerName||''),'IP '+(h.ip||'n/a')+(h.docHash?(' \u00b7 fingerprint '+String(h.docHash).slice(0,12)):''),h.signerName||b.cust||'renter'); }); }catch(e){} }
+    if(typeof ATLAS_BACKEND!=='undefined'&&ATLAS_BACKEND&&_apiCsrf){
+      try{ var r=await _api('/api/bookings/'+encodeURIComponent(id)+'/signature'); var j=(r&&r.json)||{}; (j.history||[]).forEach(function(h){ add(h.signedAt,(h.kind==='agreement'?'Rental agreement signed':h.kind==='extension'?'Extension addendum signed':'Co-signer signed')+' by '+(h.signerName||''),'IP '+(h.ip||'n/a')+(h.docHash?(' \u00b7 fingerprint '+String(h.docHash).slice(0,12)):''),h.signerName||b.cust||'renter'); }); }catch(e){}
+      try{ var ra=await _api('/api/bookings/'+encodeURIComponent(id)+'/activity'); var ja=(ra&&ra.json)||{}; (ja.events||[]).forEach(function(a){ var lab=_actLabel(a.action); if(!lab)return; ev.push({t:Number(a.at)||0,label:lab,det:_actDet(a.meta||{}),by:(a.actor||'')}); }); }catch(e){}
+    }
     ev.sort(function(a,b){ return (b.t||0)-(a.t||0); });
-    var seen={}; ev=ev.filter(function(x){ var k=x.t+'|'+x.label; if(seen[k])return false; seen[k]=1; return true; });   // de-dupe (a signature can appear in both the blob and the server trail)
-    var html=ev.length? ev.map(function(x){ return '<div style="display:flex;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)"><div style="flex:0 0 150px;color:var(--muted);font-size:11.5px;line-height:1.35">'+esc(_stamp(x.t))+'</div><div style="flex:1;min-width:0"><div style="color:var(--ink);font-weight:600;font-size:13px">'+esc(x.label)+'</div>'+((x.by||x.det)?('<div style="color:var(--muted);font-size:11.5px;margin-top:2px">'+[x.by?('by '+esc(x.by)):'',esc(x.det||'')].filter(Boolean).join(' &middot; ')+'</div>'):'')+'</div></div>'; }).join('') : '<div style="color:var(--muted)">No activity recorded yet.</div>';
-    var el=document.getElementById('actLogBody'); if(el) el.innerHTML=html;
+    var seen={}; ev=ev.filter(function(x){ var k=x.t+'|'+x.label; if(seen[k])return false; seen[k]=1; return true; });   // de-dupe (an event can appear in both the blob and the server audit trail)
+    var el=document.getElementById(elId); if(el) el.innerHTML=_bkActRows(ev);
+  }
+  function _bkActWatch(id){
+    var sen=document.getElementById('bkActSentinel'), box=document.getElementById('bkActInline'); if(!sen||!box)return;
+    var done=false; var go=function(){ if(done)return; done=true; box.innerHTML='Loading the full log\u2026'; try{ _bkActBuild(id,'bkActInline'); }catch(e){ box.innerHTML='<div style="color:var(--muted)">Could not load the activity log right now.</div>'; } };
+    try{ if('IntersectionObserver' in window){ var io=new IntersectionObserver(function(es){ for(var i=0;i<es.length;i++){ if(es[i].isIntersecting){ io.disconnect(); go(); break; } } },{root:document.getElementById('modal'),rootMargin:'140px'}); io.observe(sen); } else { go(); } }catch(e){ go(); }
+  }
+  async function bkActivityLog(id){ if(!_guard('bookEdit','Viewing the activity log'))return; var b=_getBooking(id); if(!b)return;
+    openModal('<div class="modal__head"><h3>Activity &amp; comms log</h3>'+_xBtn()+'</div><div class="modal__body"><div style="margin-bottom:10px;color:var(--muted);font-size:12.5px">Everything on booking <b>'+esc(b.id)+'</b> ('+esc(b.cust||'')+'), newest first &mdash; renter and staff, each with its exact time and date.</div><div id="actLogBody" style="font-size:13px;color:var(--muted)">Loading the full log&hellip;</div></div>');
+    try{ await _bkActBuild(id,'actLogBody'); }catch(e){}
   }
   function bkSignHistory(id){ if(!_guard('bookEdit','Viewing signatures'))return; var b=_getBooking(id); if(!b)return;
     openModal('<div class="modal__head"><h3>Signing history</h3>'+_xBtn()+'</div><div class="modal__body" id="sgHistBody"><div class="bk-lenhint" style="margin:0">Loading the signing record&hellip;</div></div>');
