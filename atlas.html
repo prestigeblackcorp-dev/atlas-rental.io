@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https:; img-src 'self' data: https:; style-src 'self' 'unsafe-inline' https://*.squarecdn.com; font-src 'self' https: data:; connect-src 'self' https:; frame-src https:; object-src 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https:; img-src 'self' data: https:; style-src 'self' 'unsafe-inline' https://*.squarecdn.com https://fonts.googleapis.com; font-src 'self' https: data:; connect-src 'self' https:; frame-src https:; object-src 'none'; base-uri 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="manifest" href="atlas-manifest.json">
 <meta name="theme-color" content="#1E6E4E">
@@ -476,6 +476,8 @@ img{max-width:100%}
 .side__card__col b{display:block;color:#fff;font-size:11.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:118px}
 .side__card__col--bal{flex:none;text-align:right}
 .side__card__col--bal b{color:#c9a962;font-weight:800;font-size:12px}
+.side__card__status{display:block;margin-top:9px;padding-top:9px;border-top:1px solid rgba(201,169,98,.22);color:#d9c9a0;font-size:10.5px;font-weight:600;line-height:1.5;letter-spacing:.01em}
+.side__card__status b{color:#fff;font-weight:800}
 .side__nav{min-height:0}
 @media (prefers-reduced-motion:reduce){.fmed{animation:none}.side__card::before{display:none}}
 
@@ -13825,12 +13827,29 @@ const Atlas = (function(){
       var medal=key?_founderBadgeSvg(key,46):_atlasMonogram(46);
       var holder=''; try{ holder=(S&&S.brand&&S.brand.name)||''; }catch(e){} if(!holder) holder='Your business';
       var balTxt=''; try{ balTxt=(typeof _creditsUnlimited==='function'&&_creditsUnlimited())?'Unlimited':(Number(_credits())||0).toLocaleString(); }catch(e){ balTxt='--'; }
-      var click=isF?"Atlas._founderBadgePick&&Atlas._founderBadgePick()":"Atlas.goSettings('billing')";
-      var tip=isF?(key?'Your founding-member card':'Choose your founder badge'):'Your Atlas membership';
+      // Merge the plan/trial status onto this card so the duplicate top #trialBox can be removed during the founder era.
+      var _av=(typeof _isActive==='function'&&_isActive());
+      var _dl=(typeof _trialDaysLeft==='function')?(Number(_trialDaysLeft())||0):0;
+      var _cf=!!(typeof S!=='undefined'&&S&&S.card&&S.card.onFile);
+      var _ct=(typeof _curTier==='function')?_curTier():null;
+      var statusLine='';
+      try{
+        if(_ct&&(_ct.comp||_ct.id==='diamond')){ statusLine=''; }   // comped / owner: the level line already states it
+        else if(_av){ statusLine='<b>'+(_ct?esc(_ct.name):'Plan')+'</b> &middot; active'; }
+        else if(_dl>0&&_cf){ var _te=(Number(S.trialEnds)>0&&isFinite(Number(S.trialEnds)))?Number(S.trialEnds):((S.trialStartedAt||Date.now())+(S.trialDays||7)*86400000); statusLine='<b>Free trial &middot; '+_dl+' day'+(_dl===1?'':'s')+' left</b> &middot; '+(_ct?esc(_ct.name):'Plan')+' starts '+_fmtDate(_te)+' &middot; card on file'; }
+        else if(_dl>0){ statusLine='<b>Free trial &middot; '+_dl+' day'+(_dl===1?'':'s')+' left</b> &middot; '+(_ct?esc(_ct.name):'')+((_ct&&_ct.name)?' ':'')+'choose a plan'; }
+        else { statusLine='<b>Trial ended</b> &middot; choose a plan'; }
+      }catch(e){ statusLine=''; }
+      var click;
+      if(isF&&!key){ click="Atlas._founderBadgePick&&Atlas._founderBadgePick()"; }   // founder who has not picked a badge yet -> pick it (one-time)
+      else if(!_av&&(_dl<=0||!_cf)){ click="Atlas.openPlans&&Atlas.openPlans()"; }   // no card / trial ended -> choose a plan
+      else { click="Atlas.goSettings('billing')"; }   // otherwise manage the plan / billing
+      var tip=(isF&&!key)?'Choose your founder badge':'Manage your plan';
       if(!(typeof _founderInfo!=='undefined'&&_founderInfo&&_founderInfo.capReached)) html+='<button type="button" class="side__card" title="'+tip+'" onclick="'+click+'">'
         +'<span class="side__card__top"><span class="side__card__medal">'+medal+'</span><span class="side__card__brand"><b>'+esc(lvl)+'</b><small>'+esc(issuer)+'</small></span></span>'
         +'<span class="side__card__no"><i>Account number</i><b>'+esc(acct)+'</b></span>'
         +'<span class="side__card__row"><span class="side__card__col"><i>Member</i><b>'+esc(holder)+'</b></span><span class="side__card__col side__card__col--bal"><i>Credits</i><b>'+esc(balTxt)+'</b></span></span>'
+        +(statusLine?('<span class="side__card__status">'+statusLine+'</span>'):'')
         +'</button>';
     }catch(e){}
     var dark=(typeof _theme==='function'&&_theme()==='dark'); var canDark=(typeof _canDark==='function'&&_canDark());
@@ -13840,7 +13859,8 @@ const Atlas = (function(){
     html+='<button class="side__qbtn side__qbtn--icon" onclick="Atlas.reportBug()" title="Report a bug"><svg viewBox="0 0 20 20" fill="none"><path d="M10 3.2l6.8 11.6H3.2L10 3.2z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M10 8v3.6M10 13.6v.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>';
     html+='</div>'; el.innerHTML=html; }
   function renderTrialBox(){ var el=document.getElementById('trialBox'); try{ _renderSideFoot(); }catch(e){} if(!el) return; var t=_curTier(), c=_credits();
-    var _tbCap=!!(typeof _founderInfo!=='undefined'&&_founderInfo&&_founderInfo.capReached); el.style.display='';   // TASK6: founder era (platform under 1,000 card-on-file founder signups) -> the gold member card IS the identity, so the duplicate "settled plan" box (diamond/comp/active) is hidden; it returns as the default once the 1,000 cap is reached. Actionable trial / choose-a-plan / trial-ended prompts ALWAYS render (never hidden). display toggled so a hidden box leaves no gap.
+    var _tbCap=!!(typeof _founderInfo!=='undefined'&&_founderInfo&&_founderInfo.capReached); el.style.display='';   // TASK6: founder era (platform under 1,000 card-on-file founder signups) -> the gold member card IS the identity, so the duplicate "settled plan" box (diamond/comp/active) is hidden; it returns as the default once the 1,000 cap is reached. display toggled so a hidden box leaves no gap.
+    if(!_tbCap){ el.innerHTML=''; el.style.display='none'; return; }   // FOUNDER ERA: the gold member card (sideExtra) now carries the plan/trial status (free-trial days left, plan + start date, card on file) + credits, so the duplicate top box is removed entirely -- trial countdowns and choose-a-plan/trial-ended prompts moved onto the member card (status line + context-aware click). The top box returns as the standalone card ONLY once the 1,000 founder cap is reached (the member card then hides via its own capReached guard).
     if(t.id==='diamond'){ if(!_tbCap){ el.innerHTML=''; el.style.display='none'; return; } el.innerHTML='<b>&#9670; Diamond &middot; Owner</b><small>Limitless &middot; every feature unlocked</small><button class="btn btn--ghost btn--sm btn--full" style="margin-top:10px" onclick="Atlas.goSettings(\'owner\')">Owner console</button>'; return; }
     if(t.comp){ if(!_tbCap){ el.innerHTML=''; el.style.display='none'; return; } el.innerHTML='<b>'+(t.id==='gold'?'&#9733; Gold':'Free access')+'</b><small>Comped &middot; all features &middot; '+c.toLocaleString()+' credits</small>'; return; }
     if(_isActive()){
