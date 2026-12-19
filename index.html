@@ -16577,8 +16577,10 @@ function _hero3dHtml(cfg, color) {
   return '<style>' + _hero3dCss() + '</style><canvas class="x3d-c" data-x3d="' + k + '" data-a="' + esc(_auroraAccent(color)) + '" aria-hidden="true"></canvas><scr' + 'ipt>' + _hero3dJs() + '</scr' + 'ipt>';
 }
 // The scene kit: WebGL1 full-screen triangle + one fragment shader per scene. Built for phones first: low-power context
-// that refuses software rendering (failIfMajorPerformanceCaveat), reduced render scale (x0.7 on low-end devices), DPR
-// capped at 1.5, an adaptive frame budget that steps resolution down and finally freezes on the last frame, pauses when
+// that refuses software rendering (failIfMajorPerformanceCaveat), render scale by device class (1.0/.85 on
+// desktops, laptops + large tablets (fine pointer or >=1024px), .75/.6 on phones; low-end devices keep .7x + DPR 1.5), DPR capped at 2 and at most 5 megapixels a frame (crisp on retina
+// and 4K -- the old .5-.62 x DPR1.5 start was a 2-2.7x upscale), an adaptive frame budget (measured over frames 13-48) that
+// steps resolution down and finally freezes on the last frame, pauses when
 // off-screen or the tab is hidden, a single still frame under prefers-reduced-motion. Any failure removes the canvas, so
 // the hero falls back to exactly the photo/video/plain design underneath. No backslashes/backticks (template literal).
 function _hero3dJs() {
@@ -16633,13 +16635,14 @@ var b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_
 var al=gl.getAttribLocation(P,'p');gl.enableVertexAttribArray(al);gl.vertexAttribPointer(al,2,gl.FLOAT,false,0,0);
 var uR=gl.getUniformLocation(P,'R'),uT=gl.getUniformLocation(P,'T'),uM=gl.getUniformLocation(P,'M'),uC=gl.getUniformLocation(P,'C');
 var k=rgb(c.getAttribute('data-a'));gl.uniform3f(uC,k[0],k[1],k[2]);
-var sc=(mode==='silk'?.5:.62)*(low?.7:1),dpr=Math.min(window.devicePixelRatio||1,1.5);
+var fine=false;try{fine=!!(window.matchMedia&&window.matchMedia('(pointer: fine)').matches)||(window.innerWidth||0)>=1024;}catch(e){}
+var sc=low?((mode==='silk'?.5:.62)*.7):(fine?(mode==='silk'?.85:1):(mode==='silk'?.6:.75)),dpr=Math.min(window.devicePixelRatio||1,low?1.5:2);
 var t0=performance.now(),last=0,n=0,acc=0,mx=0,my=0,tx=0,ty=0,vis=true,shown=false;
-function size(){var w=c.clientWidth||1,h=c.clientHeight||1,W=Math.max(1,Math.round(w*dpr*sc)),H=Math.max(1,Math.round(h*dpr*sc));if(c.width!==W||c.height!==H){c.width=W;c.height=H;}gl.viewport(0,0,W,H);gl.uniform2f(uR,W,H);}
+function size(){var w=c.clientWidth||1,h=c.clientHeight||1,k=1;if(w*h*dpr*dpr*sc*sc>5e6)k=Math.sqrt(5e6/(w*h*dpr*dpr*sc*sc));var W=Math.max(1,Math.round(w*dpr*sc*k)),H=Math.max(1,Math.round(h*dpr*sc*k));if(c.width!==W||c.height!==H){c.width=W;c.height=H;}gl.viewport(0,0,W,H);gl.uniform2f(uR,W,H);}
 function draw(now){gl.uniform1f(uT,rm?14:((now-t0)/1000)%3600);gl.uniform2f(uM,mx,my);gl.drawArrays(gl.TRIANGLES,0,3);if(!shown){shown=true;c.classList.add('x3d-on');}}
 function frame(now){raf=0;if(gone||halt)return;var dt=last?now-last:16;last=now;n++;
-if(n>30&&n<=90)acc+=dt;
-if(n===90){var avg=acc/60;if(avg>24&&sc>.31){sc=Math.max(.3,sc*.75);size();n=0;acc=0;}else if(avg>30){halt=true;draw(now);return;}}
+if(n>12&&n<=48)acc+=dt;
+if(n===48){var avg=acc/36;if(avg>24&&sc>.31){sc=Math.max(.3,sc*.75);size();n=0;acc=0;}else if(avg>30){halt=true;draw(now);return;}}
 mx+=(tx-mx)*.05;my+=(ty-my)*.05;draw(now);
 if(vis&&!document.hidden)raf=requestAnimationFrame(frame);}
 function go(){if(!raf&&!gone&&!halt&&!rm&&vis&&!document.hidden){last=0;raf=requestAnimationFrame(frame);}}
