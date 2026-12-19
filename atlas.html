@@ -14645,7 +14645,7 @@ const Atlas = (function(){
     posts:(Array.isArray(w.posts)?w.posts:[]).map(function(p){ return {slug:p.slug,title:p.title,body:p.body,excerpt:p.excerpt,published:p.published!==false,at:p.at}; }),   // Blog: emit all posts; the worker filters to published for /blog + per-post pages
     pages:(Array.isArray(w.pages)?w.pages:[]).map(function(p){ return {id:p.id,slug:p.slug,title:p.title,seoDesc:p.seoDesc,published:p.published!==false,nav:!!p.nav,at:p.at,sections:p.sections}; }),   // Custom pages: emit all; the worker filters to published + >=1 section for /p/<slug> + nav + sitemap
     homePageId:(w.homePageId||''),   // Increment 3: owner-designated homepage id -- worker renders this page's section stack above the #app booking form (empty = default marketing block; served page byte-identical)
-    analytics:{ ga:String(wk.ga||'').trim(), pixel:String(wk.pixel||'').trim() } }; if(String(w.design||'').toLowerCase()==='atelier'){ _cfg.design='atelier'; _cfg.mood=(String(w.mood||'').toLowerCase()||_atMoodFor((S.fleet&&S.fleet.id)||'')); } else if(String(w.design||'').toLowerCase()==='aurora'){ _cfg.design='aurora'; } return _cfg; }   // #24: GA + Meta/TikTok pixel actually injected into the served booking page (see worker _bookPageHtml)
+    analytics:{ ga:String(wk.ga||'').trim(), pixel:String(wk.pixel||'').trim() } }; if(String(w.fleetTitle||'').trim()) _cfg.fleetTitle=String(w.fleetTitle).trim().slice(0,60); if(String(w.design||'').toLowerCase()==='atelier'){ _cfg.design='atelier'; _cfg.mood=(String(w.mood||'').toLowerCase()||_atMoodFor((S.fleet&&S.fleet.id)||'')); } else if(String(w.design||'').toLowerCase()==='aurora'){ _cfg.design='aurora'; } return _cfg; }   // #24: GA + Meta/TikTok pixel actually injected into the served booking page (see worker _bookPageHtml)
   // Cross-sys G4: a signature of what the PUBLIC site would serve, captured at publish time. If the live Fleet/pricing/copy later diverges, the owner sees an "unpublished changes" badge (the served site keeps the last snapshot until re-publish).
   function _sitePubSig(){ try{ return JSON.stringify({a:_publicSiteAssets(),c:_publicSiteConfig(),h:_web().headline||'',ab:_web().about||''}); }catch(e){ return ''; } }
   function _siteDirty(){ var w=_web(); return !!w.published && w.pubSig!=null && w.pubSig!==_sitePubSig(); }   // guarded on pubSig!=null so sites published before this feature never false-positive as dirty
@@ -15335,8 +15335,8 @@ const Atlas = (function(){
   // Device preview toggle (desktop|tablet|mobile): lightweight -- resizes #webPrev in place so it never re-renders the builder (keeps scroll/focus). ADDITIVE, session-only, never persisted.
   function webSetDevice(d){ _webDevice=(d==='mobile'||d==='tablet')?d:'desktop'; var p=document.getElementById('webPrev'); if(_webLive){ _webLive=false; if(p){ p.innerHTML=_webPrevInner(); try{ _pgDecorateInline(); }catch(e){} } }   /* WAVE107: leaving Live mode restores the in-builder render */ if(p){ var mw=(_webDevice==='mobile')?'390px':(_webDevice==='tablet')?'768px':'100%'; p.style.maxWidth=mw; p.style.margin=(_webDevice==='desktop')?'0':'0 auto'; p.style.transition='max-width .18s ease'; } var ids=['desktop','tablet','mobile','live']; for(var i=0;i<ids.length;i++){ var b=document.getElementById('webDev-'+ids[i]); if(b){ if(ids[i]===_webDevice) b.classList.add('on'); else b.classList.remove('on'); } } }
   // One-step undo for the AI design/edit features: snapshot the design BEFORE an AI mutation into a MODULE var (never persisted -> no sync bloat).
-  function _webSnapshot(){ try{ var w=_web(); _webUndo=JSON.parse(JSON.stringify({headline:w.headline||'',tagline:w.tagline||'',about:w.about||'',homePageId:w.homePageId||'',pages:Array.isArray(w.pages)?w.pages:[],faq:Array.isArray(w.faq)?w.faq:[],posts:Array.isArray(w.posts)?w.posts:[],showFleet:w.showFleet,showAbout:w.showAbout,showContact:w.showContact,font:w.font||'',template:w.template||'',accent2:w.accent2||''})); }catch(e){ _webUndo=null; } }
-  function webUndoDesign(){ if(!_guard('webEdit'))return; if(!_webUndo){ toast('Nothing to undo yet.'); return; } if(!confirm('Undo the last Atlas change to your site? This restores your pages and homepage settings to just before it.'))return; var w=_web(); var s=_webUndo; w.headline=s.headline; w.tagline=s.tagline; w.about=s.about; w.homePageId=s.homePageId; w.pages=s.pages; w.faq=s.faq; w.posts=s.posts; w.showFleet=s.showFleet; w.showAbout=s.showAbout; w.showContact=s.showContact; w.font=s.font; w.template=s.template; w.accent2=s.accent2; _webUndo=null; _webEditPageId=''; save(); try{ renderWebsite(); }catch(e){} toast('Reverted the last change.'); }
+  function _webSnapshot(){ try{ var w=_web(); _webUndo=JSON.parse(JSON.stringify({headline:w.headline||'',tagline:w.tagline||'',about:w.about||'',homePageId:w.homePageId||'',pages:Array.isArray(w.pages)?w.pages:[],faq:Array.isArray(w.faq)?w.faq:[],posts:Array.isArray(w.posts)?w.posts:[],showFleet:w.showFleet,showAbout:w.showAbout,showContact:w.showContact,font:w.font||'',template:w.template||'',accent2:w.accent2||'',design:w.design||'',mood:w.mood||'',metaTitle:w.metaTitle||'',metaDescription:w.metaDescription||'',fleetTitle:w.fleetTitle||'',heroImage:w.heroImage||'',_atHomeStash:w._atHomeStash||''})); }catch(e){ _webUndo=null; } }
+  function webUndoDesign(){ if(!_guard('webEdit'))return; if(!_webUndo){ toast('Nothing to undo yet.'); return; } if(!confirm('Undo the last Atlas change to your site? This restores your pages and homepage settings to just before it.'))return; var w=_web(); var s=_webUndo; w.headline=s.headline; w.tagline=s.tagline; w.about=s.about; w.homePageId=s.homePageId; w.pages=s.pages; w.faq=s.faq; w.posts=s.posts; w.showFleet=s.showFleet; w.showAbout=s.showAbout; w.showContact=s.showContact; w.font=s.font; w.template=s.template; w.accent2=s.accent2; if('design' in s){ w.design=s.design; w.mood=s.mood; w.metaTitle=s.metaTitle; w.metaDescription=s.metaDescription; w.fleetTitle=s.fleetTitle; w.heroImage=s.heroImage; w._atHomeStash=s._atHomeStash; } _webUndo=null; _webEditPageId=''; save(); try{ renderWebsite(); }catch(e){} toast('Reverted the last change.'); }
   // ---- Website builder: font / template / accent / FAQ. All persist to _web() and publish via _publicSiteConfig()
   //      (the worker renders font/template/faq/accent2 on the served page). Reuses save/_web/setBrandColor/_aioHex. ----
   var WEB_FONTS=[['system','System (clean sans-serif)'],['serif','Serif (editorial)'],['modern','Modern (geometric sans)'],['elegant','Elegant (luxury serif)']];
@@ -15387,9 +15387,9 @@ const Atlas = (function(){
       +'<div class="field"><label>Second accent <span style="color:var(--muted);font-weight:500">(optional)</span></label><input class="input" id="webAccent2" placeholder="#10161C" value="'+esc(w.accent2||'')+'"></div></div>'
       +'<button class="btn btn--ghost btn--sm" onclick="Atlas.setWebAccent()">Apply colors</button>'
       +'<div class="bk-lenhint" style="margin:8px 0 0">Accents take a hex like <b>#C6A15B</b> or <b>#FFF</b>. The first sets your brand color across the dashboard, site and emails.</div>'
-      +'<div style="border-top:1px solid var(--line);margin:14px 0 0;padding-top:12px"><div style="font-weight:600;font-size:13px">Want something completely different?</div>'
-      +'<div class="desc" style="margin:2px 0 8px">None of the eight fit? Have Atlas design a <b>one-of-one</b> site &mdash; a unique, custom-built multi-section page shaped around your brand and '+esc(_adNouns())+', beyond the templates.</div>'
-      +'<button class="btn btn--primary btn--sm" id="aiDesignSiteBtn" onclick="Atlas.aiDesignSite()">Design a one-of-one site with Atlas</button>'
+      +'<div style="border-top:1px solid var(--line);margin:14px 0 0;padding-top:12px"><div style="font-weight:600;font-size:13px">Let Atlas design it for you</div>'
+      +'<div class="desc" style="margin:2px 0 8px">Atlas reads your business &mdash; what you rent, how customers book, your policies, photos and videos &mdash; then picks the right design (<b>Aurora</b>, <b>Atelier</b> or a custom page) and writes your headline, story, FAQ and search listing around your '+esc(_adNouns())+'. One click undoes it.</div>'
+      +'<button class="btn btn--primary btn--sm" id="aiDesignSiteBtn" onclick="Atlas.aiDesignSite()">Design my site with Atlas</button>'
       +(_webUndo?'<button class="btn btn--ghost btn--sm" style="margin-left:6px" onclick="Atlas.webUndoDesign()">&#8630; Undo</button>':'')+'</div>'; }
   function _webFaqHtml(){ return '<div id="webFaqBox">'+_webFaqInner()+'</div>'; }
   function _webRefreshFaq(){ var el=document.getElementById('webFaqBox'); if(el) el.innerHTML=_webFaqInner(); }
@@ -15601,12 +15601,41 @@ const Atlas = (function(){
     if(out[out.length-1].type!=='cta'){ var cta=_pgNewSection('cta'); if(cta) out.push(cta); }
     if(out.length>12){ var last=out[out.length-1]; out=out.slice(0,11); out.push(last); }
     return out; }
-  /* AI call (mirrors _aiSiteCopyGen exactly): hits the same /api/aio council, adopts the server credit balance, 20s hard
-     stop, cb(null) on ANY failure (flag off / no live backend / non-2xx / no text / unparseable / stall / throw). Parses
-     the first candidate that yields a valid object with the SAME string-aware brace scan as _aiParseCopy, validates that
-     sections is a non-empty array, and hands back {headline,tagline,layout}. Never throws. */
+  // AI SITE DIRECTOR (upgrade of the one-of-one designer). Reads THIS business -- what it rents (industry read below), how
+  // customers book (rate unit), its policies, item details and the photos/videos it has -- then returns a full direction:
+  // design (aurora | atelier | classic), mood, font, hero copy, vehicles heading, FAQ, search listing, and (classic only) a
+  // section layout. One advisor (single:true -> 1 credit, strict JSON) instead of the 3-way council. The request carries a
+  // per-click token so a cached answer is never replayed for a deliberate re-design. Pure data in, validated data out.
+  function _aiIndustryRead(){ try{
+    var ids=((typeof _fleetSel==='function'?_fleetSel():[(S.fleet&&S.fleet.id)])||[]).join(' ');
+    var inv=(DATA.assets||[]).slice(0,40).map(function(a){ return (a&&a.name||'')+' '+(a&&a.type||''); }).join(' ');
+    var t=(ids+' '+inv+' '+((S.brand&&S.brand.name)||'')).toLowerCase(), hourly=String((S.money&&S.money.rateModel)||'')==='hour';
+    var R=function(key,label,design,voice,faq){ return {key:key,label:label,design:design,voice:voice,faq:faq}; };
+    if((hourly && /chauffeur|limo|black ?car|executive|escalade|sprinter|suburban|navigator|tahoe|yukon|s-?class|maybach|party bus|coach|airport/.test(t)) || /chauffeur|limousine|black ?car|transportation/.test(t)) return R('chauffeur','chauffeured / executive transportation (driver included)','aurora','rides, arrivals, chauffeurs, discretion and on-time airport, corporate and event travel -- never say rent','airport pickups and flight tracking, wait time, hourly minimums, child seats, cancellations');
+    if(/yacht|boat|sail|catamaran|pontoon|jet ?ski|wave ?runner|marine|charter|vessel/.test(t)) return R('marine','yacht / boat charter','aurora','days on the water, the captain and crew, swim stops and sunset cruises','captain and crew, guest limits, what to bring, weather, deposits');
+    if(/lamborghini|ferrari|mclaren|rolls|bentley|porsche|aston|maserati|exotic|supercar|corvette|g-?wagon|g63|urus|cullinan|huracan|luxury/.test(t)) return R('exotic','exotic / luxury car rental','aurora','presence, performance and the drive itself, delivered to the door','age and license rules, deposit, mileage, insurance, delivery');
+    if(/villa|home|house|condo|apartment|cabin|suite|loft|property|stay|venue|studio/.test(t)) return R('stay','vacation stays / property','atelier','calm, light, the neighborhood and the stay itself','check-in and check-out, guests, parking, pets, cancellations');
+    if(/\brv\b|camper|motorhome|campervan|travel trailer/.test(t)) return R('rv','RV / camper rental','atelier','road trips, campsites and freedom, with the practical details covered','mileage, generator, pets, pickup and return, deposits');
+    if(/tent|party|bounce|wedding|chair|table|linen|dj|photo ?booth|event|stage|lighting/.test(t)) return R('event','party / event rentals','classic','easy, fun and handled -- delivered and set up','delivery and setup, service area, weather, damage, deposits');
+    if(/excavator|lift|forklift|equipment|tool|skid|generator|compressor|scaffold|trailer|dumpster/.test(t)) return R('equipment','equipment rental','classic','practical specs, availability and jobsite delivery','delivery, operator requirements, fuel, damage waiver, hours');
+    if(/car|suv|sedan|truck|van|jeep|tesla|vehicle|bike|scooter|moto/.test(t)) return R('vehicles','vehicle rental','atelier','clean, confident and easy -- the right vehicle, ready when you are','age and license rules, deposit, mileage, insurance, pickup');
+    return R('general','rental business','atelier','specific to what they rent and how customers book','booking, deposits, cancellations, pickup or delivery');
+  }catch(e){ return {key:'general',label:'rental business',design:'atelier',voice:'',faq:''}; } }
+  function _aiSiteDesignCtx(ind){ var p=[], w=_web(), A=(DATA.assets||[]);
+    try{ p.push(_aioBizContext()); }catch(e){}
+    p.push('Industry read: '+ind.label+'. Suggested design: '+ind.design+' (choose another only for a clear reason). Voice: '+ind.voice+'. Typical FAQ topics: '+ind.faq+'.');
+    try{ var nPh=A.filter(function(a){ return /^(https:|data:image\/)/i.test(String(a&&a.photo||'')); }).length, nV=A.filter(function(a){ return /^https:\/\//i.test(String(a&&a.video||'')); }).length;
+      p.push('Media: hero video '+(_webHeroVideoSrc()?'YES':'no')+', hero photo '+(_webHeroSrc()?'yes':'no')+', '+nPh+' of '+A.length+' items with photos, '+nV+' with video.'); }catch(e){}
+    try{ var det=A.slice(0,10).map(function(a){ if(!a||!a.name) return ''; var d=String(a.desc||'').replace(/\s+/g,' ').trim().slice(0,110), sp=''; try{ sp=(_assetSpecsLabeled(a)||[]).slice(0,4).map(function(x){ return x.l+' '+x.v; }).join(', '); }catch(e){} return a.name+(d?(': '+d):'')+(sp?(' ('+sp+')'):''); }).filter(Boolean); if(det.length) p.push('Item details: '+det.join(' | ')); }catch(e){}
+    try{ var m=S.money||{}, pol=[]; if(m.depositHold) pol.push('card hold at booking'); if(m.hold&&m.hold.type&&m.hold.type!=='none'&&Number(m.hold.value)>0) pol.push('security deposit '+(m.hold.type==='fixed'?money(Number(m.hold.value)):(m.hold.value+'%')));
+      var cp=String((S.legal&&S.legal.cancelPolicy)||'').replace(/\s+/g,' ').trim(); if(cp) pol.push('cancellation policy: '+cp.slice(0,260)); if(pol.length) p.push('Policies: '+pol.join('; ')); }catch(e){}
+    if(String(w.headline||'').trim()) p.push('Current headline: '+String(w.headline).slice(0,120));
+    if(String(w.tagline||'').trim()) p.push('Current tagline: '+String(w.tagline).slice(0,160));
+    if(String(w.about||'').trim()) p.push('Current about: '+String(w.about).slice(0,400));
+    return p.join('\n').slice(0,3600); }
   function _aiSiteDesignGen(cb){
     var done=false, fin=function(x){ if(done)return; done=true; try{ cb(x); }catch(e){} };
+    var str=function(v,n){ return String(v==null?'':v).replace(/[\u0000-\u001f\u007f]/g,' ').replace(/\s+/g,' ').trim().slice(0,n); };
     var parse=function(text){ try{
         var s=String(text||''); if(!s) return null;
         var a=s.indexOf('{'); if(a<0) return null;
@@ -15616,42 +15645,40 @@ const Atlas = (function(){
           else { if(ch==='"'){ inStr=true; } else if(ch==='{'){ depth++; } else if(ch==='}'){ depth--; if(depth===0){ end=i; break; } } }
         }
         if(end<0) return null;
-        var obj=JSON.parse(s.slice(a,end+1));
-        if(!obj || typeof obj!=='object' || !Array.isArray(obj.sections) || !obj.sections.length) return null;
-        return { headline:String(obj.headline||'').trim().slice(0,90), tagline:String(obj.tagline||'').trim().slice(0,200), layout:obj.sections };
+        var obj=JSON.parse(s.slice(a,end+1)); if(!obj || typeof obj!=='object') return null;
+        var d=String(obj.design||'').toLowerCase(); if(!/^(aurora|atelier|classic)$/.test(d)) d='';
+        var faq=(Array.isArray(obj.faq)?obj.faq:[]).map(function(f){ return {q:str(f&&f.q,200), a:str(f&&f.a,1000)}; }).filter(function(f){ return f.q&&f.a; }).slice(0,8);
+        var o={ design:d, mood:(/^(onyx|ivory|marine|midnight|sand)$/.test(String(obj.mood||''))?String(obj.mood):''), font:(WEB_FONTS.some(function(f){ return f[0]===obj.font; })?String(obj.font):''),
+          headline:str(obj.headline,90), tagline:str(obj.tagline,200), about:str(obj.about,1200), fleetTitle:str(obj.fleetTitle,60), faq:faq,
+          metaTitle:str(obj.metaTitle,70), metaDescription:str(obj.metaDescription,300), layout:(Array.isArray(obj.sections)?obj.sections:[]) };
+        if(!o.headline || (!o.design && !o.layout.length)) return null;
+        return o;
       }catch(e){ return null; } };
     try{
       if(!_flags().aiSiteCopy || !(ATLAS_BACKEND && _apiCsrf)){ fin(null); return; }
-      var prompt='Design the homepage of THIS rental business as an ordered list of sections. Use ONLY the facts in the'
-        +' context below -- never invent locations, prices, reviews, awards or fleet counts. Infer the tone (luxury vs'
-        +' budget) from the brand and fleet. Choose 5 to 8 sections that best fit this specific business, from EXACTLY'
-        +' these types: hero, features, split, stats, fleet, gallery, faq, cta, text, contact. ALWAYS start with hero and'
-        +' end with cta. Include a fleet section (it renders their real inventory) and usually features plus one split and'
-        +' a faq. For each section include ONLY its text content: hero (heading at most 90 chars, subheading, btnLabel);'
-        +' features (heading plus 3 items each {title, text}); split (heading, body, side "left" or "right"); stats (3'
-        +' items {number, label} using ONLY true numbers from the context or generic ones like "24/7" or "100%"); cta'
-        +' (heading, btnLabel). fleet, gallery, faq and contact need only a heading. Any section may also set align'
-        +' ("left","center","right"), pad ("compact","normal","spacious") and bg (a hex color like "#0b1f17"). Respond with ONLY a JSON object and'
-        +' nothing else -- no markdown, no commentary -- in EXACTLY this shape: {"headline":"...","tagline":"...",'
-        +'"sections":[{"type":"hero","heading":"...","subheading":"...","btnLabel":"Book now"},{"type":"features",'
-        +'"heading":"...","items":[{"title":"...","text":"..."}]},{"type":"split","heading":"...","body":"...",'
-        +'"side":"left"},{"type":"fleet","heading":"..."},{"type":"faq"},{"type":"cta","heading":"...",'
-        +'"btnLabel":"Book now"}]}';
-      var _to=setTimeout(function(){ fin(null); }, 20000);   // hard client-side stop (same as _aiSiteCopyGen)
-      _api('/api/aio',{method:'POST',body:{q:prompt, context:_aioBizContext()}}).then(function(res){
+      var ind=_aiIndustryRead();
+      var prompt='Art-direct and write the website for THIS business. Use ONLY facts in the context -- never invent prices, reviews, awards, years, locations or counts. Sound like this exact business (its city, its real items, how customers book); no generic rental boilerplate. If the service is hourly or chauffeured, write about rides, chauffeurs and arrivals, not renting.'
+        +' Pick design: aurora = cinematic dark with motion and video (luxury, exotic, chauffeur, yachts, or any business with video); atelier = refined editorial (stays, boutique, everyday premium); classic = a practical sections page (equipment, party, utility).'
+        +' Return ONLY JSON, no markdown: {"design":"aurora|atelier|classic","mood":"onyx|ivory|marine|midnight|sand (atelier only)","font":"elegant|serif|modern|system","headline":"max 8 words; wrap 1-3 key words in *asterisks*","tagline":"max 60 chars: service + city","about":"2-3 specific sentences, max 420 chars","fleetTitle":"max 3 words","faq":[4-6 {"q":"...","a":"..."} from the policies given; if a policy is unknown, say how to ask instead of inventing],"metaTitle":"max 60 chars","metaDescription":"max 155 chars",'
+        +'"sections":[classic only: 5-8 of hero,features,split,stats,fleet,gallery,faq,cta,text,contact; start hero, end cta; hero{heading,subheading,btnLabel}; features{heading,items:[3 {title,text}]}; split{heading,body,side}; stats{items:[3 {number,label}] true numbers or 24/7 style}; cta{heading,btnLabel}; others {heading}]}'
+        +' [design request '+Date.now().toString(36)+']';
+      var _to=setTimeout(function(){ fin(null); }, 40000);   // hard client-side stop
+      _api('/api/aio',{method:'POST',body:{q:prompt, context:_aiSiteDesignCtx(ind), single:true}}).then(function(res){
         clearTimeout(_to);
         var j=(res&&res.json)||{};
         try{ if(typeof j.credits==='number'){ if(!S.credits)S.credits={}; S.credits.bal=j.credits; save(); } }catch(e){}   // adopt the server-authoritative credit balance
         if(!(res&&res.status>=200&&res.status<300) || j.error){ fin(null); return; }
         var cands=[]; if(j.synthesis) cands.push(String(j.synthesis));
         (j.models||[]).forEach(function(m){ if(m&&m.text) cands.push(String(m.text)); });
-        for(var i=0;i<cands.length;i++){ var o=parse(cands[i]); if(o){ try{_aioEmit('content','site.design','good');}catch(e){} fin(o); return; } }
+        for(var i=0;i<cands.length;i++){ var o=parse(cands[i]); if(o){ if(!o.design) o.design=ind.design; o.industry=ind.key; try{_aioEmit('content','site.design','good');}catch(e){} fin(o); return; } }
         fin(null);
       }).catch(function(){ clearTimeout(_to); fin(null); });
     }catch(e){ fin(null); }
   }
-  // Owner action (PUBLIC): design a full multi-section page with the AI, drop it onto a custom page (reusing/refreshing a
-  // prior AI page if one exists), then open it in the editor. Button loading-state is always restored, even on a throw.
+  // Owner action (PUBLIC): let Atlas design the whole site. Aurora / Atelier -> the design owns the homepage (any custom
+  // homepage is kept under Pages, exactly like the design's homepage toggle); Classic -> a custom multi-section page set as
+  // the homepage (the original one-of-one flow). Copy, FAQ and the search listing are REPLACED because the owner asked for a
+  // design; _webSnapshot() above makes the whole change one-click undoable. Button loading-state is always restored.
   function aiDesignSite(){
     if(!_guard('webEdit','Designing your site'))return;
     // A2 (honest messaging): when the AI can't run -- no backend (preview mode) or the AI copy flag is off -- say exactly
@@ -15663,21 +15690,37 @@ const Atlas = (function(){
     var restore=function(){ try{ if(btn){ btn.disabled=false; btn.innerHTML=_lbl; } }catch(e){} };
     var fail=function(){ restore(); toast('Atlas couldn\'t design the site right now -- you may be out of AI credits, or the AI is busy. Try again in a moment, or build sections manually.'); };
     try{
-      if(btn){ btn.disabled=true; btn.innerHTML='Designing your site\u2026'; }
+      if(btn){ btn.disabled=true; btn.innerHTML='Reading your business\u2026'; }
       _aiSiteDesignGen(function(res){ try{
         if(!res){ fail(); return; }
-        var secs=_aiComposeSections(res.layout); if(!secs||!secs.length){ fail(); return; }
-        var w=_web();
-        if(res.headline && !String(w.headline||'').trim()) w.headline=String(res.headline).slice(0,120);   // optional polish: only fill when empty
-        if(res.tagline && !String(w.tagline||'').trim()) w.tagline=String(res.tagline).slice(0,200);
+        var w=_web(), d=res.design||'classic';
+        if(res.headline) w.headline=res.headline;
+        if(res.tagline) w.tagline=res.tagline;
+        if(res.about) w.about=res.about;
+        if(res.fleetTitle) w.fleetTitle=res.fleetTitle;
+        if(res.faq && res.faq.length>=2) w.faq=res.faq;
+        if(res.metaTitle) w.metaTitle=res.metaTitle;
+        if(res.metaDescription) w.metaDescription=res.metaDescription;
+        if(res.font) w.font=res.font;
+        if(!_webHeroSrc()){ var _hp=(DATA.assets||[]).map(function(a){ return String((a&&a.photo)||''); }).filter(function(u){ return /^https:\/\//i.test(u); })[0]; if(_hp) w.heroImage=_hp; }   // no hero photo yet -> lead with their own best photo
+        if(d==='aurora'||d==='atelier'){
+          w.design=d; if(d==='atelier') w.mood=res.mood||w.mood||'';
+          if(w.homePageId){ w._atHomeStash=w.homePageId; w.homePageId=''; }
+          save(); try{ renderWebsite(); }catch(e){ try{ _webRefreshPreview(); }catch(_e){} }
+          restore(); toast('Atlas designed your site in '+(d==='aurora'?'Aurora':'Atelier')+' with new copy, FAQ and search listing -- preview it, then Publish. Undo is one click.');
+          return;
+        }
+        w.design=''; w._atHomeStash='';
+        var secs=_aiComposeSections(res.layout);
+        if(!secs||!secs.length){ save(); try{ renderWebsite(); }catch(e){ try{ _webRefreshPreview(); }catch(_e){} } restore(); toast('Atlas rewrote your copy, FAQ and search listing -- preview it, then Publish. Undo is one click.'); return; }
         var pages=Array.isArray(w.pages)?w.pages:[], existing=null;
         for(var i=0;i<pages.length;i++){ if(pages[i]&&pages[i]._aiDesigned){ existing=pages[i]; break; } }   // reuse a prior AI-designed page
         var id;
         if(existing){ existing.sections=secs; id=existing.id; save(); }
         else { id=webPageAdd((S.brand&&S.brand.name)||'Home', null, secs); if(!id){ fail(); return; } var pg=_webPage(id); if(pg){ pg._aiDesigned=true; pg.nav=true; } save(); }
-        try{ w.homePageId=id; save(); }catch(e){}   // A1: the flagship flow now actually makes the designed page your HOMEPAGE (worker renders it above the booking form). Was a disconnect -- owner published and their home was unchanged. Reversible via "Set as homepage".
-        _webEditPageId=id; try{ renderWebsite(); }catch(e){ _webRefreshPages(); _webRefreshPreview(); }   // full builder render so the editor opens AND the "Undo last change" button appears (mirrors webPageStarterLanding + surfaces undo)
-        restore(); toast('Your site is designed and set as your homepage -- edit any section or publish.');
+        try{ w.homePageId=id; save(); }catch(e){}   // A1: the designed page becomes the HOMEPAGE (worker renders it above the booking form). Reversible via "Set as homepage" or Undo.
+        _webEditPageId=id; try{ renderWebsite(); }catch(e){ _webRefreshPages(); _webRefreshPreview(); }   // full builder render so the editor opens AND the "Undo" button appears
+        restore(); toast('Atlas designed your site, copy, FAQ and search listing, and set it as your homepage -- edit any section or publish.');
       }catch(e){ fail(); } });
     }catch(e){ restore(); }
   }

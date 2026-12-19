@@ -252,6 +252,25 @@
   .opt.on{border-color:var(--em2);color:var(--ink);background:var(--emdim)}
   .modal-f{display:flex;gap:9px;padding:14px 18px;border-top:1px solid var(--line);background:rgba(12,19,16,.5)}
   .modal-f .btn{flex:1}
+  .modal.sc-wide{max-width:760px}
+  .sc-body{max-height:72vh;overflow:auto}
+  .sc-top{display:flex;align-items:center;flex-wrap:wrap;gap:4px}
+  .sc-link{color:var(--gold2);font-weight:600;font-size:13px;text-decoration:none}
+  .sc-sec{border-top:1px solid var(--line);margin-top:14px;padding-top:14px}
+  .sc-opts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .sc-opts .opt{cursor:pointer;font-family:inherit;width:100%}
+  .sc-chk{display:flex;gap:8px;align-items:center;font-size:12.5px;color:var(--mut);margin-top:10px}
+  .sc-row{display:flex;align-items:center;gap:12px;padding:8px 0}
+  .sc-grow{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+  .sc-grow b{font-size:13px;color:var(--ink);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sc-grow span{font-size:12px;color:var(--mut)}
+  .sc-hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+  .sc-up{cursor:pointer;position:relative}
+  .sc-up input{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
+  .sc-up:focus-within{outline:2px solid var(--gold2);outline-offset:2px}
+  .sc-undo{flex:none;width:auto}
+  .sc-body textarea.inp{font-family:inherit;resize:vertical;line-height:1.5}
+  @media(max-width:600px){.sc-opts{grid-template-columns:1fr}.sc-row{flex-wrap:wrap}}
   select.inp{appearance:none;-webkit-appearance:none}
 
   .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(10px);z-index:80;background:#0c1712;border:1px solid var(--line2);color:var(--ink);padding:11px 16px;border-radius:11px;font-size:13px;display:flex;align-items:center;gap:9px;opacity:0;transition:.25s;box-shadow:0 12px 40px rgba(0,0,0,.5);pointer-events:none}
@@ -1715,7 +1734,7 @@ function renderMembers(){ var _money=_canSeeMoney(); var q=($('memSearch').value
       '<td class="hide-sm"><span class="tier-tag">'+esc(TIER_LABEL[m.tier]||m.tier||'--')+'</span></td>'+
       '<td class="hide-sm mut num">'+dstr(m.created_at)+'</td>'+
       (_money?('<td style="text-align:right" class="money num">'+centsUSD(m.revenue_cents||0)+'</td>'):'')+
-      '<td style="text-align:right;white-space:nowrap">'+((DATA.aiCfg&&DATA.aiCfg.ai_hq_enabled)?('<button class="chip" onclick="aiHealth(&quot;'+esc(m.tenant_id)+'&quot;)">Health</button> '):'')+(_isOwner()?((m.custom_domain?('<button class="chip" title="Re-provision '+esc(m.custom_domain)+' at the edge (fixes a stuck / 522 custom domain)" onclick="fixMemberDomain(&quot;'+esc(m.tenant_id)+'&quot;)">Fix domain</button> '+'<button class="chip" title="Re-assert the bare-root (apex) cert for '+esc(m.custom_domain)+' with NO reset -- use when www works but the bare root is dead" onclick="reassertApexCert(&quot;'+esc(m.tenant_id)+'&quot;)">Apex cert</button> '+(m.custom_domain_status!=='live'?('<button class="chip" style="color:#2ea043" title="Flip '+esc(m.custom_domain)+' to LIVE now (requires an active edge certificate)" onclick="promoteMemberDomain(&quot;'+esc(m.tenant_id)+'&quot;)">Go live</button> '):'')):'')+'<button class="chip" onclick="openGrant(&quot;'+esc(m.tenant_id)+'&quot;)">Grant</button> <button class="chip" style="color:#e5484d;margin-left:4px" onclick="delMember(&quot;'+esc(m.tenant_id)+'&quot;)">Delete</button>'):'')+'</td>'+
+      '<td style="text-align:right;white-space:nowrap">'+(_isOwner()?('<button class="chip" title="Website concierge: design, hero video, vehicle videos" onclick="openSiteConcierge(&quot;'+esc(m.tenant_id)+'&quot;)">Website</button> '):'')+((DATA.aiCfg&&DATA.aiCfg.ai_hq_enabled)?('<button class="chip" onclick="aiHealth(&quot;'+esc(m.tenant_id)+'&quot;)">Health</button> '):'')+(_isOwner()?((m.custom_domain?('<button class="chip" title="Re-provision '+esc(m.custom_domain)+' at the edge (fixes a stuck / 522 custom domain)" onclick="fixMemberDomain(&quot;'+esc(m.tenant_id)+'&quot;)">Fix domain</button> '+'<button class="chip" title="Re-assert the bare-root (apex) cert for '+esc(m.custom_domain)+' with NO reset -- use when www works but the bare root is dead" onclick="reassertApexCert(&quot;'+esc(m.tenant_id)+'&quot;)">Apex cert</button> '+(m.custom_domain_status!=='live'?('<button class="chip" style="color:#2ea043" title="Flip '+esc(m.custom_domain)+' to LIVE now (requires an active edge certificate)" onclick="promoteMemberDomain(&quot;'+esc(m.tenant_id)+'&quot;)">Go live</button> '):'')):'')+'<button class="chip" onclick="openGrant(&quot;'+esc(m.tenant_id)+'&quot;)">Grant</button> <button class="chip" style="color:#e5484d;margin-left:4px" onclick="delMember(&quot;'+esc(m.tenant_id)+'&quot;)">Delete</button>'):'')+'</td>'+
     '</tr>';
   }).join('');
   $('memTbl').innerHTML=head+'<tbody>'+body+'</tbody>';
@@ -1982,7 +2001,98 @@ function doGrant(){ var body={tenant_id:_grant.id, action:_grant.action}; if(_gr
       else toast('Grant applied');
       loadAll(true); }
     else toast((r.json&&r.json.error)||'Could not apply grant'); }); }
-function closeModal(){ $('scrim').classList.remove('on'); try{ if(window._hqModalRestore) window._hqModalRestore(); }catch(e){} }
+/* ================= HQ WEBSITE CONCIERGE (owner-only) =================
+   Apply a premium design (Aurora / Atelier / Classic), hero photo + video, hero copy and per-vehicle videos to a member's
+   site without signing in to their account. Changes are staged here, then written in ONE apply (server: /api/admin/site/*),
+   which stores an undo point first and audits on the member. Uploads go straight to the member's own encrypted file space. */
+var _sc=null;
+var _SC_X='<svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+var _SC_DESIGNS=[['classic','Classic','Their current template'],['atelier','Atelier','Refined editorial'],['aurora','Aurora','Cinematic &middot; 3D + video']];
+function openSiteConcierge(tid){ if(!_isOwner()) return; var m=null,_L=DATA.members||[]; for(var i=0;i<_L.length;i++){ if(_L[i].tenant_id===tid){ m=_L[i]; break; } } if(!m) return;
+  _sc={tid:m.tenant_id, name:(m.name||m.email||'member'), d:null, p:{}, av:{}, busy:'', undoArm:0, aiReason:''};
+  $('modal').classList.add('sc-wide');
+  $('modal').innerHTML='<div class="modal-h"><h3>Website &middot; '+esc(_sc.name)+'</h3><div class="sp" style="flex:1"></div><button class="icon-btn" aria-label="Close" onclick="closeModal()">'+_SC_X+'</button></div>'+
+    '<div class="modal-b sc-body" id="scBody"><div class="desc" style="margin:0">Loading their site&hellip;</div></div><div class="modal-f" id="scFoot"></div>';
+  $('scrim').classList.add('on'); _scLoad(); }
+function _scLoad(){ var tid=_sc&&_sc.tid; if(!tid) return;
+  api('/api/admin/site?tenant_id='+encodeURIComponent(tid)).then(function(r){ if(!_sc||_sc.tid!==tid) return;
+    if(r.json&&r.json.ok){ _sc.d=r.json; _sc.p={}; _sc.av={}; _sc.undoArm=0; _scRender(); }
+    else { $('scBody').innerHTML='<div class="desc" style="margin:0">'+esc((r.json&&r.json.error)||'Could not load this member\u2019s site.')+'</div>'; $('scFoot').innerHTML='<button class="btn ghost" onclick="closeModal()">Close</button>'; } }); }
+function _scBase(){ var d=_sc.d; return (d.published&&d.live)?d.live:d.draft; }   // what visitors see now (live snapshot), else their builder draft
+function _scVal(k){ if(Object.prototype.hasOwnProperty.call(_sc.p,k)) return _sc.p[k]; var b=_scBase(); return (b&&b[k]!=null)?b[k]:''; }
+function _scDesign(){ var v=String(_scVal('design')||'').toLowerCase(); return (v==='aurora'||v==='atelier')?v:'classic'; }
+function _scDirty(){ return Object.keys(_sc.p).length>0 || Object.keys(_sc.av).length>0; }
+function _scThumb(u,kind,w,h){ u=String(u||''); var st='width:'+w+'px;height:'+h+'px;object-fit:cover;border-radius:8px;background:#05080a;border:1px solid var(--line2);flex:none';
+  if(!u) return '<div style="'+st+';display:flex;align-items:center;justify-content:center;color:var(--mut2);font-size:11px">None</div>';
+  if(kind==='video') return '<video src="'+esc(u)+'#t=0.6" muted playsinline preload="metadata" style="'+st+'"></video>';
+  return '<img src="'+esc(u)+'" alt="" style="'+st+'">'; }
+function _scRender(){ if(!_sc||!_sc.d) return; var d=_sc.d, t=d.tenant||{}, L=d.links||{}, dz=_scDesign(), b=_scBase()||{};
+  var live=L.custom||L.site||L.book||'';
+  var h='<div class="sc-top">'+(live?('<a class="sc-link" href="'+esc(live)+'" target="_blank" rel="noopener">'+esc(live.replace(/^https:\/\//,'').replace(/\/$/,''))+' &#8599;</a>'):'<span class="mut">No site link yet</span>')+
+    ' <span class="pill '+(d.published?'active':'gray')+'" style="margin-left:6px">'+(d.published?'Published':'Not published')+'</span>'+
+    (d.published&&d.live?(' <span class="mut" style="font-size:12px;margin-left:6px">Live design: <b style="color:var(--ink)">'+esc((d.live.design||'classic').replace(/^./,function(c){return c.toUpperCase();}))+'</b></span>'):'')+'</div>';
+  if(!d.published) h+='<div class="desc" style="margin:10px 0 0">Their site isn&rsquo;t published, so changes save to their builder and go live when they publish.</div>';
+  h+='<div class="sc-sec"><div class="fld"><label>Design</label></div><div class="sc-opts">'+_SC_DESIGNS.map(function(o){ return '<button type="button" class="opt'+(dz===o[0]?' on':'')+'" onclick="scSet(&quot;design&quot;,&quot;'+o[0]+'&quot;)"><b style="display:block;font-size:13px">'+o[1]+'</b><span style="font-weight:500;font-size:11px;opacity:.75">'+o[2]+'</span></button>'; }).join('')+'</div>';
+  if((d.draft&&d.draft.customHome)&&dz!=='classic'){ var th=Object.prototype.hasOwnProperty.call(_sc.p,'takeHome')?!!_sc.p.takeHome:false;
+    h+='<label class="sc-chk"><input type="checkbox"'+(th?' checked':'')+' onchange="scSet(&quot;takeHome&quot;,this.checked)"> Let '+(dz==='aurora'?'Aurora':'Atelier')+' take over their homepage (their custom homepage stays under Pages)</label>'; }
+  if(_sc.aiReason) h+='<div class="desc" style="margin:8px 0 0">AI suggestion: '+esc(_sc.aiReason)+'</div>';
+  h+='</div>';
+  h+='<div class="sc-sec"><div class="fld"><label>Hero</label></div><div class="sc-row">'+_scThumb(_scVal('heroImage'),'image',112,64)+'<div class="sc-grow"><b>Hero photo</b><span>'+(b.heroImageExt&&!Object.prototype.hasOwnProperty.call(_sc.p,'heroImage')?'Hosted elsewhere &mdash; upload one here to replace it':'Shows behind the headline (and while the video loads)')+'</span></div>'+
+    '<label class="chip sc-up">Upload photo<input type="file" accept="image/jpeg,image/png,image/webp" onchange="scUpload(this,&quot;heroImage&quot;)"></label>'+(_scVal('heroImage')?' <button class="chip" onclick="scSet(&quot;heroImage&quot;,&quot;&quot;)">Remove</button>':'')+'</div>'+
+    '<div class="sc-row">'+_scThumb(_scVal('heroVideo'),'video',112,64)+'<div class="sc-grow"><b>Hero video</b><span>'+(dz==='aurora'?'Loops silently behind the headline. Best: MP4, 1080p, 8&ndash;20s.':'Plays on the Aurora design &mdash; switch the design above to show it.')+'</span></div>'+
+    '<label class="chip sc-up">'+(_scVal('heroVideo')?'Replace video':'Upload video')+'<input type="file" accept="video/mp4,video/webm,video/quicktime" onchange="scUpload(this,&quot;heroVideo&quot;)"></label>'+(_scVal('heroVideo')?' <button class="chip" onclick="scSet(&quot;heroVideo&quot;,&quot;&quot;)">Remove</button>':'')+'</div></div>';
+  h+='<div class="sc-sec"><div class="sc-hd"><div class="fld" style="margin:0"><label>Hero copy</label></div><button class="chip" id="scAiBtn" onclick="scAiDraft()"'+(_sc.busy?' disabled':'')+'>'+(_sc.busy==='ai'?'Drafting&hellip;':'Draft with AI')+'</button></div>'+
+    '<div class="fld"><label>Headline <span style="text-transform:none;letter-spacing:0;font-weight:500">&mdash; wrap a word in *stars* to highlight it</span></label><input class="inp" maxlength="120" value="'+esc(_scVal('headline'))+'" oninput="scText(&quot;headline&quot;,this.value)"></div>'+
+    '<div class="fld"><label>Eyebrow line</label><input class="inp" maxlength="200" value="'+esc(_scVal('tagline'))+'" oninput="scText(&quot;tagline&quot;,this.value)"></div>'+
+    '<div class="fld"><label>About</label><textarea class="inp" rows="3" maxlength="2000" oninput="scText(&quot;about&quot;,this.value)">'+esc(_scVal('about'))+'</textarea></div>'+
+    '<div class="fld" style="margin:0"><label>Vehicles heading</label><input class="inp" maxlength="60" placeholder="Our fleet" value="'+esc(_scVal('fleetTitle'))+'" oninput="scText(&quot;fleetTitle&quot;,this.value)"></div></div>';
+  var A=d.assets||[];
+  h+='<div class="sc-sec"><div class="fld"><label>Vehicle videos <span style="text-transform:none;letter-spacing:0;font-weight:500">&mdash; play on hover and on each vehicle&rsquo;s page</span></label></div>'+
+    (A.length?A.map(function(a,i){ var v=Object.prototype.hasOwnProperty.call(_sc.av,a.id)?_sc.av[a.id]:(a.video||''); var ch=Object.prototype.hasOwnProperty.call(_sc.av,a.id);
+      return '<div class="sc-row">'+(v?_scThumb(v,'video',84,52):_scThumb(a.photo,'image',84,52))+'<div class="sc-grow"><b>'+esc(a.name||'Vehicle')+'</b><span>'+esc(a.type||'')+(a.live?'':' &middot; not on the live site yet')+(a.videoExt&&!ch?' &middot; video hosted elsewhere':'')+(ch?(v?' &middot; <span style="color:var(--gold2)">new video</span>':' &middot; <span style="color:#e5a54b">video removed</span>'):'')+'</span></div>'+
+        '<label class="chip sc-up">'+(v?'Replace':'Add video')+'<input type="file" accept="video/mp4,video/webm,video/quicktime" onchange="scUpload(this,&quot;asset&quot;,'+i+')"></label>'+(v?' <button class="chip" onclick="scAssetClear('+i+')">Remove</button>':'')+'</div>'; }).join(''):'<div class="desc" style="margin:0">No vehicles yet.</div>')+'</div>';
+  $('scBody').innerHTML=h; _scFoot(); }
+function _scFoot(){ if(!_sc||!_sc.d) return; var dirty=_scDirty(), busy=!!_sc.busy;
+  var undo=_sc.d.undo?('<button class="btn ghost sc-undo" onclick="scUndo()"'+(busy?' disabled':'')+'>'+(_sc.undoArm===2?'Undo anyway':(_sc.undoArm===1?'Click again to undo':'Undo last change'))+'</button>'):'';
+  $('scFoot').innerHTML=undo+'<div style="flex:1"></div><button class="btn ghost" style="flex:none;width:auto" onclick="closeModal()">'+(dirty?'Cancel':'Close')+'</button>'+
+    '<button class="btn gold" style="flex:none;width:auto" onclick="scApply()"'+((!dirty||busy)?' disabled':'')+'>'+(_sc.busy==='apply'?'Applying&hellip;':(_sc.d.published?'Apply to live site':'Save to their builder'))+'</button>'; }
+function scSet(k,v){ if(!_sc||!_sc.d) return; var base=_scBase()||{}; var cur=(base[k]!=null)?base[k]:'';
+  if(k==='design'){ var dv=String(v); var curD=String(base.design||'').toLowerCase(); curD=(curD==='aurora'||curD==='atelier')?curD:'classic'; if(dv===curD) delete _sc.p.design; else _sc.p.design=dv; }
+  else if(k==='takeHome'){ if(v) _sc.p.takeHome=true; else delete _sc.p.takeHome; }
+  else if(String(v)===String(cur)) delete _sc.p[k]; else _sc.p[k]=v;
+  _scRender(); }
+function scText(k,v){ if(!_sc||!_sc.d) return; var base=_scBase()||{}; var cur=(base[k]!=null)?String(base[k]):''; if(String(v)===cur) delete _sc.p[k]; else _sc.p[k]=String(v); _scFoot(); }
+function scAssetClear(i){ var a=_sc&&_sc.d&&(_sc.d.assets||[])[i]; if(!a) return; if(a.video||a.videoExt) _sc.av[a.id]=''; else delete _sc.av[a.id]; _scRender(); }
+function scUpload(inp,target,idx){ var f=inp&&inp.files&&inp.files[0]; try{ inp.value=''; }catch(e){} if(!f||!_sc) return;
+  var ty=String(f.type||'').toLowerCase(); var vid=/^video\/(mp4|webm|quicktime)$/.test(ty), pic=/^image\/(jpeg|png|webp)$/.test(ty);
+  if(target==='heroImage'?!pic:!vid){ toast(target==='heroImage'?'Use a JPG, PNG or WEBP photo':'Use an MP4, WEBM or MOV video'); return; }
+  if(f.size>20*1024*1024){ toast('Over 20MB -- export at 1080p and trim to 10-20 seconds'); return; }
+  var tid=_sc.tid; _sc.busy='upload'; _scFoot(); toast('Uploading '+(vid?'video':'photo')+'...');
+  fetch(ATLAS_API+'/api/admin/site/upload?tenant_id='+encodeURIComponent(tid),{method:'POST',headers:{'Content-Type':ty,'X-Admin-Token':_tok,'X-Filename':String(f.name||'media').replace(/[^a-zA-Z0-9._-]/g,'').slice(-40)},credentials:'same-origin',body:f})
+    .then(function(r){ return r.json().catch(function(){return {};}).then(function(j){ return {status:r.status,json:j}; }); })
+    .then(function(r){ if(!_sc||_sc.tid!==tid) return; _sc.busy='';
+      if(r.json&&r.json.ok&&r.json.url){ if(target==='asset'){ var a=(_sc.d.assets||[])[idx]; if(a) _sc.av[a.id]=r.json.url; } else _sc.p[target]=r.json.url; toast('Uploaded -- press Apply to put it live'); _scRender(); }
+      else { toast((r.json&&(r.json.error||r.json.message))||'Upload failed'); _scFoot(); } })
+    .catch(function(){ if(_sc){ _sc.busy=''; _scFoot(); } toast('Upload failed -- check your connection'); }); }
+function scAiDraft(){ if(!_sc||_sc.busy) return; var tid=_sc.tid; _sc.busy='ai'; _scRender();
+  api('/api/admin/site/ai-copy',{method:'POST',body:{tenant_id:tid}}).then(function(r){ if(!_sc||_sc.tid!==tid) return; _sc.busy='';
+    var j=r.json||{}; if(j.ok&&j.draft){ var dr=j.draft;
+      ['headline','tagline','about','fleetTitle'].forEach(function(k){ if(dr[k]) scText(k,dr[k]); });
+      if(dr.design) scSet('design',dr.design); _sc.aiReason=dr.reason||''; _scRender(); toast('Draft ready -- edit anything, then Apply'); }
+    else { _scRender(); toast(j.message||j.error||'The AI could not draft copy right now'); } }); }
+function scApply(){ if(!_sc||_sc.busy||!_scDirty()) return; var tid=_sc.tid; var body={tenant_id:tid};
+  Object.keys(_sc.p).forEach(function(k){ body[k]=_sc.p[k]; }); if(Object.keys(_sc.av).length) body.assetVideos=_sc.av;
+  _sc.busy='apply'; _scFoot();
+  api('/api/admin/site/apply',{method:'POST',body:body}).then(function(r){ if(!_sc||_sc.tid!==tid) return; _sc.busy='';
+    var j=r.json||{}; if(j.ok){ toast(j.live?'Applied -- their live site is updated':'Saved to their builder -- it goes live when they publish'); _sc.aiReason=''; _scLoad(); }
+    else { toast(j.message||j.error||'Could not apply'); if(j.reason==='busy') _scLoad(); else _scFoot(); } }); }
+function scUndo(){ if(!_sc||_sc.busy) return; if(!_sc.undoArm){ _sc.undoArm=1; _scFoot(); setTimeout(function(){ if(_sc&&_sc.undoArm===1){ _sc.undoArm=0; _scFoot(); } },5000); return; }
+  var tid=_sc.tid, force=(_sc.undoArm===2); _sc.busy='undo'; _scFoot();
+  api('/api/admin/site/undo',{method:'POST',body:{tenant_id:tid,force:force}}).then(function(r){ if(!_sc||_sc.tid!==tid) return; _sc.busy='';
+    var j=r.json||{}; if(j.ok){ toast('Undone -- their site is back to how it was'); _scLoad(); }
+    else if(j.reason==='changed'){ _sc.undoArm=2; toast(j.message||'They edited their site since -- press Undo anyway to overwrite'); _scFoot(); }
+    else { _sc.undoArm=0; toast(j.message||j.error||'Could not undo'); _scFoot(); } }); }
+function closeModal(){ try{ $('modal').classList.remove('sc-wide'); _sc=null; }catch(e){} $('scrim').classList.remove('on'); try{ if(window._hqModalRestore) window._hqModalRestore(); }catch(e){} }
 $('scrim').addEventListener('click', function(e){ if(e.target===$('scrim')) closeModal(); });
 /* ================= #a11y: dialog semantics + focus management + keyboardable click-divs (WCAG 2.1.1 / 2.4.3 / 4.1.2) =================
    Additive + defensive + reversible -- no money/data/render logic changes. Admin modals open by writing #modal.innerHTML and
