@@ -14645,7 +14645,7 @@ const Atlas = (function(){
     posts:(Array.isArray(w.posts)?w.posts:[]).map(function(p){ return {slug:p.slug,title:p.title,body:p.body,excerpt:p.excerpt,published:p.published!==false,at:p.at}; }),   // Blog: emit all posts; the worker filters to published for /blog + per-post pages
     pages:(Array.isArray(w.pages)?w.pages:[]).map(function(p){ return {id:p.id,slug:p.slug,title:p.title,seoDesc:p.seoDesc,published:p.published!==false,nav:!!p.nav,at:p.at,sections:p.sections}; }),   // Custom pages: emit all; the worker filters to published + >=1 section for /p/<slug> + nav + sitemap
     homePageId:(w.homePageId||''),   // Increment 3: owner-designated homepage id -- worker renders this page's section stack above the #app booking form (empty = default marketing block; served page byte-identical)
-    analytics:{ ga:String(wk.ga||'').trim(), pixel:String(wk.pixel||'').trim() } }; if(String(w.fleetTitle||'').trim()) _cfg.fleetTitle=String(w.fleetTitle).trim().slice(0,60); if(String(w.design||'').toLowerCase()==='atelier'){ _cfg.design='atelier'; _cfg.mood=(String(w.mood||'').toLowerCase()||_atMoodFor((S.fleet&&S.fleet.id)||'')); } else if(String(w.design||'').toLowerCase()==='aurora'){ _cfg.design='aurora'; } return _cfg; }   // #24: GA + Meta/TikTok pixel actually injected into the served booking page (see worker _bookPageHtml)
+    analytics:{ ga:String(wk.ga||'').trim(), pixel:String(wk.pixel||'').trim() } }; if(String(w.fleetTitle||'').trim()) _cfg.fleetTitle=String(w.fleetTitle).trim().slice(0,60); if(String(w.design||'').toLowerCase()==='atelier'){ _cfg.design='atelier'; _cfg.mood=(String(w.mood||'').toLowerCase()||_atMoodFor((S.fleet&&S.fleet.id)||'')); } else if(String(w.design||'').toLowerCase()==='aurora'){ _cfg.design='aurora'; } if(_cfg.design){ var _h3=String(w.hero3d||'').toLowerCase(); if(_h3==='trails'||_h3==='silk') _cfg.hero3d=_h3; else if(_h3==='spline'&&_hero3dUrlOk(w.hero3dUrl)){ _cfg.hero3d='spline'; _cfg.hero3dUrl=String(w.hero3dUrl); } } return _cfg; }   // #24: GA + Meta/TikTok pixel actually injected into the served booking page (see worker _bookPageHtml)
   // Cross-sys G4: a signature of what the PUBLIC site would serve, captured at publish time. If the live Fleet/pricing/copy later diverges, the owner sees an "unpublished changes" badge (the served site keeps the last snapshot until re-publish).
   function _sitePubSig(){ try{ return JSON.stringify({a:_publicSiteAssets(),c:_publicSiteConfig(),h:_web().headline||'',ab:_web().about||''}); }catch(e){ return ''; } }
   function _siteDirty(){ var w=_web(); return !!w.published && w.pubSig!=null && w.pubSig!==_sitePubSig(); }   // guarded on pubSig!=null so sites published before this feature never false-positive as dirty
@@ -15381,7 +15381,7 @@ const Atlas = (function(){
   }
   function _webDesignHtml(){ var w=_web(); var cur=w.template||'classic';
     return '<div class="field"><label>Template <span style="color:var(--muted);font-weight:500;font-size:12px">(tap a look &mdash; your whole site restyles to match)</span></label>'
-      +'<div id="webTplRow" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:5px">'+WEB_TEMPLATES.map(function(t){ return _tplSwatch(t[0],t[1],cur===t[0]); }).join('')+'</div></div>'+_webAtelierPickerHtml()+_webAuroraPickerHtml()
+      +'<div id="webTplRow" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:5px">'+WEB_TEMPLATES.map(function(t){ return _tplSwatch(t[0],t[1],cur===t[0]); }).join('')+'</div></div>'+_webAtelierPickerHtml()+_webAuroraPickerHtml()+_web3dPickerHtml()
       +'<div class="field"><label>Font</label><select class="select" onchange="Atlas.setWebFont(this.value)">'+WEB_FONTS.map(function(f){ return '<option value="'+f[0]+'"'+(((w.font||'system')===f[0])?' selected':'')+'>'+esc(f[1])+'</option>'; }).join('')+'</select></div>'
       +'<div class="row2"><div class="field"><label>Accent color</label><input class="input" id="webAccent1" placeholder="#C6A15B" value="'+esc(S.brand.color||'')+'"></div>'
       +'<div class="field"><label>Second accent <span style="color:var(--muted);font-weight:500">(optional)</span></label><input class="input" id="webAccent2" placeholder="#10161C" value="'+esc(w.accent2||'')+'"></div></div>'
@@ -15695,12 +15695,12 @@ const Atlas = (function(){
         if(!res){ fail(); return; }
         var w=_web(), d=res.design||'classic';
         if(res.headline) w.headline=res.headline;
-        if(res.tagline) w.tagline=res.tagline;
+        if(res.tagline) w.tagline=String(res.tagline).replace(/\*/g,'');
         if(res.about) w.about=res.about;
-        if(res.fleetTitle) w.fleetTitle=res.fleetTitle;
+        if(res.fleetTitle) w.fleetTitle=String(res.fleetTitle).replace(/\*/g,'');
         if(res.faq && res.faq.length>=2) w.faq=res.faq;
-        if(res.metaTitle) w.metaTitle=res.metaTitle;
-        if(res.metaDescription) w.metaDescription=res.metaDescription;
+        if(res.metaTitle) w.metaTitle=String(res.metaTitle).replace(/\*/g,'');
+        if(res.metaDescription) w.metaDescription=String(res.metaDescription).replace(/\*/g,'');
         if(res.font) w.font=res.font;
         if(!_webHeroSrc()){ var _hp=(DATA.assets||[]).map(function(a){ return String((a&&a.photo)||''); }).filter(function(u){ return /^https:\/\//i.test(u); })[0]; if(_hp) w.heroImage=_hp; }   // no hero photo yet -> lead with their own best photo
         if(d==='aurora'||d==='atelier'){
@@ -16446,6 +16446,149 @@ body footer>div{color:var(--at-mut)!important}
 `;
   return importStr+root+grain+S;
 }
+// ===================================================================== SITE DISPLAY FIXES + OPT-IN 3D HERO (shared)
+// Single source, inserted VERBATIM into the worker (served pages) and the builder (atlas.html live preview), so the
+// preview and the live site can never drift. Every rule is generic -- no tenant is special-cased -- so every existing
+// AND future site on these designs gets the fixes automatically.
+//
+// _darkSafeCss: served-page fragments carry light-theme INLINE colors (white landing tiles, #333/#444 labels, #999 meta,
+// light hairlines). Dark designs could not reach them with class rules -> dark-on-dark / light-on-white text. These
+// selectors match only inline style substrings and remap them onto the theme's own ink/surface tokens. Used by every
+// dark design: Atelier dark moods + the Classic "noir" template (Aurora carries the same rules in _auroraCss).
+function _darkSafeCss(ink, ink2, mut, faint, surf, line, brand) {
+  return 'body [style*="color:#000"],body [style*="color:#111"],body [style*="color:#141414"],body [style*="color:#1a1a1a"],body [style*="color:#222"],body [style*="color:#333"],body [style*="color:#444"]{color:' + ink + '!important}'
+    + 'body [style*="color:#555"],body [style*="color:#5f6368"],body [style*="color:#616161"],body [style*="color:#666"],body [style*="color:#6b7280"],body [style*="color:#767676"],body [style*="color:#777"]{color:' + ink2 + '!important}'
+    + 'body [style*="color:#888"],body [style*="color:#8a8a8a"],body [style*="color:#999"],body [style*="color:#9aa0a6"],body [style*="color:#aaa"],body [style*="color:#bbb"]{color:' + mut + '!important}'
+    + 'body [style*="color:#ccc"],body [style*="color:#d0d0d0"],body [style*="color:#dcdcdc"],body [style*="color:#ddd"]{color:' + faint + '!important}'
+    + (brand ? ('body [style^="color:var(--brand)"],body [style*=";color:var(--brand)"]{color:' + brand + '!important}') : '')
+    + 'body [style*="background:#fff;"],body [style$="background:#fff"],body [style*="background:#ffffff"],body [style*="background:#fafafa"],body [style*="background:#f6f7f9"],body [style*="background:#f7f7f7"],body [style*="background:#f5f5f5"],body [style*="background:#f4f4f4"],body [style*="background:#f3f3f3"],body [style*="background:#f0f0f0"],body [style*="background:#eee"],body [style*="background:#efefef"]{background-color:' + surf + '!important}'
+    + 'body [style*="solid #e"],body [style*="solid #d"],body [style*="solid #f"],body [style*="solid #c"]{border-color:' + line + '!important}';
+}
+// _atelierFixCss: Atelier structural fixes for EVERY mood, appended after _atelierCss.
+//  - the home-nav "Reserve" pill inherited the nav-link ink (unreadable on the gold button);
+//  - the home overlay nav picked up the sub-page nav hairline + padding on desktop;
+//  - the sub-page mobile menu opened as a white sheet (light ink on white) with a white burger square;
+//  - CTA links could render underlined; landing tiles kept a sans, bold name.
+// Light moods (ivory/sand): the hero nav links sit on the DARK hero photo, so they keep the light hero ink instead of
+// the dark body ink. Dark moods add the shared dark-safe overrides above.
+function _atelierFixCss(mood) {
+  var moods = _atMoods(); var m = moods[String(mood || '').toLowerCase()] || moods.marine;
+  var css = 'body nav[aria-label="Site"] a.mkt-cta,body nav[aria-label="Site"] a.mkt-cta:hover{color:var(--at-accent-ink)!important;text-decoration:none!important}'
+    + 'body a.btn,body a.mkt-cta{text-decoration:none!important}'
+    + '@media(min-width:721px){body nav.at-navlinks[aria-label="Site"]{border-bottom:0!important;padding:0!important}}'
+    + 'body nav[aria-label="Site"] .snav-links a.on{color:var(--at-accent-2)!important}'
+    + 'body div[id^="a-"][style*="solid #ececec"]>div>div:first-child{font-family:var(--at-serif);font-size:20px;font-weight:500!important;line-height:1.2}'
+    + '@media(max-width:560px){body .snav-links{background:var(--at-s)!important;border:1px solid var(--at-line)!important;box-shadow:var(--at-shadow)!important}'
+    + 'body nav[aria-label="Site"] .snav-links a{display:block;padding:13px 12px!important;border-bottom:1px solid var(--at-line2)!important}'
+    + 'body nav[aria-label="Site"] .snav-links a:last-child{border-bottom:0!important}'
+    + 'body nav[aria-label="Site"] .snav-links a.on{background:var(--at-s2)!important}'
+    + 'body .snav-burger{background:transparent!important;border-color:var(--at-line)!important}body .snav-burger span{background:var(--at-ink)!important}}';
+  if (!m.dark) css += 'body nav.at-navlinks[aria-label="Site"]>a:not(.at-nav-cta){color:#E7E3DA!important}body nav.at-navlinks[aria-label="Site"]>a:not(.at-nav-cta):hover{color:var(--at-accent-2)!important}';
+  else css += _darkSafeCss('var(--at-ink)', 'var(--at-ink2)', 'var(--at-mut)', 'var(--at-mut)', 'rgba(255,255,255,.035)', 'var(--at-line2)', 'var(--at-accent-2)');
+  return css;
+}
+// OPT-IN 3D HERO (Atelier + Aurora home hero). publicSite.config.hero3d: 'trails' | 'silk' (built-in real-time WebGL
+// scenes tinted with the brand accent) or 'spline' (+ config.hero3dUrl, a my.spline.design public link, embedded).
+// Unset -> '' -> the hero renders byte-identically to before. The scene takes the hero's place: it fades in OVER the hero
+// photo (kept underneath as the fallback for devices that cannot run it; the hero video is not loaded while a scene is on)
+// and sits BELOW the hero's dark legibility overlay, so headline contrast is unchanged. Never interactive (page scroll is
+// never captured).
+function _hero3dUrlOk(u) { return /^https:\/\/my\.spline\.design\/[A-Za-z0-9._-]{1,120}\/?$/.test(String(u || '')); }
+function _hero3dCss() {
+  return '.x3d-c,.x3d-f{position:absolute;top:0;left:0;width:100%;height:100%;z-index:-2;display:block;border:0;margin:0;padding:0;pointer-events:none}'
+    + '.x3d-c{opacity:0;transition:opacity 1.6s ease}.x3d-c.x3d-on{opacity:1}'
+    + '@media (prefers-reduced-motion:reduce){.x3d-c{transition:none}}';
+}
+function _hero3dHtml(cfg, color) {
+  cfg = cfg || {};
+  var k = String(cfg.hero3d || '').toLowerCase();
+  if (k === 'spline') {
+    var u = String(cfg.hero3dUrl || '');
+    if (!_hero3dUrlOk(u)) return '';
+    return '<style>' + _hero3dCss() + '</style><iframe class="x3d-f" src="' + esc(u) + '" title="3D scene" loading="lazy" allow="autoplay; fullscreen" tabindex="-1" aria-hidden="true"></iframe>';
+  }
+  if (k !== 'trails' && k !== 'silk') return '';
+  return '<style>' + _hero3dCss() + '</style><canvas class="x3d-c" data-x3d="' + k + '" data-a="' + esc(_auroraAccent(color)) + '" aria-hidden="true"></canvas><scr' + 'ipt>' + _hero3dJs() + '</scr' + 'ipt>';
+}
+// The scene kit: WebGL1 full-screen triangle + one fragment shader per scene. Built for phones first: low-power context
+// that refuses software rendering (failIfMajorPerformanceCaveat), reduced render scale (x0.7 on low-end devices), DPR
+// capped at 1.5, an adaptive frame budget that steps resolution down and finally freezes on the last frame, pauses when
+// off-screen or the tab is hidden, a single still frame under prefers-reduced-motion. Any failure removes the canvas, so
+// the hero falls back to exactly the photo/video/plain design underneath. No backslashes/backticks (template literal).
+function _hero3dJs() {
+  return `(function(){
+var cs=document.querySelectorAll('canvas[data-x3d]');
+if(!cs.length||!window.requestAnimationFrame)return;
+var rm=false;try{rm=!!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);}catch(e){}
+var low=((navigator.hardwareConcurrency||8)<=4)||((navigator.deviceMemory||8)<=4);
+var VS='attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
+var HD='uniform vec2 R;uniform float T;uniform vec2 M;uniform vec3 C;';
+var FS={
+trails:'float h1(float n){return fract(sin(n*127.1)*43758.5453);}'
++'void main(){vec2 p=(gl_FragCoord.xy-.5*R)/R.y;p-=M*vec2(.035,.02);'
++'float dy=p.y-.07;vec3 col=C*.5*exp(-abs(dy)*13.)*(.55+.45*exp(-p.x*p.x*3.))+vec3(1.,.9,.78)*.1*exp(-abs(dy)*60.);'
++'if(dy<-.002){float z=.55/(-dy);float xw=p.x*z+sin(z*.045+T*.12)*.06*z;float fog=exp(-z*.028)*smoothstep(0.,4.,z);float far=smoothstep(18.,60.,z);'
++'for(int i=0;i<8;i++){float fi=float(i);float sd=fi<4.?1.:-1.;float d=abs(xw-(fi-3.5)*.9);'
++'float pr=exp(-d*d*816.)+.18*exp(-d*5.7);'
++'float s=fract(z*.06*(1.+.13*fi)+T*(.22+.05*h1(fi))*sd+h1(fi+7.));float hd=sd>0.?s:1.-s;'
++'float st=mix(smoothstep(0.,.04,hd)*pow(1.-hd,3.)*1.6+.12,.35,far);'
++'vec3 lc=fi<4.?mix(C,vec3(1.,.93,.82),.45*h1(fi+3.)):(mod(fi,2.)<1.?vec3(1.,.2,.14):C);'
++'col+=lc*pr*st*fog;}'
++'col+=C*.05*fog*exp(-abs(xw)*.2);}'
++'else{vec2 g=p*18.;vec2 id=floor(g);vec2 f=fract(g)-.5;float r=h1(id.x*13.+id.y*71.);'
++'if(r>.86){col+=mix(vec3(1.,.85,.6),C,step(.93,r))*(1.-smoothstep(0.,.22,length(f)))*(.6+.4*sin(T*(1.+r*2.)+r*40.))*exp(-dy*6.)*.55;}}'
++'col*=1.-smoothstep(.25,1.25,length(p*vec2(.62,1.)));col=col/(1.+col*.35);'
++'float a=clamp(max(col.r,max(col.g,col.b)),0.,1.);gl_FragColor=vec4(min(col,vec3(1.))+(C*.05+vec3(.018,.024,.036))*(1.-a),1.);}',
+silk:'float H(vec2 q){vec2 u=vec2(q.x*.8+q.y*.6,-q.x*.6+q.y*.8);'
++'float w=1.1*sin(u.y*1.7+T*.23)+.35*sin(u.y*3.9-T*.19+1.7)+.2*sin(u.x*2.3+T*.13);'
++'return sin(u.x*10.+w*1.6+T*.15)*.6+sin(u.x*19.-w+T*.11+.8)*.12+sin(u.y*5.3+u.x*2.1+T*.07)*.06;}'
++'void main(){vec2 p=(gl_FragCoord.xy-.5*R)/R.y;p-=M*vec2(.04,.025);float e=1./R.y;'
++'float h=H(p);float hx=H(p+vec2(e,0.));float hy=H(p+vec2(0.,e));'
++'vec3 n=normalize(vec3((h-hx)/e*.09,(h-hy)/e*.09,1.));vec3 L=normalize(vec3(-.5,.6,.62));'
++'float df=max(dot(n,L),0.);float sp=pow(max(dot(n,normalize(L+vec3(0.,0.,1.))),0.),26.);float fr=pow(1.-max(n.z,0.),2.);'
++'vec3 col=C*(.04+.6*df*df)+C*fr*.35+mix(vec3(1.,.95,.86),C,.35)*sp*.95;'
++'col*=(.55+.45*smoothstep(-.9,.9,h))*(1.-smoothstep(.25,1.35,length(p*vec2(.62,1.))));'
++'float a=clamp(max(col.r,max(col.g,col.b)),0.,1.);gl_FragColor=vec4(min(col,vec3(1.))+(C*.05+vec3(.018,.024,.036))*(1.-a),1.);}'
+};
+function rgb(h){h=String(h||'');if(!/^#[0-9a-fA-F]{6}$/.test(h))h='#caa45a';return [parseInt(h.slice(1,3),16)/255,parseInt(h.slice(3,5),16)/255,parseInt(h.slice(5,7),16)/255];}
+function run(c){
+var mode=c.getAttribute('data-x3d'),raf=0,gone=false,halt=false;
+function stop(){if(raf){cancelAnimationFrame(raf);raf=0;}}
+function kill(){gone=true;stop();if(c.parentNode)c.parentNode.removeChild(c);}
+if(!FS.hasOwnProperty(mode)){kill();return;}
+var o={alpha:false,antialias:false,depth:false,stencil:false,preserveDrawingBuffer:false,powerPreference:'low-power',failIfMajorPerformanceCaveat:true};
+var gl=null;try{gl=c.getContext('webgl',o)||c.getContext('experimental-webgl',o);}catch(e){gl=null;}
+if(!gl){kill();return;}
+function sh(t,src){var s=gl.createShader(t);gl.shaderSource(s,src);gl.compileShader(s);return gl.getShaderParameter(s,gl.COMPILE_STATUS)?s:null;}
+function mk(pr){var v=sh(gl.VERTEX_SHADER,VS),f=sh(gl.FRAGMENT_SHADER,'precision '+pr+' float;'+HD+FS[mode]);if(!v||!f)return null;var g=gl.createProgram();gl.attachShader(g,v);gl.attachShader(g,f);gl.linkProgram(g);return gl.getProgramParameter(g,gl.LINK_STATUS)?g:null;}
+var P=mk('highp')||mk('mediump');if(!P){kill();return;}
+gl.useProgram(P);
+var b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+var al=gl.getAttribLocation(P,'p');gl.enableVertexAttribArray(al);gl.vertexAttribPointer(al,2,gl.FLOAT,false,0,0);
+var uR=gl.getUniformLocation(P,'R'),uT=gl.getUniformLocation(P,'T'),uM=gl.getUniformLocation(P,'M'),uC=gl.getUniformLocation(P,'C');
+var k=rgb(c.getAttribute('data-a'));gl.uniform3f(uC,k[0],k[1],k[2]);
+var sc=(mode==='silk'?.5:.62)*(low?.7:1),dpr=Math.min(window.devicePixelRatio||1,1.5);
+var t0=performance.now(),last=0,n=0,acc=0,mx=0,my=0,tx=0,ty=0,vis=true,shown=false;
+function size(){var w=c.clientWidth||1,h=c.clientHeight||1,W=Math.max(1,Math.round(w*dpr*sc)),H=Math.max(1,Math.round(h*dpr*sc));if(c.width!==W||c.height!==H){c.width=W;c.height=H;}gl.viewport(0,0,W,H);gl.uniform2f(uR,W,H);}
+function draw(now){gl.uniform1f(uT,rm?14:((now-t0)/1000)%3600);gl.uniform2f(uM,mx,my);gl.drawArrays(gl.TRIANGLES,0,3);if(!shown){shown=true;c.classList.add('x3d-on');}}
+function frame(now){raf=0;if(gone||halt)return;var dt=last?now-last:16;last=now;n++;
+if(n>30&&n<=90)acc+=dt;
+if(n===90){var avg=acc/60;if(avg>24&&sc>.31){sc=Math.max(.3,sc*.75);size();n=0;acc=0;}else if(avg>30){halt=true;draw(now);return;}}
+mx+=(tx-mx)*.05;my+=(ty-my)*.05;draw(now);
+if(vis&&!document.hidden)raf=requestAnimationFrame(frame);}
+function go(){if(!raf&&!gone&&!halt&&!rm&&vis&&!document.hidden){last=0;raf=requestAnimationFrame(frame);}}
+function rz(){if(gone)return;size();if(rm||halt)draw(performance.now());}
+size();
+if(rm)draw(0);else go();
+if(window.IntersectionObserver){new IntersectionObserver(function(es){vis=es[es.length-1].isIntersecting;if(vis)go();else stop();}).observe(c);}
+document.addEventListener('visibilitychange',function(){if(document.hidden)stop();else go();});
+if(!rm)window.addEventListener('pointermove',function(e){tx=e.clientX/(window.innerWidth||1)*2-1;ty=1-e.clientY/(window.innerHeight||1)*2;},{passive:true});
+if(window.ResizeObserver){new ResizeObserver(rz).observe(c);}else{window.addEventListener('resize',rz);}
+c.addEventListener('webglcontextlost',function(e){try{e.preventDefault();}catch(x){}kill();},false);
+}
+for(var i=0;i<cs.length;i++){try{run(cs[i]);}catch(e){try{cs[i].parentNode.removeChild(cs[i]);}catch(x){}}}
+})();`;
+}
   // ===================================================================== ATLAS AURORA (client preview port)
   // GENERATED from the SAME source as worker.js _auroraAccent.._auroraJs (aurora build) so the in-builder preview renders the
   // EXACT served Aurora CSS + motion kit. If the worker Aurora engine changes, re-port these.
@@ -16798,13 +16941,15 @@ try{
     links+='<a href="#app">Contact</a>';
     var nav='<header class="at-nav"><a class="at-brand" href="#top">'+mark+'<span class="at-brand-nm">'+bizE+'</span></a>'
       +'<nav class="at-navlinks" aria-label="Site">'+links+'<a class="mkt-cta at-nav-cta" href="#app">Reserve</a></nav></header>';
+    var x3=''; try{ x3=_hero3dHtml({hero3d:w.hero3d,hero3dUrl:w.hero3dUrl},accent); }catch(e){ x3=''; } if(x3) hv='';   // opt-in 3D scene takes the hero's place (mirrors worker _at3d)
     var bg=heroPhoto?('<div class="at-hero-bg"><img src="'+esc(heroPhoto)+'" alt="" aria-hidden="true"></div>'):'';
     if(hv) bg='<div class="at-hero-bg">'+(heroPhoto?('<img src="'+esc(heroPhoto)+'" alt="" aria-hidden="true">'):'')+'<video class="at-hero-vid" src="'+esc(hv)+'"'+(/^https:\/\//i.test(heroPhoto)?(' poster="'+esc(heroPhoto)+'"'):'')+' autoplay muted loop playsinline preload="metadata" aria-hidden="true" tabindex="-1"></video></div>';   // mirrors worker _atVid
     var sub=''; if(about){ var ab=about.replace(/\s+/g,' ').trim(); var dot=ab.search(/[.!?]\s/); sub=(dot>20?ab.slice(0,dot+1):ab).slice(0,170); }
     var trust='<div class="at-trust"><div class="at-trust-in">'
       +(count?('<span><b>'+count+'</b> '+esc(count===1?noun:nounPl)+'</span>'):'')
       +'<span>Instant confirmation</span><span>Secure checkout</span></div></div>';
-    var hero='<section class="'+((heroPhoto||hv)?'at-hero':'at-hero at-hero-plain')+'" id="top">'+bg+nav
+    if(x3&&!bg) bg='<div class="at-hero-bg"></div>';
+    var hero='<section class="'+((heroPhoto||hv||x3)?'at-hero':'at-hero at-hero-plain')+'" id="top">'+bg+x3+nav
       +'<div class="at-hero-in"><div class="at-hero-copy">'
       +(tagline?('<div class="at-eyebrow">'+esc(tagline)+'</div>'):'')
       +'<h1>'+headline+'</h1>'
@@ -16828,7 +16973,7 @@ try{
     var aboutSec=(w.showAbout!==false && about)?('<div class="mkt-sec" id="about"><h2>About '+bizE+'</h2><div style="white-space:pre-wrap">'+esc(about)+'</div></div>'):'';
     var foot='<div class="mkt-foot">(c) '+(new Date().getFullYear())+' '+bizE+'</div>';
     var _aa=aur?_auroraAccent(accent):'';
-    var css=aur?("@import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..600;1,9..144,300..600&display=swap');"+_atelierCss(_aa,'onyx')+_auroraVars(_aa)+_auroraCss()+_atMktCss()):(_atMktCss()+_atelierCss(accent,mood));   // Aurora: @imports first (else ignored), mkt base last like the served body <style>
+    var css=aur?("@import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..600;1,9..144,300..600&display=swap');"+_atelierCss(_aa,'onyx')+_auroraVars(_aa)+_auroraCss()+_atMktCss()):(_atMktCss()+_atelierCss(accent,mood)+_atelierFixCss(mood));   // Aurora: @imports first (else ignored), mkt base last like the served body <style>
     return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>'+css+'</style>'+(aur?('<scr'+'ipt>'+_auroraJs()+'</scr'+'ipt>'):'')+'</head><body><div class="wrap">'+hero+fleet+aboutSec+foot+'</div></body></html>';
   }
   // The #webPrev inner HTML for an Atelier site: the faithful iframe. Device width is honored by #webPrev's own max-width.
@@ -16877,6 +17022,23 @@ try{
     else { w.design=''; }
     save(); try{ renderWebsite(); }catch(e){ try{_webRefreshPreview();}catch(_e){} }
     toast(w.design==='atelier'?'Atelier 1-of-1 design on':(w.design==='aurora'?'Aurora design on -- Publish to update your live site':'Back to template design')); }
+  // Opt-in 3D hero layer (Atelier/Aurora only): Off / Light trails / Liquid silk / Spline scene (+ its public link).
+  // Stored on the draft; _publicSiteConfig publishes it only for those designs (Spline only with a valid link).
+  function _web3dPickerHtml(){ var w=_web(); var d=String(w.design||'').toLowerCase(); if(d!=='aurora'&&d!=='atelier') return '';
+    var cur=String(w.hero3d||'').toLowerCase(); if(['trails','silk','spline'].indexOf(cur)<0) cur='';
+    var url=String(w.hero3dUrl||''), bad=(cur==='spline'&&url&&!_hero3dUrlOk(url));
+    var opts=[['','Off'],['trails','Light trails'],['silk','Liquid silk'],['spline','Spline scene']];
+    return '<div class="field" style="margin-top:8px"><div style="border:1.5px solid '+(cur?'var(--brand)':'var(--line)')+';border-radius:12px;padding:12px">'
+      +'<div style="font-weight:700;font-size:13.5px">3D hero <span class="chip" style="font-size:10px;vertical-align:middle">Optional</span></div>'
+      +'<div class="desc" style="margin:2px 0 8px">A real-time 3D layer behind your headline, tinted with your brand color. While on, it takes the place of your hero video (your hero photo shows on devices that can&rsquo;t run it). It pauses off-screen, steps down on slower phones, and shows a still frame to visitors who prefer less motion.</div>'
+      +'<div style="display:flex;flex-wrap:wrap;gap:6px">'+opts.map(function(o){ var sel=(cur===o[0]); return '<button type="button" onclick="Atlas.setWebHero3d(\''+o[0]+'\')" aria-pressed="'+(sel?'true':'false')+'" style="all:unset;cursor:pointer;font-size:12px;font-weight:600;padding:6px 11px;border-radius:999px;border:1.5px solid '+(sel?'var(--brand)':'var(--line)')+';color:'+(sel?'var(--brand)':'var(--muted)')+'">'+o[1]+(sel?' &#10003;':'')+'</button>'; }).join('')+'</div>'
+      +(cur==='spline'?('<div style="margin-top:10px"><label style="display:block;font-size:11px;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);margin-bottom:6px">Spline scene link</label>'
+        +'<input class="input" maxlength="200" placeholder="https://my.spline.design/your-scene/" value="'+esc(url)+'" onchange="Atlas.setWebHero3dUrl(this.value)">'
+        +'<div class="desc" style="margin:6px 0 0'+(bad?';color:var(--danger,#b42318)':'')+'">'+(bad?'That isn&rsquo;t a my.spline.design public link. In Spline: Export &rarr; Public URL.':(url?'Your scene plays behind the headline. See it in the preview.':'In Spline: Export &rarr; Public URL, then paste the my.spline.design link here.'))+'</div></div>'):'')
+      +'</div></div>';
+  }
+  function setWebHero3d(k){ if(!_guard('webEdit'))return; var w=_web(); var v=String(k||'').toLowerCase(); w.hero3d=(['trails','silk','spline'].indexOf(v)>=0)?v:''; save(); try{ renderWebsite(); }catch(e){ try{_webRefreshPreview();}catch(_e){} } }
+  function setWebHero3dUrl(u){ if(!_guard('webEdit'))return; var w=_web(); w.hero3dUrl=String(u||'').trim().slice(0,200); save(); try{ renderWebsite(); }catch(e){ try{_webRefreshPreview();}catch(_e){} } }
   function setWebMood(m){ if(!_guard('webEdit'))return; var w=_web(); var v=String(m||'').toLowerCase();
     var ok=['marine','onyx','midnight','ivory','sand'].indexOf(v)>=0;
     w.mood=ok?v:'';   // anything else (incl. 'auto') clears -> Auto
@@ -18611,7 +18773,7 @@ try{
     importAssets,_impFile,previewImport,doImportAssets,exportSetup,exportMyData,importSetup,doImportSetup,
     drillKpi,ovCustomizeKpis,ovCustomizeAna,ovKpiToggle,ovKpiMove,ovKpiSave,ovKpiDragStart,ovKpiDrop,drillDeposits,drillUnpaid,drillCancelLoss,drillAddons,setOvRange,setOvScope,_anaDrillSet,gsDismiss,drillLog,drillLedger,logLedger,saveLedger,rmLedger,editLedger,saveLedgerEdit,logIncome,logExpense,openBudgets,saveBudgets,assetBlock,saveAssetBlock,assetUnblock,blockDaysQuick,maintUnblock,channelAddModal,_channelAddGo,channelSyncNow,channelRemove,channelFeedGet,
     _ldPhotoPick,_ldPhotoClear,_ldRecToggle,pnlSetPeriod,pnlSetKind,pnlMarginDrill,pnlRevDrill,pnlNetDrill,pnlExpDrill,pnlMonthDrill,pnlMonthBookings,heatRowDrill,assetPnlSetPeriod,renderPnl,
-    renderWebsite,goDomain,buildWebsite,setWebField,webHeroPick,webHeroClear,webHeroVideoPick,webHeroVideoClear,_webInlineEdit,_webInlineKey,toggleWebSection,setWebFont,setWebTemplate,setWebAccent,setWebDesign,setWebMood,setAtelierHome,webFaqAdd,webFaqSet,webFaqRemove,webPostAdd,webPostSet,webPostRemove,webPostToggle,webPostAddFromForm,webPageAdd,webPageSet,webPageRemove,webPageToggle,webPageNavToggle,webPageSectionAdd,webPageSectionSet,webPageSectionRemove,webPageSectionMove,webSecReorder,webSecDragStart,webSecDragOver,webSecDragLeave,webSecDrop,webSecDragEnd,webPageSectionListSet,webPageSectionListAdd,webPageSectionListRemove,webSecImgUpload,webSecGalleryUpload,webPageAddFromForm,webPageStarterLanding,webEditPage,webPagesBack,aiDesignSite,aiEditPage,webSetHomePage,webFleetPriceSet,webFleetPickSet,webFleetFilterToggle,webSetDevice,webShowLive,webUndoDesign,webViewLegal,webBookNow,_wbQuote,webSubmitBooking,publishBookingSite,copyBookingLink,webScopedLinkPick,copyScopedLink,_saveEmbedCfg,_publishThenEmbed,webSiteCreate,webAutoSites,webSiteEdit,webSiteSave,webSitePubToggle,webSiteDelete,webSiteCopy,webSiteDomainModal,webSiteDomainConnect,webSiteDomainVerify,webSiteDomainDisconnect,webEmailDomainModal,webEmailDomainConnect,webEmailDomainVerify,webEmailDomainDisconnect,webEmailDomainActivate,copyEmbed,testConnection,webDomainMode,webRevertDomain,webConnectDomain,webVerifyDomain,webSearchDomain,webBuyDomain,confirmDomainBuy,domainClaimModal,_domClaimGo,webDomLoad,webDomManage,webDomSiteToggle,webDomEmailToggle,webDomEmailVerify,webDomAutoRenew,webDomCheckConn,webDomReconnect,webDomDisconnect,webDomDns,webDomDnsReload,webDomDnsAdd,webDomDnsDel,webDomDnsSet,webDomDnsSave,webDomDnsStandard,webDomDnsResync,_domCopy,buyWebsiteAddon,confirmWebsiteAddon,seoHealthLoad,seoHealthJump,webLoadSiteStats,webMetaImageUpload,
+    renderWebsite,goDomain,buildWebsite,setWebField,webHeroPick,webHeroClear,webHeroVideoPick,webHeroVideoClear,_webInlineEdit,_webInlineKey,toggleWebSection,setWebFont,setWebTemplate,setWebAccent,setWebDesign,setWebMood,setWebHero3d,setWebHero3dUrl,setAtelierHome,webFaqAdd,webFaqSet,webFaqRemove,webPostAdd,webPostSet,webPostRemove,webPostToggle,webPostAddFromForm,webPageAdd,webPageSet,webPageRemove,webPageToggle,webPageNavToggle,webPageSectionAdd,webPageSectionSet,webPageSectionRemove,webPageSectionMove,webSecReorder,webSecDragStart,webSecDragOver,webSecDragLeave,webSecDrop,webSecDragEnd,webPageSectionListSet,webPageSectionListAdd,webPageSectionListRemove,webSecImgUpload,webSecGalleryUpload,webPageAddFromForm,webPageStarterLanding,webEditPage,webPagesBack,aiDesignSite,aiEditPage,webSetHomePage,webFleetPriceSet,webFleetPickSet,webFleetFilterToggle,webSetDevice,webShowLive,webUndoDesign,webViewLegal,webBookNow,_wbQuote,webSubmitBooking,publishBookingSite,copyBookingLink,webScopedLinkPick,copyScopedLink,_saveEmbedCfg,_publishThenEmbed,webSiteCreate,webAutoSites,webSiteEdit,webSiteSave,webSitePubToggle,webSiteDelete,webSiteCopy,webSiteDomainModal,webSiteDomainConnect,webSiteDomainVerify,webSiteDomainDisconnect,webEmailDomainModal,webEmailDomainConnect,webEmailDomainVerify,webEmailDomainDisconnect,webEmailDomainActivate,copyEmbed,testConnection,webDomainMode,webRevertDomain,webConnectDomain,webVerifyDomain,webSearchDomain,webBuyDomain,confirmDomainBuy,domainClaimModal,_domClaimGo,webDomLoad,webDomManage,webDomSiteToggle,webDomEmailToggle,webDomEmailVerify,webDomAutoRenew,webDomCheckConn,webDomReconnect,webDomDisconnect,webDomDns,webDomDnsReload,webDomDnsAdd,webDomDnsDel,webDomDnsSet,webDomDnsSave,webDomDnsStandard,webDomDnsResync,_domCopy,buyWebsiteAddon,confirmWebsiteAddon,seoHealthLoad,seoHealthJump,webLoadSiteStats,webMetaImageUpload,
     setFleetType,fleetAlsoToggle,setCustomNoun,setCustomNounSolo,_customNounPreview,demoBig,demoPick,fleetLoc,fleetSearch,fleetStatusFilter,fleetShowAll,
     openPerm,setRolePreset,setPerm,setMemberField,inviteMember,_renderInviteModal,_inviteSet,_invitePreset,_invitePerm,saveInvite,resendInvite,copyInviteLink,teamRetryLoad,removeMember,previewAs,exitPreview,addShift,saveShift,rmShift,schedBuildAI,editShift,saveShiftEdit,schedSetRate,schedView,schedPublish,schedQuickAdd,schedWeekNav,
     search,searchGo,_searchClose,

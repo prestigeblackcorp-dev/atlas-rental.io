@@ -259,6 +259,7 @@
   .sc-sec{border-top:1px solid var(--line);margin-top:14px;padding-top:14px}
   .sc-opts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
   .sc-opts .opt{cursor:pointer;font-family:inherit;width:100%}
+  .sc-opts.sc-opts4{grid-template-columns:repeat(4,1fr)}
   .sc-chk{display:flex;gap:8px;align-items:center;font-size:12.5px;color:var(--mut);margin-top:10px}
   .sc-row{display:flex;align-items:center;gap:12px;padding:8px 0}
   .sc-grow{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
@@ -270,7 +271,7 @@
   .sc-up:focus-within{outline:2px solid var(--gold2);outline-offset:2px}
   .sc-undo{flex:none;width:auto}
   .sc-body textarea.inp{font-family:inherit;resize:vertical;line-height:1.5}
-  @media(max-width:600px){.sc-opts{grid-template-columns:1fr}.sc-row{flex-wrap:wrap}}
+  @media(max-width:600px){.sc-opts{grid-template-columns:1fr}.sc-opts.sc-opts4{grid-template-columns:repeat(2,1fr)}.sc-row{flex-wrap:wrap}}
   select.inp{appearance:none;-webkit-appearance:none}
 
   .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(10px);z-index:80;background:#0c1712;border:1px solid var(--line2);color:var(--ink);padding:11px 16px;border-radius:11px;font-size:13px;display:flex;align-items:center;gap:9px;opacity:0;transition:.25s;box-shadow:0 12px 40px rgba(0,0,0,.5);pointer-events:none}
@@ -2041,6 +2042,10 @@ function _scRender(){ if(!_sc||!_sc.d) return; var d=_sc.d, t=d.tenant||{}, L=d.
     '<label class="chip sc-up">Upload photo<input type="file" accept="image/jpeg,image/png,image/webp" onchange="scUpload(this,&quot;heroImage&quot;)"></label>'+(_scVal('heroImage')?' <button class="chip" onclick="scSet(&quot;heroImage&quot;,&quot;&quot;)">Remove</button>':'')+'</div>'+
     '<div class="sc-row">'+_scThumb(_scVal('heroVideo'),'video',112,64)+'<div class="sc-grow"><b>Hero video</b><span>'+(dz==='aurora'?'Loops silently behind the headline. Best: MP4, 1080p, 8&ndash;20s.':'Plays on the Aurora design &mdash; switch the design above to show it.')+'</span></div>'+
     '<label class="chip sc-up">'+(_scVal('heroVideo')?'Replace video':'Upload video')+'<input type="file" accept="video/mp4,video/webm,video/quicktime" onchange="scUpload(this,&quot;heroVideo&quot;)"></label>'+(_scVal('heroVideo')?' <button class="chip" onclick="scSet(&quot;heroVideo&quot;,&quot;&quot;)">Remove</button>':'')+'</div></div>';
+  var h3=String(_scVal('hero3d')||'').toLowerCase(), h3u=String(_scVal('hero3dUrl')||'');
+  h+='<div class="sc-sec"><div class="fld"><label>3D hero <span style="text-transform:none;letter-spacing:0;font-weight:500">&mdash; optional, plays behind the headline</span></label></div><div class="sc-opts sc-opts4">'+[['','Off','Photo / video only'],['trails','Light trails','Night-drive streaks'],['silk','Liquid silk','Flowing satin'],['spline','Spline','Their own 3D scene']].map(function(o){ return '<button type="button" class="opt'+(h3===o[0]?' on':'')+'" onclick="scSet(&quot;hero3d&quot;,&quot;'+o[0]+'&quot;)"><b style="display:block;font-size:13px">'+o[1]+'</b><span style="font-weight:500;font-size:11px;opacity:.75">'+o[2]+'</span></button>'; }).join('')+'</div>'+
+    (h3==='spline'?'<div class="fld" style="margin-top:10px"><label>Spline scene link</label><input class="inp" maxlength="200" placeholder="https://my.spline.design/..." value="'+esc(h3u)+'" oninput="scText(&quot;hero3dUrl&quot;,this.value)"></div>':'')+
+    '<div style="font-size:12px;color:var(--mut);margin-top:8px">'+(dz==='classic'?'Shows on the Atelier and Aurora designs &mdash; switch the design above to use it.':(h3==='spline'?'Paste the public link from Spline (Export &rarr; Public URL).':'Takes the place of the hero video while on (the hero photo stays as the fallback). Tinted with their brand color; pauses off-screen, steps down on slower phones; visitors who prefer less motion see a still frame.'))+'</div></div>';
   h+='<div class="sc-sec"><div class="sc-hd"><div class="fld" style="margin:0"><label>Hero copy</label></div><button class="chip" id="scAiBtn" onclick="scAiDraft()"'+(_sc.busy?' disabled':'')+'>'+(_sc.busy==='ai'?'Drafting&hellip;':'Draft with AI')+'</button></div>'+
     '<div class="fld"><label>Headline <span style="text-transform:none;letter-spacing:0;font-weight:500">&mdash; wrap a word in *stars* to highlight it</span></label><input class="inp" maxlength="120" value="'+esc(_scVal('headline'))+'" oninput="scText(&quot;headline&quot;,this.value)"></div>'+
     '<div class="fld"><label>Eyebrow line</label><input class="inp" maxlength="200" value="'+esc(_scVal('tagline'))+'" oninput="scText(&quot;tagline&quot;,this.value)"></div>'+
