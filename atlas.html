@@ -405,7 +405,7 @@ img{max-width:100%}
 
 .conn-row{display:flex;align-items:center;gap:14px;padding:14px;border:1px solid var(--line);border-radius:12px;margin-bottom:10px;background:var(--surface)}
 .conn-row__ic{width:40px;height:40px;border-radius:10px;background:var(--surface-2);display:grid;place-items:center;flex:none;font-weight:800;color:var(--ink);font-size:15px}
-.conn-row__t b{display:block;color:var(--ink);font-size:14.5px}
+.conn-row__t b{display:block;color:var(--ink);font-size:14.5px;overflow-wrap:anywhere}
 .conn-row__t small{font-size:12.5px;color:var(--muted)}
 .conn-row .conn-act{margin-left:auto}
 
@@ -1416,7 +1416,7 @@ body.trk-fs-on .trk-fs-exit{display:grid}
 .dom-opt{border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:10px;cursor:pointer;transition:border-color .15s,background .15s}
 .dom-opt:hover{border-color:var(--brand)}
 .dom-opt.on{border-color:var(--brand);background:var(--brand-100);box-shadow:inset 0 0 0 1px var(--brand)}
-.dom-opt b{color:var(--ink);font-size:14px}.dom-opt small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}.dom-opt.on small{color:var(--ink);opacity:.8}
+.dom-opt b{color:var(--ink);font-size:14px}.dom-opt small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px;overflow-wrap:anywhere}.dom-opt.on small{color:var(--ink);opacity:.8}
 .dns-row{display:grid;grid-template-columns:56px 1fr auto;gap:8px;align-items:center;font-size:12px;font-family:ui-monospace,monospace;background:var(--surface-2);border:1px solid var(--line-2);border-radius:8px;padding:8px 10px;margin-bottom:6px}
 .dns-row .k{font-weight:700;color:var(--brand-fg,var(--brand-700))}
 .web-gate{border:1px solid var(--line);border-radius:14px;padding:22px;background:var(--surface);text-align:center}
@@ -1769,7 +1769,7 @@ body.trk-fs-on .trk-fs-exit{display:grid}
           <div style="margin-bottom:18px"><h2 style="font-size:22px">Customers &amp; member portal</h2><p style="color:var(--muted);font-size:14px">Your renters get a branded self-service portal &mdash; bookings, contracts, payments and messages.</p></div>
           <div class="card" style="margin-bottom:16px"><div class="card__body" style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">
             <div class="feat__ic" style="margin:0"><svg viewBox="0 0 22 22" fill="none"><path d="M11 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM4 18a7 7 0 0114 0" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></div>
-            <div style="flex:1;min-width:200px"><b style="color:var(--ink)">Your branded member portal</b><div style="font-size:13px;color:var(--muted)" id="portalUrl">yourcompany.atlasrental.io/portal</div></div>
+            <div style="flex:1;min-width:200px"><b style="color:var(--ink)">Your branded member portal</b><div style="font-size:13px;color:var(--muted);overflow-wrap:anywhere" id="portalUrl">yourcompany.atlasrental.io/portal</div></div>
             <button class="btn btn--ghost btn--sm" onclick="Atlas.openPortal('')">Preview portal</button>
             <button class="btn btn--primary btn--sm" onclick="Atlas.copyPortal()">Copy link</button>
           </div></div>
@@ -4578,7 +4578,7 @@ const Atlas = (function(){
 
   /* onboarding interactions */
   function brandLive(){ const v=document.getElementById('fName').value; S.brand.name=v; S.brand.initial=(v.trim()[0]||'Y').toUpperCase();
-    S.brand.subdomain=v.toLowerCase().replace(/[^a-z0-9]+/g,'').slice(0,20)||'yourcompany';
+    S.brand.subdomain=v.toLowerCase().replace(/[^a-z0-9]+/g,'').slice(0,63)||'yourcompany';   /* v16: was .slice(0,20) -- cut long names mid-word (firstclassexecutivet) */
     document.getElementById('pvName').textContent=v||'Your Company'; const pi=document.getElementById('pvInit'); if(pi)pi.textContent=S.brand.initial; save(); }
   function logoPick(inp){ const f=inp.files[0]; if(!f)return; const r=new FileReader(); r.onload=e=>{ _downscaleImg(String(e.target.result||''),1024,0.9,function(out){ S.brand.logo=out||e.target.result; save();
     var _lp=document.getElementById('logoPrev'); if(_lp) _lp.innerHTML=`<img src="${esc(S.brand.logo)}" alt="business logo">`; var _pv=document.getElementById('pvLogo'); if(_pv) _pv.innerHTML=`<img src="${esc(S.brand.logo)}" alt="business logo">`; try{applyBrand();}catch(e){} }); }; r.readAsDataURL(f); }
@@ -10917,7 +10917,7 @@ const Atlas = (function(){
     else if(setCur==='branding') b.innerHTML=`
       <div class="set-block"><h3>Brand identity</h3><div class="desc">This runs across your dashboard, portal, contracts and emails.</div>
         <div class="row2"><div class="field"><label>Business name</label><input class="input" value="${esc(S.brand.name)}" onchange="Atlas.setBrandName(this.value)"></div>
-        <div class="field"><label>Portal subdomain</label><div class="rule-input" style="padding:0 12px"><input style="width:auto;flex:1;text-align:left" value="${esc(S.brand.subdomain)}" onchange="Atlas.S().brand.subdomain=this.value.replace(/[^a-z0-9]/g,'');Atlas.save2()"><span>.atlasrental.io</span></div></div></div>
+        <div class="field"><label>Portal subdomain</label><div class="rule-input" style="padding:0 12px"><input style="width:auto;flex:1;text-align:left" value="${esc(S.brand.subdomain)}" onchange="Atlas.S().brand.subdomain=(this.value=this.value.toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,63));Atlas.save2()"><span>.atlasrental.io</span></div></div></div>
         <div class="row2"><div class="field"><label>City</label><input class="input" value="${esc((S.brand&&S.brand.city)||'')}" onchange="Atlas.S().brand.city=this.value.trim();Atlas.save2()" placeholder="e.g. Miami, FL"></div>
         <div class="field"><label>ZIP / postal</label><input class="input" value="${esc((S.brand&&S.brand.zip)||'')}" onchange="Atlas.S().brand.zip=this.value.trim();Atlas.save2()" placeholder="33139"></div></div>
         <div class="field"><label>Business timezone</label><select class="select" onchange="Atlas.setBizTz(this.value)">${_tzOptions()}</select><div class="desc" style="margin-top:4px">Booking times on your site, portal and dashboard show + anchor in this zone. Pick where your business operates &mdash; e.g. Eastern for Miami.</div></div>
@@ -11192,7 +11192,7 @@ const Atlas = (function(){
       if(cm.mode==='managed'){
         html+='<div class="row2" style="margin-top:14px">'
           +'<div class="field"><label>From name</label><input class="input" value="'+esc(cm.fromName||S.brand.name)+'" onchange="Atlas.setCommsField(\'fromName\',this.value)"></div>'
-          +'<div class="field"><label>Sends from</label><div class="rule-input" style="padding:0 12px"><input style="width:auto;flex:1;text-align:left" value="'+esc(sub)+'" onchange="Atlas.S().brand.subdomain=this.value.replace(/[^a-z0-9]/g,\'\');Atlas.save2();Atlas.renderSet()"><span>@mail.atlasrental.io</span></div></div>'
+          +'<div class="field"><label>Sends from</label><div class="rule-input" style="padding:0 12px"><input style="width:auto;flex:1;text-align:left" value="'+esc(sub)+'" onchange="Atlas.S().brand.subdomain=(this.value=this.value.toLowerCase().replace(/[^a-z0-9]/g,\'\').slice(0,63));Atlas.save2();Atlas.renderSet()"><span>@mail.atlasrental.io</span></div></div>'
         +'</div>'
         +'<div class="field"><label>Your inbox (replies + anything received forward here)</label><input class="input" type="email" value="'+esc(cm.replyTo)+'" placeholder="you@yourbusiness.com" onchange="Atlas.setCommsField(\'replyTo\',this.value)"></div>'
         +'<label class="cfg-check"><input type="checkbox" '+(cm.inboundForward?'checked':'')+' onchange="Atlas.setCommsField(\'inboundForward\',this.checked)">Forward replies and inbound email to my inbox</label>'
@@ -15257,7 +15257,7 @@ const Atlas = (function(){
       +'<h3 style="font-size:18px;margin-bottom:6px">Build my website</h3>'
       +'<p style="font-size:14px;color:var(--muted);max-width:34em;margin:0 auto 18px">Atlas.io will use your <b>'+esc(S.brand.name)+'</b> branding, your <b>'+DATA.assets.length+' '+esc(DATA.assets.length===1?_adNoun():_adNouns())+'</b> and your pricing to build a bookable site in seconds. Look it over, then press <b>Publish</b> to put it live. You can edit everything after.</p>'
       +'<button class="btn btn--primary btn--lg" onclick="Atlas.buildWebsite()">Build my website with Atlas.io</button>'
-      +'<div style="font-size:12px;color:var(--muted);margin-top:12px">Your free address: <b>'+esc(_subUrl())+'</b>. It goes live when you publish &mdash; connect a custom domain any time.</div>'
+      +'<div style="font-size:12px;color:var(--muted);margin-top:12px;overflow-wrap:anywhere">Your free address: <b>'+esc(_subUrl())+'</b>. It goes live when you publish &mdash; connect a custom domain any time.</div>'
       +'</div>';
   }
   function buildWebsite(){ if(!_guard('webEdit','Editing the website'))return; var w=_web();
