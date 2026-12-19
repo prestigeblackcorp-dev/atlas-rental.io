@@ -15255,9 +15255,9 @@ const Atlas = (function(){
       +'<div class="web-gate">'
       +'<div style="width:56px;height:56px;border-radius:15px;background:var(--brand-100);color:var(--brand);display:flex;align-items:center;justify-content:center;margin:0 auto 14px"><svg viewBox="0 0 20 20" fill="none" style="width:26px;height:26px"><path d="M10 2l1.8 5.2L17 9l-5.2 1.8L10 16l-1.8-5.2L3 9l5.2-1.8L10 2z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg></div>'
       +'<h3 style="font-size:18px;margin-bottom:6px">Build my website</h3>'
-      +'<p style="font-size:14px;color:var(--muted);max-width:34em;margin:0 auto 18px">Atlas.io will use your <b>'+esc(S.brand.name)+'</b> branding, your <b>'+DATA.assets.length+' '+esc(DATA.assets.length===1?_adNoun():_adNouns())+'</b> and your pricing to create a live, bookable site in seconds. You can edit everything after.</p>'
+      +'<p style="font-size:14px;color:var(--muted);max-width:34em;margin:0 auto 18px">Atlas.io will use your <b>'+esc(S.brand.name)+'</b> branding, your <b>'+DATA.assets.length+' '+esc(DATA.assets.length===1?_adNoun():_adNouns())+'</b> and your pricing to build a bookable site in seconds. Look it over, then press <b>Publish</b> to put it live. You can edit everything after.</p>'
       +'<button class="btn btn--primary btn--lg" onclick="Atlas.buildWebsite()">Build my website with Atlas.io</button>'
-      +'<div style="font-size:12px;color:var(--muted);margin-top:12px">Launches instantly at <b>'+esc(_subUrl())+'</b> &mdash; connect a custom domain after.</div>'
+      +'<div style="font-size:12px;color:var(--muted);margin-top:12px">Your free address: <b>'+esc(_subUrl())+'</b>. It goes live when you publish &mdash; connect a custom domain any time.</div>'
       +'</div>';
   }
   function buildWebsite(){ if(!_guard('webEdit','Editing the website'))return; var w=_web();
@@ -15265,7 +15265,7 @@ const Atlas = (function(){
     // below on any failure. With the flag off, the next two lines run exactly as before -- byte-identical behavior.
     if(_flags().aiSiteCopy){ _buildWebsiteAI(w); return; }
     _webCopyTemplate(w);
-    _buildWebsiteFinish(w,'Atlas.io built your website \u2014 live now');
+    _buildWebsiteFinish(w,'Atlas.io built your website \u2014 press Publish to put it live');
   }
   // The guaranteed default + fallback site copy: pure template, no AI, no network (the exact strings the builder
   // has always used). Callers seed with this so headline/tagline/about are never empty even when the AI is skipped.
@@ -15294,7 +15294,7 @@ const Atlas = (function(){
         var ab=_aiFoldAbout(copy); if(ab) w.about=ab;
         _buildWebsiteFinish(w,'Atlas.io wrote your website with AI \u2014 edit anything, then publish');
       } else {
-        _buildWebsiteFinish(w,'Atlas.io built your website \u2014 live now');   // any failure -> identical to the flag-off build
+        _buildWebsiteFinish(w,'Atlas.io built your website \u2014 press Publish to put it live');   // any failure -> identical to the flag-off build
       }
     });
   }
@@ -18059,7 +18059,7 @@ try{
     var _dLive=_dC && !_dPend;
     var _dChip=_dLive?(' <span class="chip chip--ok" style="margin-left:4px"><span class="dot"></span>'+(d.status==='owned'?'Owned':'Connected')+'</span>'):(_dPend?' <span class="chip chip--warn" style="margin-left:4px"><span class="dot"></span>Pending DNS</span>':' <span class="chip chip--muted" style="margin-left:4px">Free subdomain</span>');
     var head='<div style="font-size:13px;margin-bottom:12px">Current address: <b style="color:var(--ink)">'+esc(_dLive?_siteUrl():_subUrl())+'</b>'+_dChip+'</div>';   // pending shows the still-live subdomain as the address (the custom domain is not live until verified)
-    var opts='<div class="dom-opt'+(mode==='sub'?' on':'')+'" onclick="Atlas.webDomainMode(\'sub\')"><b>Free Atlas subdomain</b><small>'+esc(_subUrl())+' &mdash; live now, always free</small></div>'
+    var opts='<div class="dom-opt'+(mode==='sub'?' on':'')+'" onclick="Atlas.webDomainMode(\'sub\')"><b>Free Atlas subdomain</b><small>'+esc(_subUrl())+(_bookingSitePublished()?' &mdash; live now, always free':' &mdash; always free, live once you publish')+'</small></div>'
       +'<div class="dom-opt'+(mode==='connect'?' on':'')+'" onclick="Atlas.webDomainMode(\'connect\')"><b>Connect a domain you own</b><small>Point yoursite.com here &mdash; bookings need website access ($19/mo or $199)</small></div>'
       +'<div class="dom-opt'+(mode==='buy'?' on':'')+'" onclick="Atlas.webDomainMode(\'buy\')"><b>Buy a new domain</b><small>Search, buy and auto-connect &mdash; billed yearly</small></div>';
     var body='';
@@ -18316,8 +18316,9 @@ try{
     el.innerHTML=head+freeRow+rows+noteHtml; }
   /* #10/#11: the permanent free Atlas subdomain row -- always reachable; marked Standby while a custom domain is the live site. */
   function _domFreeRowHtml(){ var sub=_subUrl(); var w=_web(); var _liveCustom=(w&&w.domain&&w.domain.mode==='custom'&&!!w.domain.custom&&w.domain.status!=='pending');
-    var chip=_liveCustom?'<span class="chip chip--muted"><span class="dot"></span>Standby</span>':'<span class="chip chip--ok"><span class="dot"></span>Active</span>';
-    var note=_liveCustom?'Your always-on free address &mdash; on standby while your custom domain is live. Your site stays reachable here anytime.':'Your always-on free address &mdash; live now, always free.';
+    var _pubd=_bookingSitePublished();   // v15: the free address is only 'Active' / 'live now' once the site is published (visitors see 'Not available yet' before)
+    var chip=_liveCustom?'<span class="chip chip--muted"><span class="dot"></span>Standby</span>':(_pubd?'<span class="chip chip--ok"><span class="dot"></span>Active</span>':'<span class="chip chip--muted"><span class="dot"></span>Not live yet</span>');
+    var note=_liveCustom?'Your always-on free address &mdash; on standby while your custom domain is live. Your site stays reachable here anytime.':(_pubd?'Your always-on free address &mdash; live now, always free.':'Your free address &mdash; it goes live when you publish your site. Always free.');
     return '<div style="border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px;background:var(--bg)">'
       +'<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">'
       +'<div style="min-width:0"><div class="mono" style="font-size:13.5px;font-weight:700;color:var(--ink);word-break:break-all">'+esc(sub)+'</div><div style="margin-top:2px"><span style="font-size:11.5px;color:var(--muted)">Free Atlas subdomain</span></div></div>'
