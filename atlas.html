@@ -1290,6 +1290,33 @@ body.trk-fs-on .trk-fs-exit{display:grid}
 .web-grid{display:grid;grid-template-columns:340px 1fr;gap:20px;align-items:start}
 @media(max-width:900px){.web-grid{grid-template-columns:1fr}}
 .web-side .set-block{margin-bottom:14px}
+/* v14 BOOKING PAGE STYLE picker (Website tab -> S.bookStyle): Calendar vs Original. Tiny previews use the theme tokens + the tenant brand (--brand*). */
+.bks-row{display:flex;flex-wrap:wrap;gap:10px}
+.bks-opt{appearance:none;-webkit-appearance:none;font:inherit;color:var(--ink);text-align:left;cursor:pointer;flex:1 1 130px;max-width:240px;min-width:0;display:flex;flex-direction:column;gap:8px;margin:0;padding:8px 8px 10px;border:1.5px solid var(--line);border-radius:12px;background:var(--surface);transition:border-color .12s,box-shadow .12s}
+.bks-opt:hover{border-color:var(--muted)}
+.bks-opt[aria-pressed="true"]{border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-050)}
+.bks-opt:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.bks-mock{height:76px;box-sizing:border-box;padding:8px;border-radius:8px;background:var(--surface-2);display:flex;flex-direction:column;align-items:center;justify-content:space-between}
+.bks-mock>span{width:100%;max-width:156px}
+.bks-g{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+.bks-g i{display:block;height:9px;border-radius:2px;background:var(--line)}
+.bks-g i.p{opacity:.4}
+.bks-g i.m{background:var(--brand-100)}
+.bks-g i.e{background:var(--brand)}
+.bks-g i.x{opacity:.65;background:linear-gradient(to bottom right,transparent 38%,var(--muted) 38%,var(--muted) 62%,transparent 62%),var(--line)}
+.bks-bar{display:flex;align-items:center;justify-content:space-between;gap:6px;box-sizing:border-box;padding:4px 5px;border-radius:5px;background:var(--surface);border:1px solid var(--line)}
+.bks-bar i{display:block;height:6px;width:45%;border-radius:3px;background:var(--ink);opacity:.55}
+.bks-bar b{display:block;height:10px;width:28px;border-radius:5px;background:var(--brand)}
+.bks-fs{display:grid;grid-template-columns:1.25fr 1fr;gap:6px;align-items:center}
+.bks-f{display:flex;flex-direction:column;gap:4px;padding:5px 6px;border-radius:5px;background:var(--surface);border:1px solid var(--line)}
+.bks-f i{display:block;height:4px;width:50%;border-radius:2px;background:var(--muted);opacity:.65}
+.bks-f b{display:block;height:6px;width:75%;border-radius:2px;background:var(--ink);opacity:.5}
+.bks-go{display:block;height:12px;border-radius:6px;background:var(--brand)}
+.bks-t{display:flex;align-items:center;gap:6px;font-weight:700;font-size:13.5px;line-height:1.25;color:var(--ink)}
+.bks-s{display:block;font-size:12px;line-height:1.35;color:var(--muted);margin-top:-5px}
+.bks-ck{margin-left:auto;flex:none;color:var(--brand-fg);font-size:14px;font-weight:800;line-height:1}
+.bks-ft{font-size:12.5px;line-height:1.5;color:var(--muted);margin:12px 0 0}
+.bks-ft+.bks-ft{margin-top:6px}
 .web-prev{position:sticky;top:78px}
 .browser{border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:var(--shadow-md);background:#fff}
 .browser__bar{display:flex;align-items:center;gap:8px;padding:9px 12px;background:var(--surface-2);border-bottom:1px solid var(--line)}
@@ -15204,8 +15231,8 @@ const Atlas = (function(){
     // deep-link from the Extras & add-ons "Custom domain" card straight to the Domain block (retry while the Website panel renders, then flash it so it is obvious)
     var _tries=0, _seek=function(){ var el=document.getElementById('domBlock'); if(el){ try{ el.scrollIntoView({behavior:'smooth',block:'start'}); }catch(_e){ try{ el.scrollIntoView(); }catch(__e){} } try{ el.style.transition='box-shadow .3s'; el.style.boxShadow='0 0 0 2px var(--brand)'; setTimeout(function(){ try{ el.style.boxShadow=''; }catch(e){} }, 1700); }catch(e){} } else if(_tries++<12){ setTimeout(_seek, 90); } }; setTimeout(_seek, 120); }
   function renderWebsite(){ var el=document.getElementById('webBody'); if(!el||!S) return; var w=_web();
-    if(!_canBuildSite() && !w.built){ el.innerHTML=_webGateHtml(); return; }
-    if(!w.built){ el.innerHTML=_webStartHtml(); return; }
+    if(!_canBuildSite() && !w.built){ el.innerHTML=_webGateHtml()+_webBookStyleHtml(1); return; }
+    if(!w.built){ el.innerHTML=_webStartHtml()+_webBookStyleHtml(1); return; }
     el.innerHTML=_webBuilderHtml(w);
     try{ _pgDecorateInline(); }catch(e){}   // #357: this path builds #webPrev inline (not via _webRefreshPreview), so decorate here too
     try{ seoHealthLoad(); }catch(e){}   // lazy: renders the SEO Health card once the builder mounts (cache-guarded -- fetches only on first open / Re-check)
@@ -16348,7 +16375,7 @@ const Atlas = (function(){
           +(_webHeroSrc()?'<button type="button" class="btn btn--ghost btn--sm" onclick="Atlas.webHeroClear()">Clear</button>':'')
         +'</div><div id="webHeroRes" class="desc" style="margin:6px 0 0;font-size:12px;line-height:1.45">Tip: a wide landscape photo 3840px across stays crisp even on 4K screens.</div></div>'+_webFocusHtml()
       +'</div>'
-      +'<div class="set-block"><h3>Design</h3><div class="desc">Fonts, layout template and your brand accents.</div>'+_webDesignHtml()+'</div>'
+      +'<div class="set-block"><h3>Design</h3><div class="desc">Fonts, layout template and your brand accents.</div>'+_webDesignHtml()+'</div>'+_webBookStyleHtml()
       +'<div class="set-block"><h3>Search &amp; SEO</h3><div class="desc">How your site shows up in Google and when shared. Atlas.io can also set these from chat.</div>'
         +'<div class="field"><label>SEO title <span style="color:var(--muted);font-weight:500">&mdash; browser tab &amp; search result</span></label><input class="input" maxlength="70" placeholder="'+esc((S.brand.name||'Your business')+' \u2014 book online')+'" value="'+esc(w.metaTitle||'')+'" oninput="Atlas.setWebField(\'metaTitle\',this.value)"></div>'
         +'<div class="field"><label>SEO description</label><textarea class="input" rows="2" maxlength="300" placeholder="A short summary that shows under your title in search results." oninput="Atlas.setWebField(\'metaDescription\',this.value)">'+esc(w.metaDescription||'')+'</textarea></div>'
@@ -17165,6 +17192,31 @@ try{
   }
   function setWebHero3d(k){ if(!_guard('webEdit'))return; var w=_web(); var v=String(k||'').toLowerCase(); w.hero3d=(['trails','silk','spline'].indexOf(v)>=0)?v:''; save(); try{ renderWebsite(); }catch(e){ try{_webRefreshPreview();}catch(_e){} } }
   function setWebHero3dUrl(u){ if(!_guard('webEdit'))return; var w=_web(); w.hero3dUrl=String(u||'').trim().slice(0,200); save(); try{ renderWebsite(); }catch(e){ try{_webRefreshPreview();}catch(_e){} } }
+  // v14 BOOKING PAGE STYLE (Website tab): 'calendar' (default -- the tap-to-pick date calendar + phone price bar) or 'original'
+  // (the classic form: typed start date + length). Lives at the TOP LEVEL of settings (S.bookStyle), not on the website draft:
+  // it applies on the next booking-page load with no Publish step, and tenants without the website add-on (whose booking link
+  // still exists) can choose too. Saved like _persistEmbed: per-key _kt stamp + save() + an immediate narrow PUT. The worker
+  // (_bookPageHtml) leaves the calendar box out for 'original'; pricing, deposits and /book are identical either way.
+  function _bookStyle(){ return String((S&&S.bookStyle)||'').toLowerCase()==='original'?'original':'calendar'; }
+  function _webBookStyleHtml(top){ var cur=_bookStyle(), g='', fld='<span class="bks-f"><i></i><b></b></span>';
+    for(var i=0;i<21;i++){ g+='<i'+(i<4?' class="p"':((i===9||i===12)?' class="e"':((i===10||i===11)?' class="m"':((i===15||i===16)?' class="x"':''))))+'></i>'; }
+    var opt=function(k,t,sub,mock){ var on=(cur===k); return '<button type="button" class="bks-opt" aria-pressed="'+(on?'true':'false')+'" onclick="Atlas.setBookStyle(\''+k+'\')"><span class="bks-mock" aria-hidden="true">'+mock+'</span><span class="bks-t">'+t+(on?'<span class="bks-ck" aria-hidden="true">&#10003;</span>':'')+'</span><span class="bks-s">'+sub+'</span></button>'; };
+    return '<div class="set-block" id="webBks" data-top="'+(top?'1':'0')+'"'+(top?' style="margin-top:18px"':'')+'><h3>Booking page</h3><div class="desc">Choose how customers pick their dates when they book.</div>'
+      +'<div class="bks-row" role="group" aria-label="Booking page style">'
+      +opt('calendar','Calendar','Tap dates on a calendar','<span class="bks-g">'+g+'</span><span class="bks-bar"><i></i><b></b></span>')
+      +opt('original','Original','The form you had before','<span class="bks-fs">'+fld+fld+'</span><span class="bks-fs">'+fld+'<span class="bks-go"></span></span>')
+      +'</div>'
+      +'<p class="bks-ft">'+(cur==='original'?'Customers type a start date and how long they need. No calendar, and no total pinned to the bottom of phone screens.':'Customers tap their dates and see booked days crossed out. On phones, the total stays pinned to the bottom of the screen.')+'</p>'
+      +'<p class="bks-ft">Saves automatically and applies the next time someone opens your booking page. Prices, deposits and payments work the same either way.'+(_bookingSitePublished()?(' <a href="'+esc(_bookingLink())+'" target="_blank" rel="noopener" style="color:var(--brand-fg);font-weight:600;white-space:nowrap">See your booking page &rarr;</a>'):'')+'</p>'
+      +'</div>'; }
+  function setBookStyle(k){ if(!_guard('webEdit','Changing the booking page'))return; var v=(String(k||'').toLowerCase()==='original')?'original':'calendar'; if(_bookStyle()===v) return;
+    var _ktv=(typeof _monoNow==='function')?_monoNow():Date.now(); S.bookStyle=v;
+    try{ if(!S._kt||typeof S._kt!=='object')S._kt={}; S._kt.bookStyle=_ktv; }catch(e){}
+    try{ save(); }catch(e){}
+    if(ATLAS_BACKEND && _apiCsrf){ try{ _api('/api/tenant/profile',{method:'PUT',body:{ settings:{ bookStyle:v, _kt:{bookStyle:_ktv} } }}).catch(function(){}); }catch(e){} }
+    var b=document.getElementById('webBks');
+    if(b){ b.outerHTML=_webBookStyleHtml(b.getAttribute('data-top')==='1'); try{ var f=document.querySelector('#webBks .bks-opt[aria-pressed="true"]'); if(f) f.focus(); }catch(e){} } else { try{ renderWebsite(); }catch(e){} }
+    toast(v==='original'?'Booking page switched to the original form':'Booking page switched to the calendar'); }
   function setWebMood(m){ if(!_guard('webEdit'))return; var w=_web(); var v=String(m||'').toLowerCase();
     var ok=['marine','onyx','midnight','ivory','sand'].indexOf(v)>=0;
     w.mood=ok?v:'';   // anything else (incl. 'auto') clears -> Auto
@@ -18918,7 +18970,7 @@ try{
     importAssets,_impFile,previewImport,doImportAssets,exportSetup,exportMyData,importSetup,doImportSetup,
     drillKpi,ovCustomizeKpis,ovCustomizeAna,ovKpiToggle,ovKpiMove,ovKpiSave,ovKpiDragStart,ovKpiDrop,drillDeposits,drillUnpaid,drillCancelLoss,drillAddons,setOvRange,setOvScope,_anaDrillSet,gsDismiss,drillLog,drillLedger,logLedger,saveLedger,rmLedger,editLedger,saveLedgerEdit,logIncome,logExpense,openBudgets,saveBudgets,assetBlock,saveAssetBlock,assetUnblock,blockDaysQuick,maintUnblock,channelAddModal,_channelAddGo,channelSyncNow,channelRemove,channelFeedGet,
     _ldPhotoPick,_ldPhotoClear,_ldRecToggle,pnlSetPeriod,pnlSetKind,pnlMarginDrill,pnlRevDrill,pnlNetDrill,pnlExpDrill,pnlMonthDrill,pnlMonthBookings,heatRowDrill,assetPnlSetPeriod,renderPnl,
-    renderWebsite,goDomain,buildWebsite,setWebField,webHeroPick,webHeroClear,webHeroFocusDown,webHeroFocusMove,webHeroFocusUp,webHeroFocusKeydown,webHeroFocusReset,_webHeroRes,_webHeroVidRes,webHeroVideoPick,webHeroVideoClear,_webInlineEdit,_webInlineKey,toggleWebSection,setWebFont,setWebTemplate,setWebAccent,setWebDesign,setWebMood,setWebHero3d,setWebHero3dUrl,setAtelierHome,webFaqAdd,webFaqSet,webFaqRemove,webPostAdd,webPostSet,webPostRemove,webPostToggle,webPostAddFromForm,webPageAdd,webPageSet,webPageRemove,webPageToggle,webPageNavToggle,webPageSectionAdd,webPageSectionSet,webPageSectionRemove,webPageSectionMove,webSecReorder,webSecDragStart,webSecDragOver,webSecDragLeave,webSecDrop,webSecDragEnd,webPageSectionListSet,webPageSectionListAdd,webPageSectionListRemove,webSecImgUpload,webSecGalleryUpload,webPageAddFromForm,webPageStarterLanding,webEditPage,webPagesBack,aiDesignSite,aiEditPage,webSetHomePage,webFleetPriceSet,webFleetPickSet,webFleetFilterToggle,webSetDevice,webShowLive,webUndoDesign,webViewLegal,webBookNow,_wbQuote,webSubmitBooking,publishBookingSite,copyBookingLink,webScopedLinkPick,copyScopedLink,_saveEmbedCfg,_publishThenEmbed,webSiteCreate,webAutoSites,webSiteEdit,webSiteSave,webSitePubToggle,webSiteDelete,webSiteCopy,webSiteDomainModal,webSiteDomainConnect,webSiteDomainVerify,webSiteDomainDisconnect,webEmailDomainModal,webEmailDomainConnect,webEmailDomainVerify,webEmailDomainDisconnect,webEmailDomainActivate,copyEmbed,testConnection,webDomainMode,webRevertDomain,webConnectDomain,webVerifyDomain,webSearchDomain,webBuyDomain,confirmDomainBuy,domainClaimModal,_domClaimGo,webDomLoad,webDomManage,webDomSiteToggle,webDomEmailToggle,webDomEmailVerify,webDomAutoRenew,webDomCheckConn,webDomReconnect,webDomDisconnect,webDomDns,webDomDnsReload,webDomDnsAdd,webDomDnsDel,webDomDnsSet,webDomDnsSave,webDomDnsStandard,webDomDnsResync,_domCopy,buyWebsiteAddon,confirmWebsiteAddon,seoHealthLoad,seoHealthJump,webLoadSiteStats,webMetaImageUpload,
+    renderWebsite,goDomain,buildWebsite,setWebField,webHeroPick,webHeroClear,webHeroFocusDown,webHeroFocusMove,webHeroFocusUp,webHeroFocusKeydown,webHeroFocusReset,_webHeroRes,_webHeroVidRes,webHeroVideoPick,webHeroVideoClear,_webInlineEdit,_webInlineKey,toggleWebSection,setWebFont,setWebTemplate,setWebAccent,setWebDesign,setWebMood,setWebHero3d,setWebHero3dUrl,setBookStyle,setAtelierHome,webFaqAdd,webFaqSet,webFaqRemove,webPostAdd,webPostSet,webPostRemove,webPostToggle,webPostAddFromForm,webPageAdd,webPageSet,webPageRemove,webPageToggle,webPageNavToggle,webPageSectionAdd,webPageSectionSet,webPageSectionRemove,webPageSectionMove,webSecReorder,webSecDragStart,webSecDragOver,webSecDragLeave,webSecDrop,webSecDragEnd,webPageSectionListSet,webPageSectionListAdd,webPageSectionListRemove,webSecImgUpload,webSecGalleryUpload,webPageAddFromForm,webPageStarterLanding,webEditPage,webPagesBack,aiDesignSite,aiEditPage,webSetHomePage,webFleetPriceSet,webFleetPickSet,webFleetFilterToggle,webSetDevice,webShowLive,webUndoDesign,webViewLegal,webBookNow,_wbQuote,webSubmitBooking,publishBookingSite,copyBookingLink,webScopedLinkPick,copyScopedLink,_saveEmbedCfg,_publishThenEmbed,webSiteCreate,webAutoSites,webSiteEdit,webSiteSave,webSitePubToggle,webSiteDelete,webSiteCopy,webSiteDomainModal,webSiteDomainConnect,webSiteDomainVerify,webSiteDomainDisconnect,webEmailDomainModal,webEmailDomainConnect,webEmailDomainVerify,webEmailDomainDisconnect,webEmailDomainActivate,copyEmbed,testConnection,webDomainMode,webRevertDomain,webConnectDomain,webVerifyDomain,webSearchDomain,webBuyDomain,confirmDomainBuy,domainClaimModal,_domClaimGo,webDomLoad,webDomManage,webDomSiteToggle,webDomEmailToggle,webDomEmailVerify,webDomAutoRenew,webDomCheckConn,webDomReconnect,webDomDisconnect,webDomDns,webDomDnsReload,webDomDnsAdd,webDomDnsDel,webDomDnsSet,webDomDnsSave,webDomDnsStandard,webDomDnsResync,_domCopy,buyWebsiteAddon,confirmWebsiteAddon,seoHealthLoad,seoHealthJump,webLoadSiteStats,webMetaImageUpload,
     setFleetType,fleetAlsoToggle,setCustomNoun,setCustomNounSolo,_customNounPreview,demoBig,demoPick,fleetLoc,fleetSearch,fleetStatusFilter,fleetShowAll,
     openPerm,setRolePreset,setPerm,setMemberField,inviteMember,_renderInviteModal,_inviteSet,_invitePreset,_invitePerm,saveInvite,resendInvite,copyInviteLink,teamRetryLoad,removeMember,previewAs,exitPreview,addShift,saveShift,rmShift,schedBuildAI,editShift,saveShiftEdit,schedSetRate,schedView,schedPublish,schedQuickAdd,schedWeekNav,
     search,searchGo,_searchClose,
