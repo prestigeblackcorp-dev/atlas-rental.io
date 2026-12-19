@@ -683,6 +683,7 @@ table.tbl{width:100%;border-collapse:collapse}
 .verify-card p{color:var(--muted,#5c6b63);font-size:14.5px;margin:0 0 18px;line-height:1.5}
 .verify-hint{font-size:12.5px;margin:14px 0 0!important}
 .pay-gate{background:rgba(12,20,16,.92)}
+#planGate{background:var(--paper,#FBFAF8);backdrop-filter:none}   /* the plan picker is a full page (its heading/intro sit on the backdrop with no card -- on the dark scrim they were invisible) */
 /* ===== FUNNEL app-feel on phones: auth / verify / plan-picker / onboarding go FULL-BLEED and clear the notch + home-indicator (safe-area), so signing up and building the first dashboard feels like a native app -- not a website floating a card. Phones only (<=640px); tablets keep the centered card since it reads well on a big screen. ===== */
 @media(max-width:640px){
   .auth-wrap{align-items:stretch;padding:0;background:var(--paper)}
@@ -781,7 +782,7 @@ body.trk-fs-on .trk-fs-exit{display:grid}
 .scrim.on{opacity:1;pointer-events:auto}
 
 /* toast + modal */
-.toast-wrap{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:90;display:flex;flex-direction:column;gap:8px;align-items:center}
+.toast-wrap{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:9700;display:flex;flex-direction:column;gap:8px;align-items:center}
 .toast{background:var(--ink);color:#fff;padding:11px 18px;border-radius:11px;font-size:13.5px;font-weight:600;box-shadow:var(--shadow-lg);display:flex;align-items:center;gap:9px;animation:tin .3s}
 .toast svg{width:16px;height:16px;color:var(--brand)}
 @keyframes tin{from{opacity:0;transform:translateY(10px)}to{opacity:1}}
@@ -3679,13 +3680,13 @@ const Atlas = (function(){
       +'<button class="btn '+(feat?'btn--primary':'btn--ghost')+' btn--full btn--sm" onclick="Atlas.goAuth(\'signup\')">Start free trial</button></div>';
   }).join(''); }
   // Full, flush plan-comparison table: price + Atlas.io credits (tokens) + every feature, per tier, reflecting the real gates.
-  function _priceCompareHtml(){
+  function _priceCompareHtml(inGate){   // inGate: rendered inside the signup plan screen -> each column starts THAT plan's trial checkout
     var tiers=TIERS.filter(function(t){return !t.owner&&!t.comp;});
     var rank={starter:0,pro:1,enterprise:2,business:3,unlimited:4};
     var ok='<svg class="pc-ok" viewBox="0 0 20 20" fill="none"><path d="M16 6L8.5 13.5 4 9" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
     var no='<span class="pc-no">&mdash;</span>';
     var head='<thead><tr><th class="pc-corner"></th>'+tiers.map(function(t){ var feat=(t.id==='pro');
-      return '<th class="pc-th'+(feat?' pc-th--feat':'')+'">'+(feat?'<div class="pc-badge">Most popular</div>':'')+'<div class="pc-name">'+t.name+'</div><div class="pc-price">'+_fPriceNode(t.price)+'</div><div class="pc-cr">'+t.credits.toLocaleString()+' credits / wk</div><button class="btn btn--'+(feat?'primary':'ghost')+' btn--sm" onclick="Atlas.goAuth(\'signup\')">Start free</button></th>'; }).join('')+'</tr></thead>';
+      return '<th class="pc-th'+(feat?' pc-th--feat':'')+'">'+(feat?'<div class="pc-badge">Most popular</div>':'')+'<div class="pc-name">'+t.name+'</div><div class="pc-price">'+_fPriceNode(t.price)+'</div><div class="pc-cr">'+t.credits.toLocaleString()+' credits / wk</div><button class="btn btn--'+((feat||inGate)?'primary':'ghost')+' btn--sm" onclick="'+(inGate?('Atlas._signupPickPlan(\''+t.id+'\')'):'Atlas.goAuth(\'signup\')')+'">'+(inGate?'Start trial':'Start free')+'</button></th>'; }).join('')+'</tr></thead>';
     function grp(g){ return '<tr class="pc-grp"><th>'+g+'</th>'+tiers.map(function(){return '<td class="pc-grp"></td>';}).join('')+'</tr>'; }
     function valRow(label, fn){ return '<tr><th>'+label+'</th>'+tiers.map(function(t){return '<td class="pc-val">'+fn(t)+'</td>';}).join('')+'</tr>'; }
     function tickRow(label, minR){ return '<tr><th>'+label+'</th>'+tiers.map(function(t){return '<td>'+((rank[t.id]||0)>=minR?ok:no)+'</td>';}).join('')+'</tr>'; }
@@ -4117,9 +4118,9 @@ const Atlas = (function(){
           +'<div style="min-width:0"><div style="font-size:16.5px;font-weight:800;color:var(--ink)">'+t.name+(web?' <span class="chip chip--brand" style="margin-left:4px;vertical-align:middle">Website included</span>':'')+'</div>'
           +'<div style="font-size:12.5px;color:var(--muted);margin-top:2px">'+_tierCap(t)+' &middot; '+t.credits.toLocaleString()+' Atlas.io credits/week</div>'
           +(unlocks?'<div style="font-size:11.5px;color:var(--brand);font-weight:600;margin-top:4px">'+unlocks+'</div>':'')+'</div>'
-          +'<div style="text-align:right;flex:none">'+(_fOn?('<div style="font-size:12.5px;color:var(--muted);text-decoration:line-through;line-height:1.2" class="tnum">$'+price+'</div><div style="font-size:22px;font-weight:850;color:var(--brand)" class="tnum">$'+(function(){var c=Math.round((t.price*100)*0.5)/100;return (c%1===0)?c:c.toFixed(2);})()+(t.id==='unlimited'?'+':'')+'</div>'):('<div style="font-size:22px;font-weight:850;color:var(--ink)" class="tnum">$'+price+(t.id==='unlimited'?'+':'')+'</div>'))+'<div style="font-size:11px;color:var(--muted)">/month after trial</div></div>'
+          +'<div style="text-align:right;flex:none;margin-left:auto">'+(_fOn?('<div style="font-size:12.5px;color:var(--muted);text-decoration:line-through;line-height:1.2" class="tnum">$'+price+'</div><div style="font-size:22px;font-weight:850;color:var(--brand)" class="tnum">$'+(function(){var c=Math.round((t.price*100)*0.5)/100;return (c%1===0)?c:c.toFixed(2);})()+(t.id==='unlimited'?'+':'')+'</div>'):('<div style="font-size:22px;font-weight:850;color:var(--ink)" class="tnum">$'+price+(t.id==='unlimited'?'+':'')+'</div>'))+'<div style="font-size:11px;color:var(--muted)">/month after trial</div></div>'
         +'</div>'
-        +'<button class="btn '+((chosen||feat)?'btn--primary':'btn--ghost')+' btn--full btn--sm" style="margin-top:12px" onclick="Atlas._signupPickPlan(\''+t.id+'\')">'+(chosen?'Continue with '+t.name:'Start 7-day free trial')+'</button>'
+        +'<button class="btn btn--primary btn--full btn--sm" style="margin-top:12px" onclick="Atlas._signupPickPlan(\''+t.id+'\')">'+(chosen?'Continue with '+t.name:'Start 7-day free trial')+'</button>'
       +'</div>'; }).join('');
     var e=document.getElementById('planGate');
     if(!e){ e=document.createElement('div'); e.id='planGate'; e.className='verify-gate pay-gate'; e.style.cssText='align-items:flex-start;overflow-y:auto'; document.body.appendChild(e); }
@@ -4129,7 +4130,7 @@ const Atlas = (function(){
       +(_fOn?('<div style="margin:10px auto 0;max-width:520px"><span style="display:inline-block;background:linear-gradient(90deg,rgba(201,169,98,.16),rgba(201,169,98,.05));border:1px solid rgba(201,169,98,.45);border-radius:999px;padding:5px 14px;font-size:12.5px;font-weight:750;color:var(--brand)">&#11088; Founding Member &mdash; 50% off plans for life'+(_fLeft?(' &middot; '+_fLeft.toLocaleString()+' of 1,000 spots left'):'')+'</span></div>'):'')+'</div>'
       +'<div style="margin:16px 0 6px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface,#fff)"><div style="font-size:12px;font-weight:700;color:var(--ink);margin-bottom:8px">Every plan includes</div><div style="display:flex;flex-wrap:wrap">'+incl+'</div></div>'
       +cards
-      +'<details style="margin:6px 0 4px"><summary style="cursor:pointer;font-size:13px;color:var(--brand);font-weight:600;text-align:center;list-style:none;padding:6px">See the full feature comparison</summary><div style="margin-top:12px">'+((typeof _priceCompareHtml==='function')?_priceCompareHtml():'')+'</div></details>'
+      +'<details style="margin:6px 0 4px"><summary style="cursor:pointer;font-size:13px;color:var(--brand);font-weight:600;text-align:center;list-style:none;padding:6px">See the full feature comparison</summary><div style="margin-top:12px">'+((typeof _priceCompareHtml==='function')?_priceCompareHtml(true):'')+'</div></details>'
       +'<div style="text-align:center;margin-top:10px"><button class="btn btn--ghost btn--sm" onclick="Atlas._hideSignupPlans();Atlas.logout()">Sign out</button></div>'
       +'<p style="font-size:11.5px;color:var(--muted);text-align:center;margin-top:8px;line-height:1.5">Secure hosted card entry &middot; Atlas never sees your card number &middot; cancel anytime, keep your data.</p>'
       +'</div>';
@@ -4137,13 +4138,15 @@ const Atlas = (function(){
     if(!_fOn && ATLAS_BACKEND){ _api('/api/founder/status',{method:'GET'}).then(function(res){ var j=res&&res.json; if(j&&j.enabled&&j.open){ _founderInfo.program=true; _founderInfo.open=true; _founderInfo.remaining=j.remaining||0; var g=document.getElementById('planGate'); if(g&&g.classList.contains('on')) showSignupPlans(); } }).catch(function(){}); }   // Bug A: if the founder program status wasn't loaded when the gate first painted, fetch it and re-render so founding-member pricing shows (one-shot: once program=true the guard above stops re-fetching)
   }
   function _hideSignupPlans(){ var e=document.getElementById('planGate'); if(e) e.classList.remove('on'); }
+  var _pickAt=0;   // last plan tap that launched a checkout; cleared the moment the card form opens
   function _signupPickPlan(tierId){ var t=_tier(tierId); if(!t) return;
     _signupCheckoutActive=true;   // WAVE97: entering the card-entry flow -> suppress the central 402 paywall. The chosenPlan PUT below 402s for a not-yet-carded tenant (tenant/profile is not _PAYMENT_OPEN) and would otherwise pop the "Start your 7-day free trial" gate (z-index:9500) OVER the checkout modal -- the exact "can't pick a tier / it's behind the start-your-free-trial page" bug
+    if(_pickAt && (Date.now()-_pickAt)<4000) return; _pickAt=Date.now();   // one checkout per tap: the plan screen stays up while the card form loads, so a quick 2nd tap is ignored (never 2 card forms)
     _funnelEvent('plan_selected');   // #297 funnel: a plan was picked in the signup plan gate
     if(S){ S.tier=t.id; S.chosenPlan=t.id; save(); }   // #291: carry the chosen plan across the Stripe redirect (localStorage) AND remember it as their explicit pick
     if(ATLAS_BACKEND && _apiCsrf){ _api('/api/tenant/profile',{method:'PUT',body:{settings:{chosenPlan:t.id}}}).catch(function(){}); }   // #291: persist the pick server-side immediately (not only via the debounced sync) so ANY device / device type brings them back to it
-    _hideSignupPlans();
-    if(PAYMENTS_LIVE && ATLAS_BACKEND && !_isDemoTenant() && !_isNativeApp()){ _billingCheckout('trial',{tier:t.id}); return; }   // card on file -> 7-day trial priced at this plan -> Stripe auto-charges on day 7
+    if(PAYMENTS_LIVE && ATLAS_BACKEND && !_isDemoTenant() && !_isNativeApp()){ _billingCheckout('trial',{tier:t.id}); return; }   // the plan screen stays UNDER the card form (z 9600 > 9500): closing the form or a failed start lands back on the plans, not a blank app; success / the Stripe redirect clear it
+    _hideSignupPlans();   // card on file -> 7-day trial priced at this plan -> Stripe auto-charges on day 7
     if(S){ S.plan='trial'; S.trialStartedAt=S.trialStartedAt||Date.now(); save(); }   // demo/offline/native fallback: local trial, onboard now
     _signupCheckoutActive=false; startTrial();   // WAVE97: demo/offline path never hits the backend 402 -> release the suppression before onboarding
   }
@@ -13952,13 +13955,14 @@ const Atlas = (function(){
         +'<button class="btn btn--primary btn--full btn--lg" id="sqPayBtn" disabled onclick="Atlas._squarePayGo()">Loading card form...</button>'
         +'<div class="bk-lenhint" style="margin-top:8px">'+(_sqTrial?('Your card is saved now &mdash; <b>$0 today</b>. Your first charge is on <b>'+esc(_endStr)+'</b>'+(_fOn?' at your <b>founder rate (50% off for life)</b>':'')+', then monthly. Cancel anytime before then.'):('Your card is saved and charged now'+(_fOn?' at your <b>founder rate (50% off for life)</b>':'')+', then billed monthly. Cancel anytime.'))+'</div></div>');
       try{ var _sczq=document.getElementById('modalScrim'); if(_sczq) _sczq.classList.add('checkout-top'); }catch(e){}   // WAVE97: lift the card modal ABOVE any full-screen gate (paywall/plan/verify @ z-index:9500) so it can never be buried behind the "Start your 7-day free trial" gate
+      _pickAt=0; if(String(kind)==='trial') _funnelEvent('checkout_open');   // #297 funnel: the Square card form (the live rail) opened for a signup trial -- the twin of the Stripe redirect event
       _sqCard=null; _sqCfg=cfg;   // WAVE-SQTOK: persist config so a failed save can rebuild a fresh card element on retry
       _sqMakeCard(cfg,'#sqCardBox',null).then(function(card){ _sqCard=card; var b=document.getElementById('sqPayBtn'); if(b){ b.disabled=false; b.textContent=(_sqTrial?'Start 7-day free trial':'Subscribe'); } }).catch(function(e){ var er=document.getElementById('sqErr'); if(er) er.textContent='Could not load the card form: '+((e&&((e.name&&e.name!=='Error')?(e.name+': '):'')+(e.message||e))||e); var b=document.getElementById('sqPayBtn'); if(b){ b.disabled=true; b.textContent='Card form unavailable - reload to retry'; } });   // WAVE98: surface the real Square error name (e.g. a blocked stylesheet) + never leave the button stuck on "Loading card form..."
     }).catch(function(){ _signupCheckoutActive=false; toast('Could not start Square checkout.'); }); }   // WAVE97: release suppression on a failed Square config fetch
   function _squarePayGo(){ if(_sqBusy||!_sqCard) return; _sqBusy=true; var b=document.getElementById('sqPayBtn'), er=document.getElementById('sqErr'); if(er)er.textContent=''; if(b){ b.disabled=true; b.textContent='Processing...'; }
     var tier=val('sqTier')||'pro';
     _sqCard.tokenize().then(function(r){ if(!r||r.status!=='OK'){ throw new Error((r&&r.errors&&r.errors[0]&&r.errors[0].message)||'Card was not accepted'); } return _api('/api/billing/square/subscribe',{method:'POST',body:{tier:tier,sourceId:r.token,kind:(_sqPlanKind||'plan')}}); }).then(function(res){ var j=(res&&res.json)||{};   // WAVE96d: pass the kind so the worker gives a signup 'trial' the 7-day free trial (card saved, $0 today) instead of charging now
-      if(res.status>=200&&res.status<300&&j.ok){ try{ if(!S){ S=load()||fresh(); } S.tier=tier; S.plan=(j.trial?'trial':'active'); if(j.trial&&j.next_bill)S.trialEnds=j.next_bill; if(!S.card)S.card={}; S.card.onFile=true; if(j.last4)S.card.last4=j.last4; save(); }catch(e){} closeModal();   /* WAVE99: a fresh signup can still have a null S here (load() returned null, nothing seeded it) -- seed it BEFORE writing card.onFile so the server-confirmed card-on-file is actually persisted (else the next boot re-gates to the plan picker) */ toast(j.trial?('Free trial started - $0 today, first charge '+_fmtDate(j.next_bill||(Date.now()+7*86400000))):'Subscribed - card saved, billed monthly.'); try{ hidePaywall(); _hideSignupPlans(); if(typeof renderTrialBox==='function')renderTrialBox(); if(typeof renderSet==='function')renderSet(); if(typeof _postVerifyProceed==='function')_postVerifyProceed(); if(typeof buildApp==='function')buildApp(); }catch(e){} try{ _reHydrateSoon(); }catch(e){} }
+      if(res.status>=200&&res.status<300&&j.ok){ try{ if(!S){ S=load()||fresh(); } S.tier=tier; S.plan=(j.trial?'trial':'active'); if(j.trial&&j.next_bill)S.trialEnds=j.next_bill; if(!S.card)S.card={}; S.card.onFile=true; if(j.last4)S.card.last4=j.last4; save(); }catch(e){} closeModal();   /* WAVE99: a fresh signup can still have a null S here (load() returned null, nothing seeded it) -- seed it BEFORE writing card.onFile so the server-confirmed card-on-file is actually persisted (else the next boot re-gates to the plan picker) */ if(String(_sqPlanKind)==='trial'){ try{ _funnelEvent('trial_started'); _funnelConversion(); }catch(e){} }   /* #297 funnel: Square trial started (server confirmed the card) */ toast(j.trial?('Free trial started - $0 today, first charge '+_fmtDate(j.next_bill||(Date.now()+7*86400000))):'Subscribed - card saved, billed monthly.'); try{ hidePaywall(); _hideSignupPlans(); if(typeof renderTrialBox==='function')renderTrialBox(); if(typeof renderSet==='function')renderSet(); if(typeof _postVerifyProceed==='function')_postVerifyProceed(); if(typeof buildApp==='function')buildApp(); }catch(e){} try{ _reHydrateSoon(); }catch(e){} }
       else if(j.code==='use_stripe'){ try{ if(typeof S!=='undefined'&&S) S.payProcessor='stripe'; }catch(e){} closeModal(); _billingCheckout(_sqPlanKind||'plan',{tier:tier},true); }   // WAVE96c MONEY: platform flipped to Stripe mid-flow (toggle governs both rails) -> switch to the Stripe checkout. _noSquare=true so it can't bounce back to Square.
       else { if(er) er.textContent=String(j.error||j.message||'Payment failed'); _sqResetCardForRetry(); }   // WAVE-SQTOK: rebuild a fresh card element so the retry gets a new token (no reload needed)
       _sqBusy=false;
@@ -18686,6 +18690,7 @@ try{
     try{ var _bdq=new URLSearchParams(location.search).get('buy-domain'); if(_bdq){ var _bdc=String(_bdq).toLowerCase().replace(/^https?:\/\//,'').replace(/\/.*$/,'').replace(/[^a-z0-9.-]/g,'').slice(0,80); try{ history.replaceState(null,'',location.pathname+location.hash); }catch(e){} if(_bdc && _bdc.indexOf('.')>0){ try{ localStorage.setItem('atlas_pending_domain', JSON.stringify({d:_bdc,t:Date.now()})); }catch(e){} if(!store.session()){ setTimeout(function(){ try{ toast('Create your free account to claim '+_bdc+' \u2014 we saved it for you.'); }catch(e){} }, 900); } } } }catch(e){}   // SQUARE-DOMAINS funnel: the public buy-domain.html routes a buyer here as /?buy-domain=<name>; stash the intent (survives the signup+verify reloads) and resume the purchase once they are signed in + onboarded (_resumePendingDomainBuy)
     try{ var _ssoQ=new URLSearchParams(location.search).get('sso');
       if(_ssoQ){ try{ history.replaceState(null,'',location.pathname+location.hash); }catch(e){}
+        if(_ssoQ==='new'){ try{ _funnelEvent('signup_submit'); }catch(e){} }   // #297 funnel: an account created via Google / SSO
         if(_ssoQ==='1'||_ssoQ==='new'){ if(typeof ATLAS_BACKEND!=='undefined' && ATLAS_BACKEND){ _api('/api/auth/me',{method:'GET'}).then(function(res){
               if(res&&res.json&&res.json.user&&res.json.tenant&&res.json.tenant.id){ _srvAuthSettle(res.json.user.email, res.json.tenant.id).then(function(){ location.reload(); }).catch(function(){ location.reload(); }); }   // _srvAuthSettle creates a fresh onboarding state for a brand-new SSO account + hydrates a returning one -> boot then routes to onboarding or dashboard
               else { try{ toast('Sign-in could not be completed. Please try again.'); }catch(e){} }

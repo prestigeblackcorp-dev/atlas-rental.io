@@ -960,6 +960,8 @@
 var ATLAS_API = (/(^|\.)atlasrental\.io$/.test(location.hostname)) ? '' : 'https://atlas.prestigeblackcorp.workers.dev';
 var TOK_KEY = 'atlas_admin_token';
 var REFRESH_MS = 15000;
+var _hqTick = 0;   /* D1 load: each 15s tick refreshes the light panels; the heavy ones (members, SEO, uptime, cohorts, P&L, funnel, security, Counsel, Intelligence) refresh every 8th tick (~2 min), the two heavy sets staggered so they never share a 10s D1 window */
+document.addEventListener('visibilitychange', function(){ try{ if(!document.hidden && _tok && _timer && _lastFetch && (Date.now()-_lastFetch) > REFRESH_MS){ loadAll(true, true); loadHealth(); loadAlerts(); loadErrors(); setTimeout(function(){ if(document.hidden || !_tok) return; loadCounsel(); intelHeadLoad(); loadSecurity(); loadDefense(); }, 11000); } }catch(e){} });   /* back on the tab after a pause -> one catch-up refresh (the heavy loaders 11s later, outside D1's 10s window) */
 var TIERS = ['starter','pro','enterprise','business','unlimited'];
 var TIER_LABEL = {starter:'Starter',pro:'Pro',enterprise:'Enterprise',business:'Business',unlimited:'Unlimited'};
 
@@ -1319,39 +1321,40 @@ function enter(overview){ $('gate').style.display='none'; $('app').style.display
   loadAlerts();
   loadErrors();
   if(_timer) clearInterval(_timer);
-  _timer=setInterval(function(){ var _ae=document.activeElement; if(_ae && /^(INPUT|TEXTAREA|SELECT)$/.test(_ae.tagName) && _ae.type!=='checkbox' && _ae.type!=='radio'){ return; }   /* don't auto-refresh/re-render while the owner is typing in a field -- it was wiping in-progress forms (e.g. add-staffer) every 15s */ if(document.fullscreenElement){ return; }   /* .12ze don't re-render while a video is playing fullscreen -- it was dropping the owner out */ loadAll(true); loadHealth(); loadCounsel(); intelHeadLoad(); loadSecurity(); loadDefense(); loadAlerts(); loadErrors(); }, REFRESH_MS);
+  _timer=setInterval(function(){ var _ae=document.activeElement; if(_ae && /^(INPUT|TEXTAREA|SELECT)$/.test(_ae.tagName) && _ae.type!=='checkbox' && _ae.type!=='radio'){ return; }   /* don't auto-refresh/re-render while the owner is typing in a field -- it was wiping in-progress forms (e.g. add-staffer) every 15s */ if(document.fullscreenElement){ return; }   /* .12ze don't re-render while a video is playing fullscreen -- it was dropping the owner out */ if(document.hidden){ return; }   /* D1 load: never poll from a hidden / background tab (it was ~29 requests every 15s, all day) */ _hqTick++; loadAll(true, (_hqTick%8)===0); loadHealth(); loadAlerts(); loadErrors(); if((_hqTick%8)===4){ loadCounsel(); intelHeadLoad(); loadSecurity(); loadDefense(); } }, REFRESH_MS);
   setInterval(tickLive, 1000);
 }
 
 /* ================= data ================= */
-function loadAll(quiet){ _lastFetch=Date.now();
+function loadAll(quiet, slow){ _lastFetch=Date.now(); if(slow===undefined) slow=!quiet;   /* slow=false skips the heavy panels (their handlers keep the last good data) */
+  var _S=function(p){ return slow ? api(p) : Promise.resolve(null); };
   if(!quiet) $('refreshBtn').classList.add('spin');
   return Promise.all([
     api('/api/admin/overview?range='+_range),
-    api('/api/admin/members'),
+    _S('/api/admin/members'),
     api('/api/admin/transactions?limit=40'),
     api('/api/admin/feedback?status='+(_bugSeg==='all'?'all':'open')),
     api('/api/admin/tickets?status='+((_tkSeg==='all'||_tkSeg==='mine')?'all':'open')),
     api('/api/admin/config'),
     api('/api/admin/visits?range='+_range),
     api('/api/admin/inbox?status='+(_inboxSeg==='all'?'':_inboxSeg)),
-    api('/api/admin/competitors'),
-    api('/api/admin/visits-geo?range='+_range),
-    api('/api/admin/purchases?range='+_range+'&limit=1000'),
-    api('/api/admin/growth-data?range='+_range),
-    api('/api/admin/social'),
-    api('/api/admin/pnl?range='+_range),
-    api('/api/admin/seo-health'),
-    api('/api/admin/site-uptime'),
-    api('/api/admin/funnel'),
-    api('/api/admin/analytics/cohorts'),
-    api('/api/admin/analytics/funnel?seg='+encodeURIComponent(_funSeg)),
-    api('/api/admin/monitor/uptime'),
-    api('/api/admin/affiliate/overview')
+    _S('/api/admin/competitors'),
+    _S('/api/admin/visits-geo?range='+_range),
+    _S('/api/admin/purchases?range='+_range+'&limit=1000'),
+    _S('/api/admin/growth-data?range='+_range),
+    _S('/api/admin/social'),
+    _S('/api/admin/pnl?range='+_range),
+    _S('/api/admin/seo-health'),
+    _S('/api/admin/site-uptime'),
+    _S('/api/admin/funnel?range='+_range),
+    _S('/api/admin/analytics/cohorts'),
+    _S('/api/admin/analytics/funnel?seg='+encodeURIComponent(_funSeg)+'&range='+_range),
+    _S('/api/admin/monitor/uptime'),
+    _S('/api/admin/affiliate/overview')
   ]).then(function(r){
     if(r[20]&&r[20].json){ DATA.affOverview=r[20].json; }   // affiliate-program totals for the overview KPI band (paintAffKpis, called from paintOverview)
     if(r[0].json&&r[0].json.ok){ DATA.overview=r[0].json; paintOverview(); }
-    if(r[1].json&&r[1].json.ok){ DATA.members=r[1].json.members||[]; DATA.policyCurrent=r[1].json.policy_current||null; renderMembers(); }
+    if(r[1]&&r[1].json&&r[1].json.ok){ DATA.members=r[1].json.members||[]; DATA.policyCurrent=r[1].json.policy_current||null; renderMembers(); }
     if(r[2].json&&r[2].json.ok){ DATA.txns=r[2].json.transactions||[]; renderTxns(); }
     if(r[3].json&&r[3].json.ok){ DATA.bugs=r[3].json.feedback||[]; renderBugs(); }
     if(r[4]&&r[4].json&&r[4].json.ok){ DATA.tickets=r[4].json.tickets||[]; renderTickets(); }
@@ -1715,7 +1718,8 @@ function renderMembers(){ var _money=_canSeeMoney(); var q=($('memSearch').value
     var _pr = esc(m.paid_reason||'');
     var plan = m.plan==='canceled' ? '<span class="pill gray">Canceled</span>'
              : (m.counts_as==='paid') ? '<span class="pill active" title="'+_pr+'">Paid</span>'
-             : (m.comp || m.counts_as==='comped') ? '<span class="pill" style="background:rgba(201,169,98,.14);color:#c9a962;border:1px solid rgba(201,169,98,.35)" title="'+_pr+'">Comped</span>'
+             : (m.comp || (m.comp_ok && m.counts_as==='comped')) ? '<span class="pill" style="background:rgba(201,169,98,.14);color:#c9a962;border:1px solid rgba(201,169,98,.35)" title="'+_pr+'">Comped</span>'
+             : (m.counts_as==='comped') ? '<span class="pill" style="background:rgba(224,169,74,.12);color:#e0a94a;border:1px solid rgba(224,169,74,.4)" title="'+_pr+'">Not billing</span>'
              : m.plan==='past_due' ? '<span class="pill past">Past due</span>'
              : _mNoCard ? '<span class="pill gray">Incomplete</span>'
              : '<span class="pill trial">Trial</span>';
@@ -2136,6 +2140,11 @@ var ATLAS_EXPECT_BUILD='2026.12.12zzf';
 function renderBuildBanner(){ var el=$('buildBanner'); if(!el) return; var c=DATA.aiCfg||{}; if(c.build===ATLAS_EXPECT_BUILD){ el.innerHTML=''; return; } if(!c.build){ el.innerHTML='<div style="background:rgba(224,180,80,.12);border:1px solid rgba(224,180,80,.5);border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:13px;color:#d0a53f">Your live worker is <b>out of date</b>. Competitor delete, Deep-read, Generate-brief and the newest features will not work until you paste the latest <b>worker.js</b> into Cloudflare, then reload this page.</div>'; return; } el.innerHTML='<div style="background:rgba(224,180,80,.10);border:1px solid rgba(224,180,80,.4);border-radius:10px;padding:9px 14px;margin-bottom:14px;font-size:12.5px;color:#d0a53f">Live worker build <b>'+esc(c.build)+'</b>; this dashboard expects <b>'+ATLAS_EXPECT_BUILD+'</b>. Paste the latest worker.js to update.</div>'; }
 /* ===== Intelligence: money leaks, gaps & plain-English conclusions (/api/admin/intelligence) ===== */
 function intelHeadLoad(){ var el=$('intelHead'); if(!el) return; return api('/api/admin/intelligence').then(function(r){ if(!(r.status===200&&r.json&&r.json.ok)){ el.style.display='none'; return; } var d=r.json; var mr=d.money_at_risk||{}; var risk=mr.total_cents||0; var top=(d.conclusions&&d.conclusions[0])||''; el.style.display='block'; el.innerHTML='<div class="cx-brief" style="display:flex;align-items:center;gap:13px;cursor:pointer;margin-bottom:0" onclick="setSection(\'analytics\')" title="Open Intelligence"><div class="num" style="flex:none;font-weight:800;font-size:16px;color:'+(risk>0?'var(--bad)':'var(--good)')+'">'+centsUSD0(risk)+'<span class="mut" style="font-size:11px;font-weight:400"> /mo at risk</span></div><div style="flex:1;min-width:0;font-size:12.5px;color:var(--mut);line-height:1.45">'+esc(top)+'</div><div class="chip" style="flex:none">Intelligence &rarr;</div></div>'; }).catch(function(){ el.style.display='none'; }); }
+function _intelCompRows(list,mark){ return '<div style="margin-top:6px">'+list.map(function(x){ var tid=String(x.tenant_id||'').replace(/[^A-Za-z0-9_-]/g,'');
+    return '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:4px 0;font-size:12.5px"><span>'+esc(x.name||tid)+' <span class="mut num">'+centsUSD0(x.cents||0)+'/mo list</span>'+(mark?'':(' <span class="mut">&middot; '+(x.why==='grant'?'comp grant':'marked in HQ')+'</span>'))+'</span>'
+      +(mark?('<button class="chip" onclick="intelCompOk(&quot;'+tid+'&quot;,true)">Comped on purpose</button>'):(x.why==='marked'?('<button class="chip" onclick="intelCompOk(&quot;'+tid+'&quot;,false)">Undo</button>'):''))+'</div>'; }).join('')+'</div>'; }
+function intelCompOk(tid,on){ if(!_isOwner()) return; if(on && !confirm('Mark this account as comped on purpose?\n\nIntelligence stops counting it as revenue at risk. Nothing changes for the account itself: no billing, plan or access change.')) return;
+  api('/api/admin/members/comp-ok',{method:'POST',body:{tenant_id:tid,on:!!on}}).then(function(r){ if(r.status===200&&r.json&&r.json.ok){ toast(on?'Marked as an intentional comp':'Mark removed'); intelLoad(true); intelHeadLoad(); loadAll(true, true); } else { toast((r.json&&r.json.error)||'Could not update that account'); } }).catch(function(){ toast('Network error'); }); }
 function _stepLbl(s){ return ({cta_click:'CTA click',signup_open:'Signup opened',signup_submit:'Signup submitted',plan_selected:'Plan selected',checkout_open:'Checkout opened',trial_started:'Trial started'})[s]||s; }
 function intelLoad(force){ var el=$('intelBody'); if(!el) return; if(force||!el.getAttribute('data-loaded')) el.innerHTML='<div class="mut">Analyzing live data&hellip;</div>';
   return api('/api/admin/intelligence').then(function(r){ var sub=$('intelSub');
@@ -2149,8 +2158,10 @@ function intelLoad(force){ var el=$('intelBody'); if(!el) return; if(force||!el.
       +leaks.map(function(l){ return '<div class="kpi"><div class="glow"></div><div class="k-l">'+esc(l.label)+'</div><div class="k-v num '+((l.cents||0)>0?'gneg':'')+'">'+centsUSD0(l.cents||0)+'</div><div class="k-s num">'+nfmt(l.n||0)+' acct'+((l.n===1)?'':'s')+'</div></div>'; }).join('')
       +'</div>';
     var leakRows = leaks.length
-      ? '<div style="margin-top:16px">'+leaks.map(function(l){ return '<div style="display:flex;justify-content:space-between;gap:14px;padding:10px 0;border-bottom:1px solid var(--line)"><div style="min-width:0"><div><b>'+esc(l.label)+'</b> <span class="mut">&middot; '+nfmt(l.n)+' acct'+((l.n===1)?'':'s')+'</span></div><div class="mut" style="font-size:12px;margin-top:3px">'+esc(l.action)+'</div></div><div class="num" style="white-space:nowrap;font-weight:700;color:var(--bad)">'+centsUSD0(l.cents)+'<span class="mut" style="font-weight:400">/mo</span></div></div>'; }).join('')+'</div>'
+      ? '<div style="margin-top:16px">'+leaks.map(function(l){ return '<div style="display:flex;justify-content:space-between;gap:14px;padding:10px 0;border-bottom:1px solid var(--line)"><div style="min-width:0"><div><b>'+esc(l.label)+'</b> <span class="mut">&middot; '+nfmt(l.n)+' acct'+((l.n===1)?'':'s')+'</span></div><div class="mut" style="font-size:12px;margin-top:3px">'+esc(l.action)+'</div>'+((l.key==='comped'&&l.accounts&&l.accounts.length)?_intelCompRows(l.accounts,true):'')+'</div><div class="num" style="white-space:nowrap;font-weight:700;color:var(--bad)">'+centsUSD0(l.cents)+'<span class="mut" style="font-weight:400">/mo</span></div></div>'; }).join('')+'</div>'
       : '<div class="mut" style="margin-top:14px">No active money leaks right now &mdash; past-due, cancellations, and no-card trials are all clear.</div>';
+    var _ic=d.intentional_comps||null;
+    if(_ic&&_ic.n){ leakRows+='<div style="margin-top:14px;padding:10px 12px;border:1px solid var(--line);border-radius:10px"><div><b>Intentional comps</b> <span class="mut">&middot; '+nfmt(_ic.n)+' acct'+((_ic.n===1)?'':'s')+' &middot; '+centsUSD0(_ic.cents||0)+'/mo at list price &middot; not counted as risk</span></div>'+_intelCompRows(_ic.accounts||[],false)+'</div>'; }
     var gaps=[];
     if(g.funnel_drop&&g.funnel_drop.pct!=null) gaps.push('Biggest signup-funnel drop: <b>'+g.funnel_drop.pct+'%</b> from '+esc(_stepLbl(g.funnel_drop.from))+' to '+esc(_stepLbl(g.funnel_drop.to))+' <span class="mut">('+nfmt(g.funnel_drop.from_n)+' &rarr; '+nfmt(g.funnel_drop.to_n)+')</span>');
     if(g.inactive_paying) gaps.push('<b>'+nfmt(g.inactive_paying)+'</b> paying account'+((g.inactive_paying===1)?'':'s')+' with 0 bookings in 30 days <span class="mut">(activation risk)</span>');
@@ -2287,7 +2298,7 @@ function renderErrorLog(){ var el=$('errBody'); if(!el) return; var d=DATA.error
   groups.sort(function(a,b){ return (Number(b.count)||0)-(Number(a.count)||0); });
   if(sub) sub.innerHTML='<b style="color:var(--red)">'+nfmt(_errCount())+'</b> across '+nfmt(groups.length)+' signature'+(groups.length===1?'':'s');
   el.innerHTML=groups.map(function(g){
-    return '<div class="mon-item"><span class="mon-dot" style="background:#e0736f"></span><div class="mon-main"><div class="mon-t">'+esc(g.sig||'(unknown)')+' <span class="pill past" style="font-size:10px">'+nfmt(g.count||0)+'x</span></div>'
+    return '<div class="mon-item"><span class="mon-dot" style="background:#e0736f"></span><div class="mon-main"><div class="mon-t">'+esc(g.path?((g.method?(g.method+' '):'')+g.path):(g.sig||'(unknown)'))+' <span class="pill past" style="font-size:10px">'+nfmt(g.count||0)+'x</span></div>'
       +(g.sample?('<div class="mon-b" style="font-family:var(--mono);white-space:pre-wrap">'+esc(String(g.sample).slice(0,300))+'</div>'):'')
       +(g.last?('<div class="mon-b">last '+esc(ago(g.last))+'</div>'):'')+'</div></div>';
   }).join('');
@@ -2309,10 +2320,12 @@ function _funBars(steps){ steps=(steps||[]).slice(); if(!steps.length) return '<
 function renderFunnel(){ var el=$('funBody'); if(!el) return; var d2=DATA.funnelSeg, d=DATA.funnel, sub=$('funSub'), cv=$('funConv'), seg=_funSeg||'all';
   var agg=(d2&&d2.steps&&d2.steps.length)?d2.steps:((d&&d.ok&&d.steps&&d.steps.length)?d.steps:null);
   if(!agg){ el.innerHTML='<div class="mut">No funnel data yet &mdash; needs the latest worker (/api/admin/funnel).</div>'; if(sub) sub.textContent=''; if(cv) cv.textContent=''; return; }
-  if(sub) sub.textContent=agg.length+' steps';
+  var _ac=(d2&&d2.accounts)||null;
+  if(sub) sub.textContent=agg.length+' steps'+(_ac?(' \u00b7 '+nfmt(_ac.signed_up||0)+' sign-up'+((_ac.signed_up===1)?'':'s')):'');
   var f0=Number(agg[0].count)||0, fl=Number(agg[agg.length-1].count)||0, conv=(f0?fl/f0:((d&&d.convRate!=null)?d.convRate:null));
   if(cv) cv.innerHTML=(conv!=null)?('conversion <b style="color:var(--em)">'+_pct(conv)+'</b>'):'';
   var html=_funBars(agg);
+  if(_ac){ html+='<div style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px"><div class="stat-l" style="margin-bottom:10px">Real accounts &middot; from sign-up records</div>'+_funBars([{label:'Signed up',count:_ac.signed_up||0},{label:'Card on file',count:_ac.card_on_file||0},{label:'Paying',count:_ac.paying||0}])+'<div class="mut" style="font-size:11.5px;margin-top:6px">The steps above are browser events (an ad blocker or another device can hide one); these are the actual accounts created in this range.</div></div>'; }
   if(seg!=='all'){
     if(d2 && d2.segments && d2.segments.length){
       html+='<div style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px"><div class="stat-l" style="margin-bottom:10px">By '+esc(d2.segment||seg)+'</div>'
@@ -2323,7 +2336,7 @@ function renderFunnel(){ var el=$('funBody'); if(!el) return; var d2=DATA.funnel
   el.innerHTML=html;
 }
 function setFunSeg(btn){ Array.prototype.forEach.call($('funSeg').children,function(b){b.classList.remove('on');}); btn.classList.add('on'); _funSeg=btn.getAttribute('data-s'); loadFunnelSeg(); }
-function loadFunnelSeg(){ return api('/api/admin/analytics/funnel?seg='+encodeURIComponent(_funSeg||'all')).then(function(r){ if(_ok200(r)){ DATA.funnelSeg=r.json; } renderFunnel(); }).catch(function(){}); }
+function loadFunnelSeg(){ return api('/api/admin/analytics/funnel?seg='+encodeURIComponent(_funSeg||'all')+'&range='+_range).then(function(r){ if(_ok200(r)){ DATA.funnelSeg=r.json; } renderFunnel(); }).catch(function(){}); }
 /* -- Growth & retention: MRR/ARPU/LTV + active/trial/churned KPIs and monthly cohort retention (/api/admin/analytics/cohorts). -- */
 function _cohMonth(m){ m=String(m||''); var x=/^(\d{4})-(\d{2})$/.exec(m); if(!x) return m||'(unknown)'; var mn=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][(+x[2])-1]||x[2]; return mn+' '+x[1]; }
 function renderCohorts(){ var el=$('cohBody'); if(!el) return; var d=DATA.cohorts, sub=$('cohSub');
@@ -2876,9 +2889,9 @@ function renderGrowth(){ var g=DATA.growth||{}; var s=g.series||[]; var el=$('gr
   // #297 signup-funnel drop-off (per-step counts from growth-data.funnel). Bar width is each step vs the top of funnel;
   // the right column is step-to-step conversion, so where the bars fall off is exactly where visitors are dropping.
   var funHtml=(function(){ var f=g.funnel; if(!f) return '';
-    var STEP=[['cta_click','CTA click'],['signup_open','Signup screen'],['signup_submit','Account created'],['plan_selected','Plan selected'],['checkout_open','Checkout opened'],['trial_started','Trial started']];
+    var STEP=[['cta_click','CTA click'],['signup_open','Signup screen'],['signup_submit','Signup submitted'],['plan_selected','Plan selected'],['checkout_open','Checkout opened'],['trial_started','Trial started']];
     var top=f.cta_click||0; var any=STEP.some(function(x){ return (f[x[0]]||0)>0; });
-    if(!any) return '<div class="desc" style="margin:0 0 6px">Signup funnel</div><div class="mut" style="font-size:12.5px;margin-bottom:14px">No funnel events in this window yet. As visitors move through the trial signup, each step will appear here with its drop-off.</div>';
+    if(!any) return '<div class="desc" style="margin:0 0 6px">Signup funnel</div><div class="mut" style="font-size:12.5px;margin-bottom:14px">No funnel events in this window yet. As visitors move through the trial signup, each step will appear here with its drop-off. Real sign-ups in this window: <b>'+nfmt(t.signups||0)+'</b>.</div>';
     var body=STEP.map(function(x,i){ var c=f[x[0]]||0; var prev=i>0?(f[STEP[i-1][0]]||0):0; var pct=(i>0&&prev>0)?Math.round(c/prev*100):null; var w=top>0?Math.max(2,Math.round(c/top*100)):0;
       return '<div style="display:flex;align-items:center;gap:8px;margin:3px 0">'
         +'<div style="width:106px;font-size:12px;color:var(--mut)">'+esc(x[1])+'</div>'
@@ -2887,7 +2900,7 @@ function renderGrowth(){ var g=DATA.growth||{}; var s=g.series||[]; var el=$('gr
         +'<div class="num" style="width:44px;text-align:right;font-size:11.5px;color:var(--mut)">'+(pct==null?'':(pct+'%'))+'</div>'
       +'</div>'; }).join('');
     var overall=(top>0)?Math.round((f.trial_started||0)/top*100):0;
-    return '<div class="desc" style="margin:0 0 6px">Signup funnel <span style="color:var(--mut);font-weight:400">&middot; '+nfmt(top)+' in &rarr; '+nfmt(f.trial_started||0)+' trials ('+overall+'%)</span></div>'+body+'<div style="height:14px"></div>';
+    return '<div class="desc" style="margin:0 0 6px">Signup funnel <span style="color:var(--mut);font-weight:400">&middot; '+nfmt(top)+' in &rarr; '+nfmt(f.trial_started||0)+' trials ('+overall+'%) &middot; '+nfmt(t.signups||0)+' real sign-ups</span></div>'+body+'<div style="height:14px"></div>';
   })();
   if(!s.length){ el.innerHTML=funHtml+'<div class="mut" style="font-size:12.5px">No day-by-day data in this window yet. Visits, signups and revenue are compared here per day as they come in.</div>'; }
   else { var rows=s.slice(-14).reverse();
