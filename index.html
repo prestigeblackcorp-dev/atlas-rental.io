@@ -16271,7 +16271,7 @@ const Atlas = (function(){
   //      matches the served page. _pgInk mirrors the worker's luminance->ink helper; _pgSecStyle builds the SAME inline style
   //      string the worker computes; _pgInjectStyle merges it into a section's opening tag (prepending into an existing
   //      style="" -- e.g. the hero's image bg -- so the section's own later declarations keep winning). '' style = no-op. ----
-  function _pgInk(hex){ try{ var h=String(hex||'').replace('#',''); if(h.length===3) h=h.charAt(0)+h.charAt(0)+h.charAt(1)+h.charAt(1)+h.charAt(2)+h.charAt(2); if(h.length<6) return '#fff'; var r=parseInt(h.slice(0,2),16),g=parseInt(h.slice(2,4),16),b=parseInt(h.slice(4,6),16); return ((r*299+g*587+b*114)/1000)>=150?'#0a1a12':'#ffffff'; }catch(e){ return '#fff'; } }
+  function _pgInk(hex){ try{ var h=String(hex||'').replace('#',''); if(h.length===3) h=h.charAt(0)+h.charAt(0)+h.charAt(1)+h.charAt(1)+h.charAt(2)+h.charAt(2); if(h.length<6) return '#fff'; var c=[parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16)].map(function(v){ v/=255; return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4); }); return (.2126*c[0]+.7152*c[1]+.0722*c[2])>.198?'#0a1a12':'#ffffff'; }catch(e){ return '#fff'; } }   /* v11: mirrors the worker's v10 _inkFor (luminance crossover), was YIQ>=150 */
   function _pgSecStyle(props){ var p=props||{}, _xs=''; if(p.align==='left'||p.align==='center'||p.align==='right') _xs+='text-align:'+p.align+';'; if(p.pad==='compact') _xs+='padding-top:14px;padding-bottom:14px;'; else if(p.pad==='spacious') _xs+='padding-top:56px;padding-bottom:56px;'; var bg=String(p.bg||'').trim(); if(/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(bg)) _xs+='background:'+bg+';color:'+_pgInk(bg)+';'; return _xs; }
   function _pgInjectStyle(html, sty){ if(!sty || typeof html!=='string' || html.indexOf('<section')!==0) return html; if(/^<section\b[^>]*\bstyle="/.test(html)){ return html.replace(/^(<section\b[^>]*\bstyle=")/, '$1'+sty); } return html.replace(/^(<section\b[^>]*?)>/, '$1 style="'+sty+'">'); }
   function _renderSectionPreview(s){ s=s||{}; var p=s.props||{}, type=s.type; var tone=(p.tone==='dark'||p.tone==='brand')?p.tone:'light';
@@ -16579,15 +16579,16 @@ function _atelierFixCss(mood) {
   var css = 'body nav[aria-label="Site"] a.mkt-cta,body nav[aria-label="Site"] a.mkt-cta:hover{color:var(--at-accent-ink)!important;text-decoration:none!important}'
     + 'body a.btn,body a.mkt-cta{text-decoration:none!important}'
     + '@media(min-width:721px){body nav.at-navlinks[aria-label="Site"]{border-bottom:0!important;padding:0!important}}'
-    + 'body nav[aria-label="Site"] .snav-links a.on{color:var(--at-accent-2)!important}'
+    + 'body nav[aria-label="Site"] .snav-links a.on{color:var(--at-accent-2t,var(--at-accent-2))!important}'
     + 'body div[id^="a-"][style*="solid #ececec"]>div>div:first-child{font-family:var(--at-serif);font-size:20px;font-weight:500!important;line-height:1.2}'
     + '@media(max-width:560px){body .snav-links{background:var(--at-s)!important;border:1px solid var(--at-line)!important;box-shadow:var(--at-shadow)!important}'
     + 'body nav[aria-label="Site"] .snav-links a{display:block;padding:13px 12px!important;border-bottom:1px solid var(--at-line2)!important}'
     + 'body nav[aria-label="Site"] .snav-links a:last-child{border-bottom:0!important}'
     + 'body nav[aria-label="Site"] .snav-links a.on{background:var(--at-s2)!important}'
     + 'body .snav-burger{background:transparent!important;border-color:var(--at-line)!important}body .snav-burger span{background:var(--at-ink)!important}}';
-  if (!m.dark) css += 'body nav.at-navlinks[aria-label="Site"]>a:not(.at-nav-cta){color:#E7E3DA!important}body nav.at-navlinks[aria-label="Site"]>a:not(.at-nav-cta):hover{color:var(--at-accent-2)!important}';
-  else css += _darkSafeCss('var(--at-ink)', 'var(--at-ink2)', 'var(--at-mut)', 'var(--at-mut)', 'rgba(255,255,255,.035)', 'var(--at-line2)', 'var(--at-accent-2)');
+  if (!m.dark) css += 'body .tone-dark [style^="color:var(--brand)"],body .tone-dark [style*=";color:var(--brand)"],body .tone-brand [style^="color:var(--brand)"],body .tone-brand [style*=";color:var(--brand)"]{color:var(--brand-text)!important}'   // v10
+    + 'body nav.at-navlinks[aria-label="Site"]>a:not(.at-nav-cta){color:#E7E3DA!important}body nav.at-navlinks[aria-label="Site"]>a:not(.at-nav-cta):hover{color:var(--at-accent-2)!important}';
+  else css += _darkSafeCss('var(--at-ink)', 'var(--at-ink2)', 'var(--at-mut)', 'var(--at-mut)', 'rgba(255,255,255,.035)', 'var(--at-line2)', 'var(--at-accent-2t,var(--at-accent-2))');
   return css;
 }
 // OPT-IN 3D HERO (Atelier + Aurora home hero). publicSite.config.hero3d: 'trails' | 'silk' (built-in real-time WebGL
