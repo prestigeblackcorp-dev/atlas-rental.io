@@ -2804,7 +2804,7 @@ const Atlas = (function(){
   function _fbSel(key){ _fbPending=key||''; try{ Array.prototype.forEach.call(document.querySelectorAll('.fbpick'),function(el){ var on=el.getAttribute('data-fbkey')===key; el.style.borderColor=on?'rgba(201,169,98,.9)':'rgba(201,169,98,.25)'; el.style.boxShadow=on?'0 0 0 1px rgba(201,169,98,.6)':'none'; }); }catch(e){} var c=document.getElementById('fbpickConfirm'); if(!c) return; if(!key||!_FB_META[key]){ c.innerHTML=''; return; } c.innerHTML='<button class="btn btn--primary" style="width:100%" onclick="Atlas._fbCommit()">Make '+esc(_FB_META[key].name)+' my mark &mdash; permanently</button>'; }
   function _fbCommit(){ var key=_fbPending; if(!key||!_FB_META[key]) return; var cb=document.querySelector('#fbpickConfirm .btn'); if(cb){ cb.disabled=true; cb.textContent='Saving...'; } _api('/api/founder/badge',{method:'POST',body:{badge:key}}).then(function(res){ var j=res&&res.json; if(res.status>=200&&res.status<300&&j&&j.ok){ _founderInfo.badge=j.badge||key; try{ if(typeof S!=='undefined'&&S){ S.founderBadge=j.badge||key; save(); } }catch(e){} try{ closeModal(); }catch(e){} try{ toast('Your founder badge is set: '+((_FB_META[j.badge||key]||{}).name||'')); }catch(e){} try{ if(typeof buildApp==='function') buildApp(); }catch(e){} } else { if(cb){ cb.disabled=false; cb.textContent='Try again'; } try{ toast((j&&j.error)||'Could not save your badge.'); }catch(e){} } }).catch(function(){ if(cb){ cb.disabled=false; cb.textContent='Try again'; } try{ toast('Network error -- try again.'); }catch(e){} }); }
   /* ---- app version + owner-only feature flags (in-app upgrades) ---- */
-  var APP_VERSION='2026.12.12k';
+  var APP_VERSION='2026.12.12l';
   var APP_CHANGELOG=[
     'Deposits, handled honestly from end to end. Atlas now requires a <b>real card on file</b> &mdash; or a deposit the renter authorized through their portal &mdash; before it will place a security hold, so a reminder with no card attached now reads as &ldquo;Noted &middot; no card&rdquo; and clears as a note, never a false &ldquo;Holding $750 / Released $750&rdquo; when nothing was ever held. When you need to keep part of a deposit, the <b>capture screen</b> opens blank (so a stray click can no longer grab the whole amount), shows a live &ldquo;keep $X &middot; refund $Y&rdquo; split as you type, and asks for a reason (Damage, Fuel, Cleaning, Late) that becomes part of your chargeback evidence. You can also <b>collect a deposit off-card</b> &mdash; cash, Zelle, Venmo, Cash App, Apple Pay, check or bank &mdash; and Atlas tracks it as a real hold you can later capture or refund. And every booking now makes what is still <b>owed</b> obvious: a &ldquo;$X due&rdquo; or &ldquo;Deposit due&rdquo; chip on your lists and cards, and a banner across the top when you open it, with one-tap Record payment, Charge card, Mark collected or Authorize.',
     'A real one-button check-in and check-out. The single colored action button on a booking now <b>runs the whole process</b> instead of just flipping a label: press it on a confirmed booking and it opens the guided <b>hand-over</b> &mdash; baseline fuel and mileage, your pickup checklist, the deposit; press it on a booking that is out on rent and it opens the guided <b>close-out</b> &mdash; overage, fuel and late totals, then the deposit release. Backing out of either wizard leaves the booking exactly where it was, so &ldquo;Start&rdquo; genuinely starts the hand-over rather than quietly marking it started. And your <b>pickup inspection details now carry over</b> to the return form for every kind of item: the condition notes and custom fields you captured at pickup are pre-filled at return (with an &ldquo;At pickup: X&rdquo; reminder), exactly as fuel and odometer already did &mdash; so nothing is re-typed and your close-out record stays accurate.',
@@ -18985,6 +18985,8 @@ try{
   function demo(){ // jump straight into a filled demo tenant on its own throwaway session (no signup)
     if(_realSess()){ _demoHaveAcct(); return; }   // never open the sample account on top of a real one
     if(_demoConsumed()){ _demoLockout(); return; }   // single-use: one live demo per visitor, then purchase only
+    _demoAsk(_demoOpen); }
+  function _demoOpen(){
     _demoSessSet({email:'demo@atlasrental.io',tenantId:'demo'});
     var t=fresh(); t.brand={name:'Summit Exotics',color:'#1E6E4E',logo:null,initial:'S',subdomain:'summit'}; t.fleet=FLEET_TYPES[0]; t.owner='Alex'; t.onboarded=true;
     _lsSet('atlas_tenant_demo', t); S=load(); _demoArmClock(); if(!_demoLive) return;
@@ -18994,6 +18996,8 @@ try{
   function demoBig(){
     if(_realSess()){ _demoHaveAcct(); return; }
     if(_demoConsumed()){ _demoLockout(); return; }   // single-use: one live demo per visitor, then purchase only
+    _demoAsk(_demoOpenBig); }
+  function _demoOpenBig(){
     _demoSessSet({email:'demo-big@atlasrental.io',tenantId:'demobig'});
     var t=fresh();
     t.brand={name:'Cascade Property Group',color:'#2563EB',logo:null,initial:'C',subdomain:'cascade'};
@@ -19022,7 +19026,7 @@ try{
   /* ---- Guided live demo: loads a filled account, walks the whole product ~30s, then returns to sign-up. One-time guided; a persistent exit chip always routes back to purchase. ---- */
   var _demo={i:-1,timer:null,on:false,n:0};
   // ---- Single-use, time-boxed live demo: ONE ~60s session per visitor, then auto-exit to purchase. ----
-  var _DEMO_MS=60000, _DEMO_USED_K='atlas_demo_used', _DEMO_AT_K='atlas_demo_at', _demoLive=false, _demoEndP=0;
+  var _DEMO_MS=60000, _DEMO_USED_K='atlas_demo_used', _DEMO_AT_K='atlas_demo_at', _demoLive=false, _demoEndP=0, _demoGive=60000, _demoAsking=false;
   // DEMO-LOCK (2026-12-24, owner): one minute, once per visitor, and nothing in it keeps working afterwards. The end is ALSO held in page
   // memory on the monotonic clock, so editing the saved start time or moving the device clock back never adds time (a start time in the
   // future counts as used up).
@@ -19037,6 +19041,16 @@ try{
   function _demoHaveAcct(){ openModal('<div class="modal__head"><h3>You already have an account</h3>'+_xBtn()+'</div><div class="modal__body">'
       +'<p style="font-size:14px;line-height:1.6;color:var(--muted);margin:0 0 16px">You are signed in to your own account on this browser. The demo is only for visitors who have not signed up yet.</p>'
       +'<button class="btn btn--primary btn--lg btn--full" onclick="location.reload()">Open my dashboard</button></div>'); }
+  // DEMO-ONCE (2026-12-25, owner: "no new minute"): the browser forgets in a private window, the server does not. It says how much of the minute is left before anything opens.
+  function _demoAsk(go,resume){ if(!ATLAS_BACKEND){ if(!resume){ _demoGive=_DEMO_MS; go(); } return; } if(_demoAsking) return; _demoAsking=true;
+    var slow=resume?0:setTimeout(function(){ toast('Opening the demo...'); },700), end=function(){ _demoAsking=false; clearTimeout(slow); };
+    _api('/api/demo/start',{method:'POST',body:{w:screen.width,h:screen.height,t:navigator.maxTouchPoints||0,resume:resume?1:0}}).then(function(res){ end(); var j=(res&&res.json)||{}, l=Number(j.left)||0;
+      if(j.used){ if(resume){ if(_demoLive) _demoExpire(); return; } _lsSet(_DEMO_USED_K,1); _demoLockout('The demo was already used','The free one-minute demo was already used on this device or internet connection.'); return; }
+      if(resume||_realSess()) return;   // resume: the clock on this page goes on. A sign-in that finished meanwhile comes first
+      if((j.ok&&l>0)||res.status===404){ _demoGive=l>0?Math.min(_DEMO_MS,l):_DEMO_MS; go(); return; }   // 404 = a server from before this check existed
+      _demoSorry(j.error); }).catch(function(){ end(); if(!resume) _demoSorry(''); }); }
+  function _demoSorry(m){ openModal('<div class="modal__head"><h3>The demo could not start</h3>'+_xBtn()+'</div><div class="modal__body"><p style="font-size:14px;line-height:1.6;color:var(--muted);margin:0 0 16px" role="alert">'+esc(m||'Please check your internet connection and try again.')+'</p>'
+      +'<button class="btn btn--primary btn--lg btn--full" onclick="Atlas.closeModal();Atlas.demoStart()">Try again</button></div>'); }
   function _demoConsumed(){ return _lsGet(_DEMO_USED_K,0)==1; }
   function _demoClockEl(){ var e=document.getElementById('demoClock'); if(!e){ e=document.createElement('div'); e.id='demoClock'; e.className='demo-clock'; document.body.appendChild(e); } return e; }
   function _demoClockTick(){ if(_demoGuard()) return; var e=document.getElementById('demoClock'); if(!e) return; var _l=_demoLeft(), s=Math.ceil(_l/1000), mm=Math.floor(s/60), ss=s%60; var _kp=document.getElementById('demoKeep'); if(_kp) _kp.textContent='Look around ('+_demoClock2(_l)+' left)';
@@ -19044,7 +19058,7 @@ try{
     if(s<=10) e.classList.add('warn'); else e.classList.remove('warn'); }
   function _demoStopClock(){ try{ clearTimeout(_demo.hardTimer); }catch(e){} try{ clearInterval(_demo.clockTimer); }catch(e){} _demo.hardTimer=null; _demo.clockTimer=null; var e=document.getElementById('demoClock'); if(e) e.classList.remove('on'); }
   function _demoArmClock(){ if(!_isDemoTenant()) return; var at=_lsGet(_DEMO_AT_K,0);
-    if(!at && !_demoLive){ _demoEndP=0; _lsSet(_DEMO_AT_K,Date.now()); _lsSet(_DEMO_USED_K,1); }   // consume on first arm; a reload within the minute resumes the SAME clock
+    if(!at && !_demoLive){ _demoEndP=0; _lsSet(_DEMO_AT_K,Date.now()-(_DEMO_MS-_demoGive)); _lsSet(_DEMO_USED_K,1); }   // consume on first arm; a reload within the minute resumes the SAME clock
     _demoLive=true; var rem=_demoLeft(); _demoStopClock();
     if(rem<=0){ _demoExpire(); return; }
     if(!_demoEndP) _demoEndP=_demoTicks()+rem;
@@ -19054,18 +19068,18 @@ try{
     _demo.hardTimer=setTimeout(_demoExpire, rem); }
   function _demoExpire(){ try{ _lsSet(_DEMO_USED_K,1); _lsSet(_DEMO_AT_K,0); }catch(e){} _demoStopClock(); try{ _demoTeardown(); }catch(e){}
     show('landing'); _demoLockout('Your 1-minute demo has ended'); }
-  function _demoLockout(title){ try{ _demoStopClock(); }catch(e){}
+  function _demoLockout(title,why){ try{ _demoStopClock(); }catch(e){}
     openModal('<div class="modal__body" style="text-align:center;padding:26px 22px">'
       +'<div style="width:52px;height:52px;border-radius:14px;margin:0 auto 14px;background:linear-gradient(140deg,#2FA576,#1E6E4E);display:grid;place-items:center">'+_atlasMark()+'</div>'
       +'<h3 style="font-size:20px;margin-bottom:6px">'+esc(title||'Your demo has ended')+'</h3>'
-      +'<p style="font-size:14px;color:var(--muted);margin-bottom:18px">You have used your one free walkthrough. Start your 7-day free trial to get your own Atlas Rental.io &mdash; your brand, your assets, your website and customer portal.</p>'
+      +'<p style="font-size:14px;color:var(--muted);margin-bottom:18px">'+esc(why||'You have used your one free walkthrough.')+' Start your 7-day free trial to get your own Atlas Rental.io &mdash; your brand, your assets, your website and customer portal.</p>'
       +'<button class="btn btn--primary btn--lg btn--full" onclick="Atlas.closeModal();Atlas.goAuth(\'signup\')">Start your 7-day free trial</button>'
       +'<button class="btn btn--ghost btn--full" style="margin-top:9px" onclick="Atlas.closeModal();Atlas._demoSeePricing()">See plans &amp; pricing</button>'
       +'<button class="btn btn--ghost btn--full" style="margin-top:9px" onclick="Atlas.closeModal()">Back to the website</button></div>'); }
   function _demoSeePricing(){ try{ _demoStopClock(); }catch(e){} show('landing'); setTimeout(function(){ try{ var p=document.getElementById('pricing'); if(p&&p.scrollIntoView) p.scrollIntoView({behavior:'smooth'}); }catch(e){} }, 70); }
   function _demoBootResume(){ var at=_lsGet(_DEMO_AT_K,0); if(_demoSess===null){ var _os=store.session(); try{ localStorage.removeItem(SK); }catch(e){} _demoSessSet(_os); }   // a demo started by an older copy of this page: move it into this tab
     if(!at || _demoLeft()<=0){ _demoExpire(); return; }   // clock already spent (or cleared, or set to the future) -> lock out, no flash of the app
-    _demoArmClock(); if(!_demoLive) return; try{ applyBrand(); buildApp(); show('app'); _demoExitOn(); }catch(e){} }   // the start-trial / back-to-site bar comes back too
+    _demoArmClock(); if(!_demoLive) return; try{ applyBrand(); buildApp(); show('app'); _demoExitOn(); }catch(e){} _demoAsk(null,1); }   // the start-trial / back-to-site bar comes back too
   var DEMO_STEPS=[
     {nav:'overview', b:'Your HQ', t:'One dashboard for the whole business', d:'Live revenue, utilization and today\u2019s to-dos \u2014 every number reconciled.'},
     {nav:'bookings', b:'Bookings', t:'Take a booking in seconds', d:'Price it, take a deposit, e-sign and get paid \u2014 no spreadsheets.'},
