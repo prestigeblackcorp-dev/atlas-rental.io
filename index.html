@@ -2804,7 +2804,7 @@ const Atlas = (function(){
   function _fbSel(key){ _fbPending=key||''; try{ Array.prototype.forEach.call(document.querySelectorAll('.fbpick'),function(el){ var on=el.getAttribute('data-fbkey')===key; el.style.borderColor=on?'rgba(201,169,98,.9)':'rgba(201,169,98,.25)'; el.style.boxShadow=on?'0 0 0 1px rgba(201,169,98,.6)':'none'; }); }catch(e){} var c=document.getElementById('fbpickConfirm'); if(!c) return; if(!key||!_FB_META[key]){ c.innerHTML=''; return; } c.innerHTML='<button class="btn btn--primary" style="width:100%" onclick="Atlas._fbCommit()">Make '+esc(_FB_META[key].name)+' my mark &mdash; permanently</button>'; }
   function _fbCommit(){ var key=_fbPending; if(!key||!_FB_META[key]) return; var cb=document.querySelector('#fbpickConfirm .btn'); if(cb){ cb.disabled=true; cb.textContent='Saving...'; } _api('/api/founder/badge',{method:'POST',body:{badge:key}}).then(function(res){ var j=res&&res.json; if(res.status>=200&&res.status<300&&j&&j.ok){ _founderInfo.badge=j.badge||key; try{ if(typeof S!=='undefined'&&S){ S.founderBadge=j.badge||key; save(); } }catch(e){} try{ closeModal(); }catch(e){} try{ toast('Your founder badge is set: '+((_FB_META[j.badge||key]||{}).name||'')); }catch(e){} try{ if(typeof buildApp==='function') buildApp(); }catch(e){} } else { if(cb){ cb.disabled=false; cb.textContent='Try again'; } try{ toast((j&&j.error)||'Could not save your badge.'); }catch(e){} } }).catch(function(){ if(cb){ cb.disabled=false; cb.textContent='Try again'; } try{ toast('Network error -- try again.'); }catch(e){} }); }
   /* ---- app version + owner-only feature flags (in-app upgrades) ---- */
-  var APP_VERSION='2026.12.12m';
+  var APP_VERSION='2026.12.12n';
   var APP_CHANGELOG=[
     'Deposits, handled honestly from end to end. Atlas now requires a <b>real card on file</b> &mdash; or a deposit the renter authorized through their portal &mdash; before it will place a security hold, so a reminder with no card attached now reads as &ldquo;Noted &middot; no card&rdquo; and clears as a note, never a false &ldquo;Holding $750 / Released $750&rdquo; when nothing was ever held. When you need to keep part of a deposit, the <b>capture screen</b> opens blank (so a stray click can no longer grab the whole amount), shows a live &ldquo;keep $X &middot; refund $Y&rdquo; split as you type, and asks for a reason (Damage, Fuel, Cleaning, Late) that becomes part of your chargeback evidence. You can also <b>collect a deposit off-card</b> &mdash; cash, Zelle, Venmo, Cash App, Apple Pay, check or bank &mdash; and Atlas tracks it as a real hold you can later capture or refund. And every booking now makes what is still <b>owed</b> obvious: a &ldquo;$X due&rdquo; or &ldquo;Deposit due&rdquo; chip on your lists and cards, and a banner across the top when you open it, with one-tap Record payment, Charge card, Mark collected or Authorize.',
     'A real one-button check-in and check-out. The single colored action button on a booking now <b>runs the whole process</b> instead of just flipping a label: press it on a confirmed booking and it opens the guided <b>hand-over</b> &mdash; baseline fuel and mileage, your pickup checklist, the deposit; press it on a booking that is out on rent and it opens the guided <b>close-out</b> &mdash; overage, fuel and late totals, then the deposit release. Backing out of either wizard leaves the booking exactly where it was, so &ldquo;Start&rdquo; genuinely starts the hand-over rather than quietly marking it started. And your <b>pickup inspection details now carry over</b> to the return form for every kind of item: the condition notes and custom fields you captured at pickup are pre-filled at return (with an &ldquo;At pickup: X&rdquo; reminder), exactly as fuel and odometer already did &mdash; so nothing is re-typed and your close-out record stays accurate.',
@@ -3320,6 +3320,196 @@ const Atlas = (function(){
   // ---- email builder ----
   function _emailSample(){ var a=(DATA.assets&&DATA.assets[0])?DATA.assets[0].name:('the '+S.fleet.noun); return {name:'Jordan Miles', business:S.brand.name, asset:a, dates:'Aug 3 - Aug 6', total:money(450), link:'View booking'}; }
   function _applyTokens(t,d){ return String(t||'').replace(/\{(\w+)\}/g,function(m,k){ return (d[k]!==undefined)?d[k]:m; }); }
+  // ================= CONTRACT-1 (scan-first custom contracts) =================
+// ===== CONTRACT-1 client core: scanner, token registry, merge mirror, freeze, pre-send mirror =====
+// Authoring-only. The scanner runs ONLY while the owner authors; sign-time merge is the server's _mergeContract.
+// Token registry: token -> {label, scope, example}. scope: booking(auto/GREEN) | tenant(fill-once/BLUE) | vehicle(per-car/AMBER) | signing(GREY).
+var C1_REG = {
+  renter_name:{label:'Renter name',scope:'booking',example:'Dana Fox'},
+  business_name:{label:'Your business name',scope:'booking',example:'Prestige Black'},
+  start_date:{label:'Pick-up date',scope:'booking',example:'03/14/2026'},
+  end_date:{label:'Return date',scope:'booking',example:'03/18/2026'},
+  dates:{label:'Rental dates',scope:'booking',example:'03/14/2026 to 03/18/2026'},
+  total:{label:'Total',scope:'booking',example:'$1,250.00'},
+  deposit:{label:'Deposit due',scope:'booking',example:'$300.00'},
+  security_deposit:{label:'Security deposit',scope:'booking',example:'$500.00'},
+  vehicle:{label:'Vehicle',scope:'booking',example:'2024 Cadillac Escalade'},
+  year:{label:'Year',scope:'booking',example:'2024'},
+  make:{label:'Make',scope:'booking',example:'Cadillac'},
+  model:{label:'Model',scope:'booking',example:'Escalade'},
+  color:{label:'Color',scope:'booking',example:'Black'},
+  vin:{label:'VIN',scope:'booking',example:'1GYS4...'},
+  governing_law:{label:'Governing law / state',scope:'tenant',example:'Texas'},
+  insurance_carrier:{label:'Insurance carrier',scope:'tenant',example:'Acme Mutual'},
+  business_address:{label:'Business address',scope:'tenant',example:'100 Main St'},
+  venue:{label:'Venue / court',scope:'tenant',example:'Harris County, TX'},
+  mileage_policy:{label:'Mileage policy',scope:'vehicle',example:'200 mi/day, $0.45/mi over'},
+  refuel_fee:{label:'Refuel fee',scope:'vehicle',example:'$15.00'},
+  curb_rim_fee:{label:'Curb/rim fee',scope:'vehicle',example:'$150.00'},
+  key_replacement:{label:'Lost-key fee',scope:'vehicle',example:'$350.00'},
+  driver_license_number:{label:"Driver's license number",scope:'signing',example:'(captured at pickup)'},
+  driver_license_state:{label:"Driver's license state",scope:'signing',example:'(captured at pickup)'},
+  driver_license_address:{label:'Driver address',scope:'signing',example:'(captured at pickup)'},
+  odometer_out:{label:'Odometer out',scope:'signing',example:'(captured at pickup)'},
+  odometer_in:{label:'Odometer in',scope:'signing',example:'(captured at return)'},
+  fuel_out:{label:'Fuel out',scope:'signing',example:'(captured at pickup)'},
+  fuel_in:{label:'Fuel in',scope:'signing',example:'(captured at return)'}
+};
+// Synonym map: a normalized label (lowercase, non-alnum collapsed to spaces) -> a registry token.
+var C1_SYN = {
+  'name':'renter_name','renter':'renter_name','renter name':'renter_name','lessee':'renter_name','customer':'renter_name','customer name':'renter_name','full name':'renter_name','renter full name':'renter_name',
+  'company':'business_name','business':'business_name','owner':'business_name','lessor':'business_name','company name':'business_name','business name':'business_name',
+  'date':'start_date','start':'start_date','start date':'start_date','from':'start_date','pick up date':'start_date','pickup date':'start_date','pick-up date':'start_date','pickup':'start_date',
+  'end date':'end_date','to':'end_date','return date':'end_date','drop off date':'end_date','dropoff date':'end_date',
+  'dates':'dates','rental dates':'dates','rental period':'dates','term':'dates',
+  'total':'total','grand total':'total','amount due':'total','total due':'total','rental total':'total',
+  'deposit':'deposit','down payment':'deposit','reservation deposit':'deposit',
+  'security':'security_deposit','security deposit':'security_deposit','damage deposit':'security_deposit','hold':'security_deposit','refundable deposit':'security_deposit',
+  'vehicle':'vehicle','car':'vehicle','unit':'vehicle','item':'vehicle','equipment':'vehicle',
+  'year':'year','make':'make','model':'model','color':'color','colour':'color','vin':'vin','vin number':'vin','vehicle identification number':'vin',
+  'governing law':'governing_law','state':'governing_law','jurisdiction':'governing_law','governing state':'governing_law',
+  'insurance':'insurance_carrier','insurer':'insurance_carrier','insurance carrier':'insurance_carrier','insurance company':'insurance_carrier',
+  'address':'business_address','business address':'business_address','company address':'business_address',
+  'venue':'venue','court':'venue',
+  'mileage':'mileage_policy','mileage policy':'mileage_policy','mileage limit':'mileage_policy','miles':'mileage_policy',
+  'refuel fee':'refuel_fee','fuel fee':'refuel_fee','refueling fee':'refuel_fee','gas fee':'refuel_fee',
+  'curb fee':'curb_rim_fee','rim fee':'curb_rim_fee','curb rim fee':'curb_rim_fee','wheel fee':'curb_rim_fee',
+  'key fee':'key_replacement','lost key fee':'key_replacement','key replacement':'key_replacement','lost key':'key_replacement',
+  'license':'driver_license_number','drivers license':'driver_license_number','driver license':'driver_license_number','license number':'driver_license_number','dl number':'driver_license_number','license no':'driver_license_number','drivers license no':'driver_license_number','drivers license number':'driver_license_number',
+  'license state':'driver_license_state','dl state':'driver_license_state',
+  'odometer':'odometer_out','odometer out':'odometer_out','mileage out':'odometer_out','odometer in':'odometer_in','mileage in':'odometer_in',
+  'fuel':'fuel_out','fuel out':'fuel_out','fuel level':'fuel_out','fuel level out':'fuel_out','fuel in':'fuel_in','fuel level in':'fuel_in'
+};
+var C1_CAPS = ['RENTER NAME','RENTER','DRIVER\'S LICENSE NUMBER','DRIVERS LICENSE NUMBER','DRIVER LICENSE NUMBER','LICENSE NUMBER','LICENSE NO','LICENSE STATE','PICK-UP DATE','PICKUP DATE','RETURN DATE','START DATE','END DATE','DAILY RATE','SECURITY DEPOSIT','DEPOSIT','TOTAL','VEHICLE','YEAR','MAKE','MODEL','COLOR','VIN','ODOMETER','FUEL LEVEL','FUEL','MILEAGE','GOVERNING LAW','STATE','INSURANCE'];
+function _c1Norm(s){ return String(s||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').replace(/\s+/g,' ').trim(); }
+function _c1Slug(s){ return _c1Norm(s).replace(/ /g,'_').slice(0,40).replace(/^_+|_+$/g,''); }
+// label -> {token, scope}. Known via synonym/registry, else a tenant-local custom token fill_<slug> (scope tenant).
+function _c1TokenFor(label){
+  var n=_c1Norm(label);
+  if(C1_SYN[n]) { var t=C1_SYN[n]; return {token:t, scope:(C1_REG[t]?C1_REG[t].scope:'tenant'), known:true}; }
+  if(C1_REG[n]) return {token:n, scope:C1_REG[n].scope, known:true};
+  var slug=_c1Slug(label)||'field';
+  return {token:(/^[0-9]/.test(slug)?('f_'+slug):('fill_'+slug)).slice(0,40), scope:'tenant', known:false};
+}
+// scanner: ordered passes over the brought-in text. Returns [{raw,start,end,kind,label,token,scope,known}] non-overlapping, in document order.
+function _scanFills(text){
+  var s=String(text||''); var claimed=[]; var hits=[];
+  function free(a,b){ for(var i=0;i<claimed.length;i++){ if(a<claimed[i][1] && b>claimed[i][0]) return false; } return true; }
+  function add(start,end,kind,label){ if(start<0||end<=start) return; if(!free(start,end)) return; claimed.push([start,end]); var tk=_c1TokenFor(label); hits.push({raw:s.slice(start,end),start:start,end:end,kind:kind,label:String(label).trim().slice(0,60),token:tk.token,scope:tk.scope,known:tk.known}); }
+  function run(re,kind,labelFn){ re.lastIndex=0; var m; while((m=re.exec(s))){ var start=m.index, end=m.index+m[0].length; add(start,end,kind,labelFn(m)); if(re.lastIndex<=start) re.lastIndex=start+1; } }
+  // 1 double-brace (already canonical) -- recorded so the UI shows them, token kept verbatim
+  run(/\{\{\s*([a-z0-9_]+)\s*(?:\|[^}]*)?\}\}/gi,'token',function(m){ return m[1]; });
+  // 2 single-brace {word}
+  run(/\{([A-Za-z][\w ]{0,40})\}/g,'brace',function(m){ return m[1]; });
+  // 3 [LABEL]
+  run(/\[([A-Za-z0-9][A-Za-z0-9 \/#'".\-]{0,40})\]/g,'bracket',function(m){ return m[1]; });
+  // 4 <LABEL> (guard against html-ish)
+  run(/<([A-Za-z][A-Za-z0-9 \/#'".\-]{0,40})>/g,'angle',function(m){ return /^(br|b|i|u|p|div|span|hr|strong|em|a|ul|li|ol)$/i.test(m[1].trim())?'':m[1]; });
+  // 5 underscore runs -> label from preceding words on the line
+  run(/_{3,}/g,'underscore',function(m){ var pre=s.slice(Math.max(0,m.index-60),m.index); var lm=pre.match(/([A-Za-z][A-Za-z '\/\-]{1,40})\s*:?\s*$/); return lm?lm[1]:''; });
+  // 6 dotted leaders
+  run(/\.{4,}|(?:\. ){3,}/g,'dots',function(m){ var pre=s.slice(Math.max(0,m.index-60),m.index); var lm=pre.match(/([A-Za-z][A-Za-z '\/\-]{1,40})\s*:?\s*$/); return lm?lm[1]:''; });
+  // 7 colon-at-end-of-line  "Label:"  (end of line or followed by whitespace to newline)
+  run(/(^|\n)[ \t]*([A-Za-z][\w \/&'.\-]{1,40}):[ \t]*(?=\n|$)/g,'colon',function(m){ return m[2]; });
+  // 8 curated ALL-CAPS vocabulary (only when the exact phrase appears). Skip a vocab word that LABELS a following blank
+  // (e.g. "VIN: {vin}") -- that blank is already claimed, so the word is a label, not its own fill-in.
+  C1_CAPS.forEach(function(phrase){ var re=new RegExp('\\b'+phrase.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b','g');
+    run(re,'caps',function(m){ var e=m.index+m[0].length; var gap=(s.slice(e).match(/^[\s:]{0,4}/)||[''])[0].length; var p=e+gap; for(var i=0;i<claimed.length;i++){ if(claimed[i][0]===p) return ''; } return phrase; }); });
+  hits.sort(function(a,b){ return a.start-b.start; });
+  // drop zero-label noise (an angle/html match that returned '')
+  return hits.filter(function(h){ return h.label || h.kind==='token'; });
+}
+// freeze: rewrite confirmed spans -> {{token}} in document order (right-to-left so offsets stay valid). confirmed = subset of _scanFills hits
+// each optionally with a chosen token (user re-point) or skip:true (leave literal). Returns {text, frozen:N}.
+function _c1Freeze(original, confirmed){
+  var s=String(original||''); var items=(confirmed||[]).filter(function(h){ return h && !h.skip && h.token; }).slice().sort(function(a,b){ return b.start-a.start; });
+  var n=0;
+  items.forEach(function(h){ if(h.kind==='token') return; /* already {{token}} */ if(h.start<0||h.end>s.length) return; s=s.slice(0,h.start)+'{{'+h.token+'}}'+s.slice(h.end); n++; });
+  return {text:s, frozen:n};
+}
+// client mirror of server _mergeContract (preview only). IDENTITY when no tokens.
+function _mergeC(text, ctx){
+  var s=String(text==null?'':text); if(s.indexOf('\x7b\x7b')<0) return s;
+  return s.replace(/\{\{\s*([a-z0-9_]+)\s*(?:\|([^}]*))?\}\}/gi,function(m,k,fb){ var key=String(k).toLowerCase(); var v=(ctx&&Object.prototype.hasOwnProperty.call(ctx,key)&&ctx[key]!=null)?String(ctx[key]):null; if(v==null||v==='') return (fb!=null?fb:''); return v.replace(/\{\{|\}\}/g,''); });
+}
+// client mirror of server _contractHardBlocks (pre-send preview). [] for token-free text.
+var _C1_HARD=['business_name','renter_name','start_date','end_date','total','governing_law'];
+function _c1HardBlocksC(mergedBody, srcBody, ctx){
+  var out=[]; var src=String(srcBody||''); if(src.indexOf('\x7b\x7b')<0) return out; var seen={};
+  src.replace(/\{\{\s*([a-z0-9_]+)\s*(?:\|([^}]*))?\}\}/gi,function(m,k,fb){ var key=String(k).toLowerCase(); if(seen[key])return m; seen[key]=1; var has=ctx&&Object.prototype.hasOwnProperty.call(ctx,key)&&ctx[key]!=null&&String(ctx[key])!==''; if(!has&&(fb==null||fb==='')&&_C1_HARD.indexOf(key)>=0) out.push(key); return m; });
+  if(/_{4,}|\[[A-Za-z][^\x5d]{0,38}\]|\.{6,}/.test(String(mergedBody||''))) out.push('__literal_blank__');
+  return out;
+}
+
+  // ===== CONTRACT-1 authoring UI (scan-first, tokens underneath) =====
+  var C1_SCAN=null;   // { text, hits, map:{i->token|''} } stashed between scan and freeze
+  function _c1ScopePill(scope,known){
+    var map={booking:['Auto-filled from Atlas','#1E6E4E','#e6f4ee'],tenant:['Fill once','#2456b3','#e8eeff'],vehicle:['Per vehicle','#8a5a00','#fbf1d8'],signing:['Filled at signing','#5c6473','#edeff2']};
+    var m=map[scope]||map.tenant; return '<span style="display:inline-block;font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:999px;color:'+m[1]+';background:'+m[2]+'">'+m[0]+(known?'':' \u00b7 custom')+'</span>';
+  }
+  function _c1Snippet(text,start,end){ var a=Math.max(0,start-26),b=Math.min(text.length,end+26); return (a>0?'\u2026':'')+esc(text.slice(a,start))+'<mark style="background:#fff3bf;border-radius:3px;padding:0 1px">'+esc(text.slice(start,end))+'</mark>'+esc(text.slice(end,b))+(b<text.length?'\u2026':''); }
+  function _c1SourceOptions(sel){ var html='<option value="">Leave blank (I\'ll handle it)</option>'; var order=['renter_name','business_name','start_date','end_date','dates','total','deposit','security_deposit','vehicle','year','make','model','color','vin','governing_law','insurance_carrier','business_address','venue','mileage_policy','refuel_fee','curb_rim_fee','key_replacement','driver_license_number','driver_license_state','odometer_out','odometer_in','fuel_out','fuel_in'];
+    if(sel&&order.indexOf(sel)<0){ html+='<option value="'+esc(sel)+'" selected>'+esc(sel)+' (custom field)</option>'; }
+    order.forEach(function(t){ var r=C1_REG[t]; html+='<option value="'+t+'"'+(t===sel?' selected':'')+'>'+esc(r.label)+'</option>'; });
+    return html; }
+  function scanAgreement(){ if(!_canMod('settings'))return; var lg=_legal(); var text=String((lg.agreement&&lg.agreement.text)||'');
+    if(!text.trim()||/^\[Uploaded: /.test(text)){ toast('Build or paste your agreement text first'); return; }
+    var hits=_scanFills(text);
+    if(!hits.length){ openModal('<div class="modal__head"><h3>No fill-ins found</h3>'+_xBtn()+'</div><div class="modal__body"><p class="muted" style="margin:0">Atlas did not find blanks (underscores, [brackets], Label: lines, VIN/MAKE...) in your agreement. If renters fill it by hand that is fine \u2014 or add markers like <code>[RENTER NAME]</code> and scan again.</p></div>'); return; }
+    var map={}; hits.forEach(function(h,i){ map[i]=h.token; });
+    C1_SCAN={text:text,hits:hits,map:map};
+    var rows=hits.map(function(h,i){ var reg=C1_REG[h.token]; var ex=reg?reg.example:'';
+      return '<div style="border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0 0 8px">'
+        +'<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:5px"><b style="font-size:13px">'+esc((reg&&reg.label)||h.label||h.token)+'</b><span data-c1pill="'+i+'">'+_c1ScopePill(h.scope,h.known)+'</span></div>'
+        +'<div style="font-size:12px;color:var(--muted);margin-bottom:7px;line-height:1.5">'+_c1Snippet(h.kind==='token'?C1_SCAN.text:C1_SCAN.text,h.start,h.end)+'</div>'
+        +'<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><label style="font-size:11px;color:var(--muted);font-weight:600">Fills from</label>'
+        +'<select class="input" style="font-size:12px;padding:5px 8px;width:auto;min-width:220px;max-width:100%" onchange="Atlas._c1Repoint('+i+',this.value)">'+_c1SourceOptions(h.token)+'</select>'
+        +(ex?'<span style="font-size:11px;color:var(--muted)">e.g. '+esc(ex)+'</span>':'')+'</div></div>'; }).join('');
+    var autoN=hits.filter(function(h){ return h.scope==='booking'; }).length;
+    openModal('<div class="modal__head"><h3>We found '+hits.length+' fill-in'+(hits.length===1?'':'s')+'</h3>'+_xBtn()+'</div><div class="modal__body">'
+      +'<p class="bk-lenhint" style="margin:0 0 12px">Each blank becomes a labeled fill-in. <b>'+autoN+'</b> fill automatically from each booking; set any to <i>Leave blank</i> to keep handling it yourself. Your wording stays \u2014 only the blank becomes a field. We keep an untouched copy of what you pasted.</p>'
+      +rows
+      +'<div style="display:flex;gap:10px;margin-top:6px"><button class="btn btn--primary" onclick="Atlas.c1ConfirmFreeze()">Turn these into fill-ins</button><button class="btn btn--ghost" onclick="Atlas.closeModal()">Cancel</button></div></div>'); }
+  function _c1Repoint(i,token){ if(!C1_SCAN)return; C1_SCAN.map[i]=token; var h=C1_SCAN.hits[i]; if(h){ var scope=token?((C1_REG[token]&&C1_REG[token].scope)||'tenant'):'skip'; var known=!!C1_REG[token]; var el=document.querySelector('[data-c1pill="'+i+'"]'); if(el) el.innerHTML=token?_c1ScopePill(scope,known):'<span style="font-size:10.5px;color:var(--muted)">Left blank</span>'; } }
+  function c1ConfirmFreeze(){ if(!_canMod('settings')||!C1_SCAN)return; var lg=_legal();
+    if(lg.agreement && !lg.agreement._origText) lg.agreement._origText=C1_SCAN.text;   // keep an untouched copy of the owner's original
+    var confirmed=C1_SCAN.hits.map(function(h,i){ var tk=C1_SCAN.map[i]; return {start:h.start,end:h.end,kind:h.kind,token:tk,skip:!tk}; });
+    var fr=_c1Freeze(C1_SCAN.text,confirmed);
+    lg.agreement.text=fr.text; lg.agreement.contractScan=true; lg.agreement.flags=_reviewFlags('agreement');
+    save(); C1_SCAN=null; closeModal(); renderSet();
+    toast(fr.frozen+' fill-in'+(fr.frozen===1?'':'s')+' set \u2014 your contract now fills in automatically'); }
+  // chip preview: render a contract with {{tokens}} shown as labeled chips (read-only, zero syntax)
+  function _c1ChipPreview(text){ return esc(String(text||'')).replace(/\{\{\s*([a-z0-9_]+)\s*(?:\|[^}]*)?\}\}/gi,function(m,k){ var r=C1_REG[String(k).toLowerCase()]; var label=(r&&r.label)||String(k).replace(/_/g,' '); var sc=(r&&r.scope)||'tenant'; var col={booking:'#1E6E4E',tenant:'#2456b3',vehicle:'#8a5a00',signing:'#5c6473'}[sc]||'#2456b3'; return '<span style="display:inline-block;font-size:11.5px;font-weight:650;padding:1px 7px;border-radius:6px;color:'+col+';background:'+col+'18;border:1px solid '+col+'44">'+esc(label)+'</span>'; }).replace(/\n/g,'<br>'); }
+  function c1PreviewFilled(){ var lg=_legal(); var text=String((lg.agreement&&lg.agreement.text)||''); var a=(DATA.assets||[])[0]||{}; var aInfo={name:a.name,year:a.year,make:a.make,model:a.model,color:a.color,vin:a.vin,vehicleTerms:a.vehicleTerms};
+    var ctx=_c1SampleCtx(a); var merged=_mergeC(text,ctx);
+    openModal('<div class="modal__head"><h3>Preview a filled contract</h3>'+_xBtn()+'</div><div class="modal__body"><p class="bk-lenhint" style="margin:0 0 10px">A sample booking filled with your terms \u2014 this is what a renter sees (fields captured at pickup show their label until then).</p><div style="border:1px solid var(--line);border-radius:10px;padding:14px;font-size:12.5px;line-height:1.6;white-space:pre-wrap;max-height:50vh;overflow:auto">'+esc(merged).replace(/\n/g,'<br>')+'</div></div>'); }
+  function _c1SampleCtx(a){ var lg=_legal(); var ctx={}; var put=function(k,v){ if(v!=null&&String(v)!=='') ctx[k]=String(v); };
+    put('renter_name','Sample Renter'); put('business_name',S.brand.name||''); put('business',S.brand.name||'');
+    put('start_date','03/14/2026'); put('end_date','03/18/2026'); put('dates','03/14/2026 to 03/18/2026'); put('total','$1,250.00'); put('deposit','$300.00'); put('security_deposit','$500.00');
+    if(a){ put('vehicle',a.name||''); put('year',a.year); put('make',a.make); put('model',a.model); put('color',a.color); put('vin',a.vin); }
+    put('governing_law',(lg.jur&&(lg.jur.region||lg.jur.country))||'');
+    var fills=lg.fills||{}; for(var fk in fills){ if(Object.prototype.hasOwnProperty.call(fills,fk)) put(fk,fills[fk]); }
+    var tvt=lg.vehicleTerms||{}, avt=(a&&a.vehicleTerms)||{};
+    ['mileagePolicy','refuelFee','curbRimFee','keyReplacement','terms'].forEach(function(k){ var ev=(avt[k]!=null&&avt[k]!=='')?avt[k]:tvt[k]; if(ev!=null&&ev!==''){ var tk=k.replace(/[A-Z]/g,function(c){return '_'+c.toLowerCase();}); var isMoney=/Fee$|Replacement$/.test(k)&&/^\d+(\.\d+)?$/.test(String(ev)); put(tk,isMoney?('$'+Number(ev).toFixed(2)):ev); } });
+    return ctx; }
+  // ---- Fill-once constants + default vehicle terms (settings.legal.fills + .vehicleTerms) ----
+  function c1FillsCard(){ var lg=_legal(); var fl=lg.fills||{}, vt=lg.vehicleTerms||{};
+    var fillRow=function(tk,label,ph){ return '<div class="field" style="margin:0 0 8px"><label style="font-size:12px">'+esc(label)+'</label><input class="input" id="c1f_'+tk+'" value="'+esc(fl[tk]||'')+'" placeholder="'+esc(ph||'')+'" style="font-size:13px"></div>'; };
+    var vtRow=function(tk,label,ph){ return '<div class="field" style="margin:0 0 8px"><label style="font-size:12px">'+esc(label)+'</label><input class="input" id="c1v_'+tk+'" value="'+esc(vt[tk]||'')+'" placeholder="'+esc(ph||'')+'" style="font-size:13px"></div>'; };
+    return '<div style="border:1px solid var(--line);border-radius:12px;padding:16px;margin-top:14px">'
+      +'<div style="font-size:13px;font-weight:750;margin-bottom:4px">Fill-once details</div><div class="bk-lenhint" style="margin:0 0 10px">Typed once, reused on every contract that has these fill-ins.</div>'
+      +fillRow('insurance_carrier','Insurance carrier','e.g. Acme Mutual')+fillRow('business_address','Business address','Street, City, ST')+fillRow('venue','Venue / court','e.g. Harris County, TX')
+      +'<div style="font-size:13px;font-weight:750;margin:14px 0 4px">Default vehicle terms</div><div class="bk-lenhint" style="margin:0 0 10px">Your usual terms. Any vehicle can override them on its own card.</div>'
+      +vtRow('mileagePolicy','Mileage policy','200 mi/day, $0.45/mi over')+vtRow('refuelFee','Refuel fee','15')+vtRow('curbRimFee','Curb / rim fee','150')+vtRow('keyReplacement','Lost-key fee','350')
+      +'<button class="btn btn--primary btn--sm" style="margin-top:4px" onclick="Atlas.c1SaveFills()">Save details</button></div>'; }
+  function c1SaveFills(){ if(!_canMod('settings'))return; var lg=_legal(); lg.fills=lg.fills||{}; lg.vehicleTerms=lg.vehicleTerms||{};
+    ['insurance_carrier','business_address','venue'].forEach(function(tk){ var v=(val('c1f_'+tk)||'').trim(); if(v) lg.fills[tk]=v.slice(0,200); else delete lg.fills[tk]; });
+    ['mileagePolicy','refuelFee','curbRimFee','keyReplacement'].forEach(function(tk){ var v=(val('c1v_'+tk)||'').trim(); if(v) lg.vehicleTerms[tk]=v.slice(0,200); else delete lg.vehicleTerms[tk]; });
+    save(); renderSet(); toast('Saved'); }
+  // ---- pre-send advisory: the server /sign gate is authoritative; this warns the owner first ----
+  function _c1AgrForBooking(b){ if(!b)return ''; var a=(DATA.assets||[]).filter(function(x){return x.id===b.assetId||x.name===b.asset;})[0]; var at=(a&&a.agreementText&&a.agreementText.trim())?a.agreementText:((_legal().agreement&&_legal().agreement.text)||''); return String(at||''); }
+  function c1PreSendNote(b){ var src=_c1AgrForBooking(b); if(src.indexOf('\x7b\x7b')<0) return ''; var signing=[]; (src.match(/\{\{\s*([a-z0-9_]+)/gi)||[]).forEach(function(m){ var k=m.replace(/[^a-z0-9_]/gi,'').toLowerCase(); var r=C1_REG[k]; if(r&&r.scope==='signing'&&signing.indexOf(r.label)<0) signing.push(r.label); }); return 'This contract fills in automatically when sent.'+(signing.length?(' These are captured at pickup and stay blank until then: '+signing.join(', ')+'.'):''); }
+
   function _emailPreviewHtml(subject,body){ var d=_emailSample(); var cm=_comms(); var fromName=cm.fromName||S.brand.name;
     return '<div class="eb-prev"><div class="eb-prev__hd" style="background:'+S.brand.color+'">'+esc(fromName)+'</div>'
       +'<div style="padding:12px 16px 0;font-weight:700;color:var(--ink);font-size:14px">'+esc(_applyTokens(subject,d))+'</div>'
@@ -4931,7 +5121,7 @@ const Atlas = (function(){
   function _docBlock(kind,doc){ var built=doc.status==='built'||doc.status==='uploaded';
     var chip = built? '<span class="chip chip--ok"><span class="dot"></span>'+(doc.status==='uploaded'?'Uploaded':'Built')+'</span>' : '<span class="chip chip--warn"><span class="dot"></span>Not set up yet</span>';
     var h='<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px">'+chip
-      +(built?'<button class="btn btn--ghost btn--sm" onclick="Atlas.viewDoc(\''+kind+'\')">View / edit</button><button class="btn btn--ghost btn--sm" onclick="Atlas.reviewDoc(\''+kind+'\')">Review with Atlas.io</button><button class="btn btn--ghost btn--sm" onclick="Atlas.regenDoc(\''+kind+'\')">Regenerate</button><button class="btn btn--ghost btn--sm" onclick="Atlas.uploadDoc(\''+kind+'\')">Replace</button><button class="btn btn--ghost btn--sm" style="color:var(--danger-text,var(--danger))" onclick="Atlas.deleteDoc(\''+kind+'\')">Delete</button>':'')+'</div>';
+      +(built?'<button class="btn btn--ghost btn--sm" onclick="Atlas.viewDoc(\''+kind+'\')">View / edit</button>'+(kind==='agreement'?'<button class="btn btn--ghost btn--sm" onclick="Atlas.scanAgreement()">Scan for fill-ins</button><button class="btn btn--ghost btn--sm" onclick="Atlas.c1PreviewFilled()">Preview filled</button>':'')+'<button class="btn btn--ghost btn--sm" onclick="Atlas.reviewDoc(\''+kind+'\')">Review with Atlas.io</button><button class="btn btn--ghost btn--sm" onclick="Atlas.regenDoc(\''+kind+'\')">Regenerate</button><button class="btn btn--ghost btn--sm" onclick="Atlas.uploadDoc(\''+kind+'\')">Replace</button><button class="btn btn--ghost btn--sm" style="color:var(--danger-text,var(--danger))" onclick="Atlas.deleteDoc(\''+kind+'\')">Delete</button>':'')+'</div>';
     if(!built) h+='<div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn btn--primary" onclick="Atlas.buildDoc(\''+kind+'\')">Build my agreement</button><button class="btn btn--ghost" onclick="Atlas.uploadDoc(\''+kind+'\')">Upload existing</button></div>';
     if(doc.flags&&doc.flags.length){ h+='<div style="margin-top:14px"><div style="font-size:12.5px;font-weight:700;color:var(--ink);margin-bottom:8px">Atlas.io review &mdash; '+doc.flags.length+' point'+(doc.flags.length===1?'':'s')+' to look at</div>'
       +doc.flags.map(function(f){ var c=f.level==='high'?'danger':(f.level==='med'?'warn':'brand'); return '<div style="display:flex;gap:9px;align-items:flex-start;padding:9px 11px;border:1px solid var(--line);border-left:3px solid var(--'+c+');border-radius:9px;margin-bottom:7px;background:var(--surface)"><span class="chip chip--'+(c==='danger'?'danger':c==='warn'?'warn':'brand')+'" style="flex:none">'+(f.level==='high'?'Fix':f.level==='med'?'Review':'Tip')+'</span><span style="font-size:12.5px;color:var(--body)">'+esc(f.msg)+'</span></div>'; }).join('')+'</div>'; }
@@ -4987,6 +5177,7 @@ const Atlas = (function(){
     if(!lg.jur.region) f.push({level:'med',msg:'No state/region set -- add one so governing-law and consumer-protection wording is correct for where you operate.'});
     if(!has(/GOVERNING LAW|LAWS OF/)) f.push({level:'med',msg:'No governing-law clause found -- name the state/country whose law applies.'});
     if(kind==='agreement'){
+      try{ if(lg.agreement&&lg.agreement.contractScan){ if(/_{4,}|\[[A-Za-z][^\x5d]{0,38}\]/.test(txt)) f.push({level:'high',msg:'A blank is still a literal fill-in (____ or [LABEL]) \u2014 scan again or it prints empty on a signed contract.'}); var _unk=[]; (txt.match(/\{\{\s*([a-z0-9_]+)/gi)||[]).forEach(function(mm){ var k=mm.replace(/[^a-z0-9_]/gi,'').toLowerCase(); if(!C1_REG[k]&&!(lg.fills&&lg.fills[k])&&_unk.indexOf(k)<0)_unk.push(k); }); if(_unk.length) f.push({level:'high',msg:'Fill-in'+(_unk.length>1?'s':'')+' with no source yet: '+_unk.slice(0,5).join(', ')+' \u2014 add a value under Fill-once details, or it prints blank.'}); } }catch(e){}
       if(!has(/INSURAN|LIABILIT/)) f.push({level:'high',msg:'No insurance/liability language found -- the highest-risk gap; add who is responsible for loss, theft or damage.'});
       else f.push({level:'high',msg:'Insurance & liability: confirm the coverage requirement matches your real policy and '+(lg.jur.region||lg.jur.country)+' law.'});
       if(!has(/DEPOSIT|HOLD/)){ if(m.hold&&m.hold.type&&m.hold.type!=='none') f.push({level:'med',msg:'Your money rules take a deposit/hold but the agreement never mentions it -- add the security-deposit terms.'}); else f.push({level:'low',msg:'No security-deposit/hold clause -- consider one to cover damage or fuel.'}); }
@@ -6409,7 +6600,7 @@ const Atlas = (function(){
       +((!ro)?('<div style="font-size:13px;font-weight:750;color:var(--ink);margin:14px 0 8px">Pricing details <span style="color:var(--muted);font-weight:500;font-size:12px">(per-'+esc(S.fleet.noun)+' overrides; leave any blank to use your global Money settings)</span></div><div class="row2"><div class="field"><label>Security deposit <span style="color:var(--muted);font-weight:400;font-size:12px">(refundable hold)</span></label><div class="rule-input" style="padding:0 12px"><span>$</span><input class="tnum" id="aDeposit" inputmode="decimal" style="width:auto;flex:1;text-align:left" value="'+((+a.deposit>0)?(+a.deposit):'')+'" placeholder="global"></div></div><div class="field"><label>Weekly rate <span style="color:var(--muted);font-weight:400;font-size:12px">(flat 7-'+esc(S.money.rateModel)+' price)</span></label><div class="rule-input" style="padding:0 12px"><span>$</span><input class="tnum" id="aWeeklyRate" inputmode="decimal" style="width:auto;flex:1;text-align:left" value="'+((+a.weeklyRate>0)?(+a.weeklyRate):'')+'" placeholder="global"></div></div></div><div class="row2"><div class="field"><label>Included '+_svcUnitWordFor(a)+' <span style="color:var(--muted);font-weight:400;font-size:12px">(per '+esc(S.money.rateModel)+', blank = unlimited)</span></label><input class="input tnum" id="aUsageAllow" inputmode="numeric" value="'+((+a.usageAllow>0)?(+a.usageAllow):'')+'" placeholder="unlimited"></div><div class="field"><label>Overage <span style="color:var(--muted);font-weight:400;font-size:12px">($ per '+_svcUnitWordFor(a).replace(/s$/,'')+')</span></label><div class="rule-input" style="padding:0 12px"><span>$</span><input class="tnum" id="aOverage" inputmode="decimal" style="width:auto;flex:1;text-align:left" value="'+((+a.overageRate>0)?(+a.overageRate):'')+'" placeholder="0"></div></div></div><div class="bk-lenhint" style="margin:5px 0 0">Blank = use your global Money settings. Included '+_svcUnitWordFor(a)+' + overage are totaled for you at return in Close-out, from the '+_svcUnitWordFor(a).replace(/s$/,'')+' reading.</div>'):'')
       +((!ro)?('<div style="font-size:13px;font-weight:750;color:var(--ink);margin:14px 0 8px">Owner payout <span style="color:var(--muted);font-weight:500;font-size:12px">(if you broker this '+esc(_typeNoun(a.type))+' for its owner &mdash; a cut of collected revenue)</span></div><div class="row2"><div class="field"><label>Owner name</label><input class="input" id="aOwnerName" value="'+esc((a.ownerFee&&a.ownerFee.owner)||'')+'" placeholder="Asset owner"></div><div class="field"><label>Owner fee</label><div style="display:flex;gap:8px"><select class="select" id="aOwnerFeeMode" style="width:auto">'+[['none','Off'],['percent','%'],['flat','$ flat'],['perday','$/day']].map(function(o){ var _cur=(a.ownerFee&&a.ownerFee.mode)||'none'; return '<option value="'+o[0]+'"'+(_cur===o[0]?' selected':'')+'>'+o[1]+'</option>'; }).join('')+'</select><input class="input tnum" id="aOwnerFeeVal" inputmode="decimal" style="flex:1;text-align:right" value="'+((a.ownerFee&&+a.ownerFee.value>0)?(+a.ownerFee.value):'')+'" placeholder="0"></div></div></div><div class="field" style="margin-top:10px"><label>Pay this owner <span style="color:var(--muted);font-weight:500;font-size:12px">(how you settle up for a consignment '+esc(_typeNoun(a.type))+')</span></label><select class="select" id="aOwnerCadence"><option value="book"'+(((a.ownerFee&&a.ownerFee.payCadence)||'book')==='book'?' selected':'')+'>Per booking (default)</option><option value="weekly"'+((a.ownerFee&&a.ownerFee.payCadence)==='weekly'?' selected':'')+'>Weekly</option><option value="monthly"'+((a.ownerFee&&a.ownerFee.payCadence)==='monthly'?' selected':'')+'>Monthly</option></select></div><div class="bk-lenhint" style="margin:5px 0 0">The owner&rsquo;s cut of every booking of this '+esc(_typeNoun(a.type))+', taken from collected revenue. Leave <b>Off</b> if you own it outright. It shows on each booking as a payout alongside any broker fees'+((((a.ownerFee&&a.ownerFee.payCadence)||'book')!=='book')?', and rolls up into a '+((a.ownerFee&&a.ownerFee.payCadence)||'')+' payout schedule in Analytics &rarr; Payouts':'')+'.</div>'):'')
       +((!ro)?('<div style="font-size:13px;font-weight:750;color:var(--ink);margin:14px 0 8px">Default broker <span style="color:var(--muted);font-weight:500;font-size:12px">(auto-fills the broker fee when you mark a booking of this '+esc(_typeNoun(a.type))+' as brokered)</span></div><div class="row2"><div class="field"><label>Broker / agent name</label><input class="input" id="aBrokerName" value="'+esc((a.brokerFee&&a.brokerFee.name)||'')+'" placeholder="Broker / agent"></div><div class="field"><label>Broker fee</label><div style="display:flex;gap:8px"><select class="select" id="aBrokerMode" style="width:auto">'+[['none','Off'],['percent','%'],['flat','$ flat'],['perday','$/day']].map(function(o){ var _cur=(a.brokerFee&&a.brokerFee.mode)||'none'; return '<option value="'+o[0]+'"'+(_cur===o[0]?' selected':'')+'>'+o[1]+'</option>'; }).join('')+'</select><input class="input tnum" id="aBrokerVal" inputmode="decimal" style="flex:1;text-align:right" value="'+((a.brokerFee&&+a.brokerFee.value>0)?(+a.brokerFee.value):'')+'" placeholder="0"></div></div></div><div class="bk-lenhint" style="margin:5px 0 0">A default commission for the broker/agent who books this '+esc(_typeNoun(a.type))+'. When you switch on <b>Brokered booking</b> on a new booking of this '+esc(_typeNoun(a.type))+', the broker name and fee fill in automatically &mdash; you can still change them on any booking. Leave <b>Off</b> if this '+esc(_typeNoun(a.type))+' is not usually brokered. This default never changes a booking on its own; only the per-booking broker fee counts toward payouts.</div>'):'')
-      +((!ro)?('<div style="font-size:13px;font-weight:750;color:var(--ink);margin:14px 0 8px">Rental contract for this '+esc(_typeNoun(a.type))+' <span style="color:var(--muted);font-weight:500;font-size:12px">(optional &mdash; the exact text the renter signs when this one is booked)</span></div><div class="field" style="margin:0"><textarea class="input" id="aAgreementText" rows="4" placeholder="Leave blank to use your main rental agreement. Paste terms specific to this '+esc(_typeNoun(a.type))+' (captain required, mileage cap, house rules...) and they become the exact contract the renter signs for this '+esc(_typeNoun(a.type))+'." style="resize:vertical;min-height:88px;font-size:13px;line-height:1.5;font-family:inherit">'+esc(a.agreementText||'')+'</textarea><div class="bk-lenhint" style="margin:5px 0 0">Overrides your main agreement (Settings &rarr; Contracts &amp; Legal) only when this '+esc(_typeNoun(a.type))+' is the one booked. The renter signs it on their booking link; your company signature appears on it automatically.</div></div>'):'')
+      +((!ro)?('<div style="font-size:13px;font-weight:750;color:var(--ink);margin:14px 0 8px">Rental contract for this '+esc(_typeNoun(a.type))+' <span style="color:var(--muted);font-weight:500;font-size:12px">(optional &mdash; the exact text the renter signs when this one is booked)</span></div><div class="field" style="margin:0"><textarea class="input" id="aAgreementText" rows="4" placeholder="Leave blank to use your main rental agreement. Paste terms specific to this '+esc(_typeNoun(a.type))+' (captain required, mileage cap, house rules...) and they become the exact contract the renter signs for this '+esc(_typeNoun(a.type))+'." style="resize:vertical;min-height:88px;font-size:13px;line-height:1.5;font-family:inherit">'+esc(a.agreementText||'')+'</textarea><div class="bk-lenhint" style="margin:5px 0 0">Overrides your main agreement (Settings &rarr; Contracts &amp; Legal) only when this '+esc(_typeNoun(a.type))+' is the one booked. The renter signs it on their booking link; your company signature appears on it automatically.</div></div>'):'')+((!ro)?('<div style="font-size:13px;font-weight:750;color:var(--ink);margin:14px 0 8px">This '+esc(_typeNoun(a.type))+'\u2019s rental terms <span style="color:var(--muted);font-weight:500;font-size:12px">(optional \u2014 overrides your defaults for this one; blank = inherit)</span></div>'+'<div class="row2"><div class="field" style="margin:0 0 8px"><label style="font-size:12px">Mileage policy</label><input class="input" id="av_mileagePolicy" value="'+esc((a.vehicleTerms&&a.vehicleTerms.mileagePolicy)||'')+'" placeholder="inherit from defaults" style="font-size:13px"></div><div class="field" style="margin:0 0 8px"><label style="font-size:12px">Refuel fee</label><input class="input" id="av_refuelFee" value="'+esc((a.vehicleTerms&&a.vehicleTerms.refuelFee)||'')+'" placeholder="inherit" style="font-size:13px"></div></div>'+'<div class="row2"><div class="field" style="margin:0"><label style="font-size:12px">Curb / rim fee</label><input class="input" id="av_curbRimFee" value="'+esc((a.vehicleTerms&&a.vehicleTerms.curbRimFee)||'')+'" placeholder="inherit" style="font-size:13px"></div><div class="field" style="margin:0"><label style="font-size:12px">Lost-key fee</label><input class="input" id="av_keyReplacement" value="'+esc((a.vehicleTerms&&a.vehicleTerms.keyReplacement)||'')+'" placeholder="inherit" style="font-size:13px"></div></div>'):'')
       +'<div class="field"><label>Quantity / units in stock <span style="color:var(--muted);font-weight:400;font-size:12px">(identical, interchangeable units)</span></label><input class="input tnum" id="aQty" inputmode="numeric" value="'+(+a.qty>1?(+a.qty):1)+'" placeholder="1"'+dis+'><div class="bk-lenhint" style="margin:5px 0 0">How many identical units of this '+esc(S.fleet.noun)+' you stock. Bookings can overlap up to this many at once.'+(function(){ var vc=_vehCap(); if(vc===Infinity) return ''; var room=Math.max(1,vc-(_fleetUnits()-Math.max(1,parseInt(a.qty,10)||1))); return ' Your plan allows up to <b>'+room+'</b> units for this '+esc(S.fleet.noun)+'.'; })()+'</div></div>'
       +'<div class="row2"><div class="field"><label>Min booking length <span style="color:var(--muted);font-weight:400;font-size:12px">('+esc(S.money.rateModel)+'s)</span></label><input class="input tnum" id="aMinLen" value="'+((a.minLen>0)?a.minLen:'')+'" placeholder="no minimum"'+dis+'></div>'
       +'<div class="field"><label>Max booking length <span style="color:var(--muted);font-weight:400;font-size:12px">('+esc(S.money.rateModel)+'s)</span></label><input class="input tnum" id="aMaxLen" value="'+((a.maxLen>0)?a.maxLen:'')+'" placeholder="no maximum"'+dis+'></div></div>'
@@ -6481,7 +6672,8 @@ const Atlas = (function(){
     if(document.getElementById('aBrokerMode')){ var _bfm=val('aBrokerMode')||'none', _bfv=Math.max(0,parseFloat(val('aBrokerVal'))||0), _bfn=(val('aBrokerName')||'').trim().slice(0,80); if(_bfm!=='none' && (_bfv>0||_bfn)){ a.brokerFee={ mode:_bfm, value:_bfv, name:_bfn }; } else { delete a.brokerFee; } }   // T3c: per-asset DEFAULT broker commission -> auto-populates a booking's broker fields when "Brokered booking" is switched on (bkBrokerToggle). Stored ONLY when set (byte-identical otherwise); rides assets.info to D1 like ownerFee. NEVER itself a payout/KPI -- only the per-BOOKING b.broker drives all broker math.
     if(document.getElementById('aYear')){ var _yr=(val('aYear')||'').trim(); if(_yr)a.year=_yr;else delete a.year; var _mk=(val('aMake')||'').trim(); if(_mk)a.make=_mk;else delete a.make; var _md=(val('aModel')||'').trim(); if(_md)a.model=_md;else delete a.model; var _cl=(val('aColor')||'').trim(); if(_cl)a.color=_cl;else delete a.color; var _vn=(val('aVin')||'').trim(); if(_vn)a.vin=_vn;else delete a.vin; }   // D1: structured identity (year/make/model/color/vin) -- also seeded by PB sync + read by GPS tracking
     (function(){ var sd=_assetSpecDefs(a.type); if(!sd.length || !document.getElementById('aspec_'+sd[0][0])) return; var sp={}; sd.forEach(function(d){ var v=(val('aspec_'+d[0])||'').trim(); if(v) sp[d[0]]=v.slice(0,60); }); if(Object.keys(sp).length) a.specs=sp; else delete a.specs; })();   // Phase 5: per-TYPE specs (boats length/guests, property beds/baths...) -> a.specs, shown on the public listing
-    if(document.getElementById('aAgreementText')){ var _agt=(val('aAgreementText')||'').trim(); if(_agt)a.agreementText=_agt.slice(0,20000);else delete a.agreementText; }   // per-asset rental contract: the EXACT text the renter signs when THIS one is booked (worker _agrText precedence: asset > channel > tenant-wide > default); blank = your main agreement. Rides assets.info so the worker reads it on /sign.
+    if(document.getElementById('aAgreementText')){ var _agt=(val('aAgreementText')||'').trim(); if(_agt)a.agreementText=_agt.slice(0,20000);else delete a.agreementText; }
+    if(document.getElementById('av_mileagePolicy')){ var _vt={}; ['mileagePolicy','refuelFee','curbRimFee','keyReplacement'].forEach(function(k){ var v=(val('av_'+k)||'').trim(); if(v)_vt[k]=v.slice(0,200); }); if(Object.keys(_vt).length)a.vehicleTerms=_vt;else delete a.vehicleTerms; }   // CONTRACT-1 per-vehicle terms (assets.info.vehicleTerms)   // per-asset rental contract: the EXACT text the renter signs when THIS one is booked (worker _agrText precedence: asset > channel > tenant-wide > default); blank = your main agreement. Rides assets.info so the worker reads it on /sign.
     var tn=(val('aTenName')||'').trim();
     a.tenant = tn? { name:tn, phone:val('aTenPhone'), email:val('aTenEmail'), since:(a.tenant&&a.tenant.since)||Date.now() } : null;
     _saveAssets(); closeModal(); renderFleet(); renderOverview();
@@ -11275,6 +11467,7 @@ const Atlas = (function(){
         <div class="field"><label>State / Region</label><input class="input" value="${esc(lg.jur.region)}" placeholder="e.g. Texas" onchange="Atlas.setLegalField('jur.region',this.value)"></div></div></div>
       <div class="set-block"><h3>Rental agreement <span style="color:var(--muted);font-weight:500;font-size:13px">&mdash; your backbone</span></h3><div class="desc">The contract every ${esc(S.fleet.noun)} rental runs on. Build a thorough, ${esc(lg.jur.region||lg.jur.country)}-aware one in seconds, or upload yours &mdash; then have Atlas.io review it for gaps and risky wording.</div>
         ${_docBlock('agreement', lg.agreement)}
+        ${(lg.agreement.status!=='none')?c1FillsCard():''}
       </div>
       ${_sigEditorHtml()}
       <div class="set-block"><h3>Website legal documents</h3><div class="desc">Your public site needs a Terms of Service and a Privacy Policy. Generate ${esc(lg.jur.region||lg.jur.country)}-aware drafts, edit them, or upload your own.</div>
@@ -19357,7 +19550,7 @@ try{
     setFleetType,fleetAlsoToggle,setCustomNoun,setCustomNounSolo,_customNounPreview,demoBig,demoPick,fleetLoc,fleetSearch,fleetStatusFilter,fleetShowAll,
     openPerm,setRolePreset,setPerm,setMemberField,inviteMember,_renderInviteModal,_inviteSet,_invitePreset,_invitePerm,saveInvite,resendInvite,copyInviteLink,teamRetryLoad,removeMember,previewAs,exitPreview,addShift,saveShift,rmShift,schedBuildAI,editShift,saveShiftEdit,schedSetRate,schedView,schedPublish,schedQuickAdd,schedWeekNav,
     search,searchGo,_searchClose,
-    setLegalField,buildDoc,reviewDoc,viewDoc,saveDoc,uploadDoc,_uploadDocFile,uploadDocSave,regenDoc,deleteDoc,sendAgreement,uploadSigned,genWebLegal,sigFont,sigPrev,sigDrawToggle,sigDrawClear,saveSig,setTheme,toggleMenu,closeMenu,
+    setLegalField,scanAgreement,_c1Repoint,c1ConfirmFreeze,c1PreviewFilled,c1FillsCard,c1SaveFills,buildDoc,reviewDoc,viewDoc,saveDoc,uploadDoc,_uploadDocFile,uploadDocSave,regenDoc,deleteDoc,sendAgreement,uploadSigned,genWebLegal,sigFont,sigPrev,sigDrawToggle,sigDrawClear,saveSig,setTheme,toggleMenu,closeMenu,
     navHide,navShow,navRename,navSetBar,navToggleBar,navReset,
     setCommsMode,setCommsField,mainEmailAutoConnect,mainEmailActivate,mainEmailConnect,mainEmailVerify,mainEmailDisconnect,setPendingResend,setPendingSmsToken,connectSms,toggleAuto,setAutoDays,chaChingToggle,setSaleEmail,verifyResendKey,openEmailPlans,buyEmailPlan,openEmailBuilder,insertToken,previewEmail,saveEmailTemplate,sendCampaign,sendTestEmail,
     openSignFlow,submitSignature,viewSignedDoc,downloadSignedDoc,openUploadedSigned,sigClear,_sigSync,
