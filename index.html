@@ -2804,7 +2804,7 @@ const Atlas = (function(){
   function _fbSel(key){ _fbPending=key||''; try{ Array.prototype.forEach.call(document.querySelectorAll('.fbpick'),function(el){ var on=el.getAttribute('data-fbkey')===key; el.style.borderColor=on?'rgba(201,169,98,.9)':'rgba(201,169,98,.25)'; el.style.boxShadow=on?'0 0 0 1px rgba(201,169,98,.6)':'none'; }); }catch(e){} var c=document.getElementById('fbpickConfirm'); if(!c) return; if(!key||!_FB_META[key]){ c.innerHTML=''; return; } c.innerHTML='<button class="btn btn--primary" style="width:100%" onclick="Atlas._fbCommit()">Make '+esc(_FB_META[key].name)+' my mark &mdash; permanently</button>'; }
   function _fbCommit(){ var key=_fbPending; if(!key||!_FB_META[key]) return; var cb=document.querySelector('#fbpickConfirm .btn'); if(cb){ cb.disabled=true; cb.textContent='Saving...'; } _api('/api/founder/badge',{method:'POST',body:{badge:key}}).then(function(res){ var j=res&&res.json; if(res.status>=200&&res.status<300&&j&&j.ok){ _founderInfo.badge=j.badge||key; try{ if(typeof S!=='undefined'&&S){ S.founderBadge=j.badge||key; save(); } }catch(e){} try{ closeModal(); }catch(e){} try{ toast('Your founder badge is set: '+((_FB_META[j.badge||key]||{}).name||'')); }catch(e){} try{ if(typeof buildApp==='function') buildApp(); }catch(e){} } else { if(cb){ cb.disabled=false; cb.textContent='Try again'; } try{ toast((j&&j.error)||'Could not save your badge.'); }catch(e){} } }).catch(function(){ if(cb){ cb.disabled=false; cb.textContent='Try again'; } try{ toast('Network error -- try again.'); }catch(e){} }); }
   /* ---- app version + owner-only feature flags (in-app upgrades) ---- */
-  var APP_VERSION='2026.12.12n';
+  var APP_VERSION='2026.12.12o';
   var APP_CHANGELOG=[
     'Deposits, handled honestly from end to end. Atlas now requires a <b>real card on file</b> &mdash; or a deposit the renter authorized through their portal &mdash; before it will place a security hold, so a reminder with no card attached now reads as &ldquo;Noted &middot; no card&rdquo; and clears as a note, never a false &ldquo;Holding $750 / Released $750&rdquo; when nothing was ever held. When you need to keep part of a deposit, the <b>capture screen</b> opens blank (so a stray click can no longer grab the whole amount), shows a live &ldquo;keep $X &middot; refund $Y&rdquo; split as you type, and asks for a reason (Damage, Fuel, Cleaning, Late) that becomes part of your chargeback evidence. You can also <b>collect a deposit off-card</b> &mdash; cash, Zelle, Venmo, Cash App, Apple Pay, check or bank &mdash; and Atlas tracks it as a real hold you can later capture or refund. And every booking now makes what is still <b>owed</b> obvious: a &ldquo;$X due&rdquo; or &ldquo;Deposit due&rdquo; chip on your lists and cards, and a banner across the top when you open it, with one-tap Record payment, Charge card, Mark collected or Authorize.',
     'A real one-button check-in and check-out. The single colored action button on a booking now <b>runs the whole process</b> instead of just flipping a label: press it on a confirmed booking and it opens the guided <b>hand-over</b> &mdash; baseline fuel and mileage, your pickup checklist, the deposit; press it on a booking that is out on rent and it opens the guided <b>close-out</b> &mdash; overage, fuel and late totals, then the deposit release. Backing out of either wizard leaves the booking exactly where it was, so &ldquo;Start&rdquo; genuinely starts the hand-over rather than quietly marking it started. And your <b>pickup inspection details now carry over</b> to the return form for every kind of item: the condition notes and custom fields you captured at pickup are pre-filled at return (with an &ldquo;At pickup: X&rdquo; reminder), exactly as fuel and odometer already did &mdash; so nothing is re-typed and your close-out record stays accurate.',
@@ -3341,7 +3341,7 @@ var C1_REG = {
   vin:{label:'VIN',scope:'booking',example:'1GYS4...'},
   governing_law:{label:'Governing law / state',scope:'tenant',example:'Texas'},
   insurance_carrier:{label:'Insurance carrier',scope:'tenant',example:'Acme Mutual'},
-  business_address:{label:'Business address',scope:'tenant',example:'100 Main St'},
+  business_address:{label:'Business address',scope:'booking',example:'(from your Contact settings)'},business_phone:{label:'Business phone',scope:'booking',example:'(from your Contact settings)'},business_email:{label:'Business email',scope:'booking',example:'(from your Contact settings)'},
   venue:{label:'Venue / court',scope:'tenant',example:'Harris County, TX'},
   mileage_policy:{label:'Mileage policy',scope:'vehicle',example:'200 mi/day, $0.45/mi over'},
   refuel_fee:{label:'Refuel fee',scope:'vehicle',example:'$15.00'},
@@ -3359,6 +3359,7 @@ var C1_REG = {
 var C1_SYN = {
   'name':'renter_name','renter':'renter_name','renter name':'renter_name','lessee':'renter_name','customer':'renter_name','customer name':'renter_name','full name':'renter_name','renter full name':'renter_name',
   'company':'business_name','business':'business_name','owner':'business_name','lessor':'business_name','company name':'business_name','business name':'business_name',
+  'business phone':'business_phone','company phone':'business_phone','owner phone':'business_phone','business email':'business_email','company email':'business_email','business address':'business_address','company address':'business_address',
   'date':'start_date','start':'start_date','start date':'start_date','from':'start_date','pick up date':'start_date','pickup date':'start_date','pick-up date':'start_date','pickup':'start_date',
   'end date':'end_date','to':'end_date','return date':'end_date','drop off date':'end_date','dropoff date':'end_date',
   'dates':'dates','rental dates':'dates','rental period':'dates','term':'dates',
@@ -3448,7 +3449,7 @@ function _c1HardBlocksC(mergedBody, srcBody, ctx){
     var m=map[scope]||map.tenant; return '<span style="display:inline-block;font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:999px;color:'+m[1]+';background:'+m[2]+'">'+m[0]+(known?'':' \u00b7 custom')+'</span>';
   }
   function _c1Snippet(text,start,end){ var a=Math.max(0,start-26),b=Math.min(text.length,end+26); return (a>0?'\u2026':'')+esc(text.slice(a,start))+'<mark style="background:#fff3bf;border-radius:3px;padding:0 1px">'+esc(text.slice(start,end))+'</mark>'+esc(text.slice(end,b))+(b<text.length?'\u2026':''); }
-  function _c1SourceOptions(sel){ var html='<option value="">Leave blank (I\'ll handle it)</option>'; var order=['renter_name','business_name','start_date','end_date','dates','total','deposit','security_deposit','vehicle','year','make','model','color','vin','governing_law','insurance_carrier','business_address','venue','mileage_policy','refuel_fee','curb_rim_fee','key_replacement','driver_license_number','driver_license_state','odometer_out','odometer_in','fuel_out','fuel_in'];
+  function _c1SourceOptions(sel){ var html='<option value="">Leave blank (I\'ll handle it)</option>'; var order=['renter_name','business_name','start_date','end_date','dates','total','deposit','security_deposit','vehicle','year','make','model','color','vin','governing_law','insurance_carrier','business_address','business_phone','business_email','venue','mileage_policy','refuel_fee','curb_rim_fee','key_replacement','driver_license_number','driver_license_state','odometer_out','odometer_in','fuel_out','fuel_in'];
     if(sel&&order.indexOf(sel)<0){ html+='<option value="'+esc(sel)+'" selected>'+esc(sel)+' (custom field)</option>'; }
     order.forEach(function(t){ var r=C1_REG[t]; html+='<option value="'+t+'"'+(t===sel?' selected':'')+'>'+esc(r.label)+'</option>'; });
     return html; }
@@ -3489,6 +3490,12 @@ function _c1HardBlocksC(mergedBody, srcBody, ctx){
     if(a){ put('vehicle',a.name||''); put('year',a.year); put('make',a.make); put('model',a.model); put('color',a.color); put('vin',a.vin); }
     put('governing_law',(lg.jur&&(lg.jur.region||lg.jur.country))||'');
     var fills=lg.fills||{}; for(var fk in fills){ if(Object.prototype.hasOwnProperty.call(fills,fk)) put(fk,fills[fk]); }
+    // business contact from Contact settings -- AFTER the fills loop so settings win (mirrors the server _agreementCtx precedence)
+    var _bl=(S&&S.brand)||{}, _blo=(S&&S.location)||{}, _bl0=((S&&S.locations&&S.locations[0])||{});
+    put('business_phone',_blo.phone||_blo.tel||_blo.telephone||_bl.phone||_bl0.phone||'');
+    var _bad=_blo.address||_blo.street||_bl.address||_bl0.address||'';
+    if(!_bad){ _bad=[_blo.city||_blo.area||_bl.city,_blo.region||_blo.state||_bl.region].filter(Boolean).join(', '); var _bpc=_blo.zip||_blo.postal||_bl.zip; if(_bpc)_bad+=(_bad?' ':'')+_bpc; }
+    put('business_address',_bad); put('business_email',_bl.email||_blo.email||'');
     var tvt=lg.vehicleTerms||{}, avt=(a&&a.vehicleTerms)||{};
     ['mileagePolicy','refuelFee','curbRimFee','keyReplacement','terms'].forEach(function(k){ var ev=(avt[k]!=null&&avt[k]!=='')?avt[k]:tvt[k]; if(ev!=null&&ev!==''){ var tk=k.replace(/[A-Z]/g,function(c){return '_'+c.toLowerCase();}); var isMoney=/Fee$|Replacement$/.test(k)&&/^\d+(\.\d+)?$/.test(String(ev)); put(tk,isMoney?('$'+Number(ev).toFixed(2)):ev); } });
     return ctx; }
@@ -3497,13 +3504,13 @@ function _c1HardBlocksC(mergedBody, srcBody, ctx){
     var fillRow=function(tk,label,ph){ return '<div class="field" style="margin:0 0 8px"><label style="font-size:12px">'+esc(label)+'</label><input class="input" id="c1f_'+tk+'" value="'+esc(fl[tk]||'')+'" placeholder="'+esc(ph||'')+'" style="font-size:13px"></div>'; };
     var vtRow=function(tk,label,ph){ return '<div class="field" style="margin:0 0 8px"><label style="font-size:12px">'+esc(label)+'</label><input class="input" id="c1v_'+tk+'" value="'+esc(vt[tk]||'')+'" placeholder="'+esc(ph||'')+'" style="font-size:13px"></div>'; };
     return '<div style="border:1px solid var(--line);border-radius:12px;padding:16px;margin-top:14px">'
-      +'<div style="font-size:13px;font-weight:750;margin-bottom:4px">Fill-once details</div><div class="bk-lenhint" style="margin:0 0 10px">Typed once, reused on every contract that has these fill-ins.</div>'
-      +fillRow('insurance_carrier','Insurance carrier','e.g. Acme Mutual')+fillRow('business_address','Business address','Street, City, ST')+fillRow('venue','Venue / court','e.g. Harris County, TX')
+      +'<div style="font-size:13px;font-weight:750;margin-bottom:4px">Fill-once details</div><div class="bk-lenhint" style="margin:0 0 10px">Typed once, reused on every contract that has these fill-ins. Your business name, address, phone and email fill in automatically from your Contact settings.</div>'
+      +fillRow('insurance_carrier','Insurance carrier','e.g. Acme Mutual')+fillRow('venue','Venue / court','e.g. Harris County, TX')
       +'<div style="font-size:13px;font-weight:750;margin:14px 0 4px">Default vehicle terms</div><div class="bk-lenhint" style="margin:0 0 10px">Your usual terms. Any vehicle can override them on its own card.</div>'
       +vtRow('mileagePolicy','Mileage policy','200 mi/day, $0.45/mi over')+vtRow('refuelFee','Refuel fee','15')+vtRow('curbRimFee','Curb / rim fee','150')+vtRow('keyReplacement','Lost-key fee','350')
       +'<button class="btn btn--primary btn--sm" style="margin-top:4px" onclick="Atlas.c1SaveFills()">Save details</button></div>'; }
   function c1SaveFills(){ if(!_canMod('settings'))return; var lg=_legal(); lg.fills=lg.fills||{}; lg.vehicleTerms=lg.vehicleTerms||{};
-    ['insurance_carrier','business_address','venue'].forEach(function(tk){ var v=(val('c1f_'+tk)||'').trim(); if(v) lg.fills[tk]=v.slice(0,200); else delete lg.fills[tk]; });
+    ['insurance_carrier','venue'].forEach(function(tk){ var v=(val('c1f_'+tk)||'').trim(); if(v) lg.fills[tk]=v.slice(0,200); else delete lg.fills[tk]; });
     ['mileagePolicy','refuelFee','curbRimFee','keyReplacement'].forEach(function(tk){ var v=(val('c1v_'+tk)||'').trim(); if(v) lg.vehicleTerms[tk]=v.slice(0,200); else delete lg.vehicleTerms[tk]; });
     save(); renderSet(); toast('Saved'); }
   // ---- pre-send advisory: the server /sign gate is authoritative; this warns the owner first ----

@@ -1717,7 +1717,9 @@ function renderMembers(){ var _money=_canSeeMoney(); var q=($('memSearch').value
     if(q){ var hay=((m.email||'')+' '+(m.name||'')+' '+(m.owner_name||'')).toLowerCase(); if(hay.indexOf(q)<0) return false; }   // WAVE104: search the owner's real name too
     return true;
   });
-  $('memCount').textContent = nfmt(rows.length)+' shown';
+  var _realRows = rows.filter(function(m){ return m.real; });   // real members only (active or carded) -- never cardless/pending/orphan signup attempts, and never the owner's own tenant (excluded server-side)
+  var _incompRows = rows.filter(function(m){ return !m.real && m.counts_as!=='deleted'; });
+  $('memCount').textContent = nfmt(_realRows.length)+' member'+(_realRows.length===1?'':'s')+(_incompRows.length?(' \u00b7 '+nfmt(_incompRows.length)+' incomplete'):'');
   if(!rows.length){ $('memTbl').innerHTML='<tr><td><div class="empty"><svg width="26" height="26" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8" r="4" stroke="currentColor" stroke-width="1.6"/><path d="M4 20c0-4 4-6 8-6s8 2 8 6" stroke="currentColor" stroke-width="1.6"/></svg><br>No members match.</div></td></tr>'; return; }
   var head='<thead><tr><th>Member</th><th>Plan</th><th class="hide-sm">Tier</th><th class="hide-sm">Joined</th>'+(_money?'<th style="text-align:right">Paid</th>':'')+'<th></th></tr></thead>';
   var body=rows.map(function(m){
@@ -1729,7 +1731,8 @@ function renderMembers(){ var _money=_canSeeMoney(); var q=($('memSearch').value
              : (m.comp || (m.comp_ok && m.counts_as==='comped')) ? '<span class="pill" style="background:rgba(201,169,98,.14);color:#c9a962;border:1px solid rgba(201,169,98,.35)" title="'+_pr+'">Comped</span>'
              : (m.counts_as==='comped') ? '<span class="pill" style="background:rgba(224,169,74,.12);color:#e0a94a;border:1px solid rgba(224,169,74,.4)" title="'+_pr+'">Not billing</span>'
              : m.plan==='past_due' ? '<span class="pill past">Past due</span>'
-             : _mNoCard ? '<span class="pill gray">Incomplete</span>'
+             : (m.counts_as==='orphan') ? '<span class="pill gray" title="'+_pr+'">Signup not completed</span>'
+             : (m.counts_as==='pending' || _mNoCard) ? '<span class="pill gray" title="'+_pr+'">No card &middot; not finished</span>'
              : '<span class="pill trial">Trial</span>';
     var cancelMeta = _cxing ? ('<span class="pill past" style="margin-left:5px" title="Access until '+esc(dstr(_cxAt))+'">canceling &middot; '+_cxDays+'d left</span>') : '';   // CANCEL-AT: show the owner exactly how many days of access remain before the plan finalizes to canceled
     var dl = daysLeft(m.trial_ends);
@@ -2147,7 +2150,7 @@ $('scrim').addEventListener('click', function(e){ if(e.target===$('scrim')) clos
 /* ================= AI Command Center ================= */
 var _xI='<svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
 function _mdLite(s){ return esc(s).replace(/\n{2,}/g,'<br><br>').replace(/\n/g,'<br>').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/(Do this first:)/i,'<b style="color:var(--gold2)">$1</b>'); }
-var ATLAS_EXPECT_BUILD='2026.12.12zzn';
+var ATLAS_EXPECT_BUILD='2026.12.12zzo';
 function renderBuildBanner(){ var el=$('buildBanner'); if(!el) return; var c=DATA.aiCfg||{}; if(c.build===ATLAS_EXPECT_BUILD){ el.innerHTML=''; return; } if(!c.build){ el.innerHTML='<div style="background:rgba(224,180,80,.12);border:1px solid rgba(224,180,80,.5);border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:13px;color:#d0a53f">Your live worker is <b>out of date</b>. Competitor delete, Deep-read, Generate-brief and the newest features will not work until you paste the latest <b>worker.js</b> into Cloudflare, then reload this page.</div>'; return; } el.innerHTML='<div style="background:rgba(224,180,80,.10);border:1px solid rgba(224,180,80,.4);border-radius:10px;padding:9px 14px;margin-bottom:14px;font-size:12.5px;color:#d0a53f">Live worker build <b>'+esc(c.build)+'</b>; this dashboard expects <b>'+ATLAS_EXPECT_BUILD+'</b>. Paste the latest worker.js to update.</div>'; }
 /* ===== Intelligence: money leaks, gaps & plain-English conclusions (/api/admin/intelligence) ===== */
 function intelHeadLoad(){ var el=$('intelHead'); if(!el) return; return api('/api/admin/intelligence').then(function(r){ if(!(r.status===200&&r.json&&r.json.ok)){ el.style.display='none'; return; } var d=r.json; var mr=d.money_at_risk||{}; var risk=mr.total_cents||0; var top=(d.conclusions&&d.conclusions[0])||''; el.style.display='block'; el.innerHTML='<div class="cx-brief" style="display:flex;align-items:center;gap:13px;cursor:pointer;margin-bottom:0" onclick="setSection(\'analytics\')" title="Open Intelligence"><div class="num" style="flex:none;font-weight:800;font-size:16px;color:'+(risk>0?'var(--bad)':'var(--good)')+'">'+centsUSD0(risk)+'<span class="mut" style="font-size:11px;font-weight:400"> /mo at risk</span></div><div style="flex:1;min-width:0;font-size:12.5px;color:var(--mut);line-height:1.45">'+esc(top)+'</div><div class="chip" style="flex:none">Intelligence &rarr;</div></div>'; }).catch(function(){ el.style.display='none'; }); }
