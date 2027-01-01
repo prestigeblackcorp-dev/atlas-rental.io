@@ -1722,6 +1722,7 @@ body.trk-fs-on .trk-fs-exit{display:grid}
         <!-- OVERVIEW -->
         <section class="panel active" data-panel="overview">
           <div class="greet"><h2 id="greetLine">Welcome back</h2><p id="greetSub">Here's how your assets are doing today.</p></div>
+          <div id="ovTodayBanner" data-today-banner style="display:none;margin-bottom:14px"></div>
           <div id="ovRangeBar" style="display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:10px"></div>
           <div class="kpi-row" id="kpiRow"></div>
           <div id="ovGetStarted"></div>
@@ -1769,6 +1770,7 @@ body.trk-fs-on .trk-fs-exit{display:grid}
               <button class="btn btn--primary" data-tour="new" data-cap="bookEdit" onclick="Atlas.newBooking()"><svg viewBox="0 0 16 16" fill="none"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span id="newBookLbl">New booking</span></button>
             </div>
           </div>
+          <div id="bkTodayBanner" data-today-banner style="display:none;margin-bottom:14px"></div>
           <div id="bkFilters" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px"></div>
           <div id="bkSearchWrap" style="margin-bottom:12px"><input class="input" id="bkSearch" placeholder="Search bookings &mdash; name, email, ID, asset&hellip;" oninput="Atlas.bkSearch(this.value)"></div>
           <div class="card"><div style="overflow-x:auto"><table class="tbl tbl--m" id="bookTblFull"></table></div>
@@ -2804,7 +2806,7 @@ const Atlas = (function(){
   function _fbSel(key){ _fbPending=key||''; try{ Array.prototype.forEach.call(document.querySelectorAll('.fbpick'),function(el){ var on=el.getAttribute('data-fbkey')===key; el.style.borderColor=on?'rgba(201,169,98,.9)':'rgba(201,169,98,.25)'; el.style.boxShadow=on?'0 0 0 1px rgba(201,169,98,.6)':'none'; }); }catch(e){} var c=document.getElementById('fbpickConfirm'); if(!c) return; if(!key||!_FB_META[key]){ c.innerHTML=''; return; } c.innerHTML='<button class="btn btn--primary" style="width:100%" onclick="Atlas._fbCommit()">Make '+esc(_FB_META[key].name)+' my mark &mdash; permanently</button>'; }
   function _fbCommit(){ var key=_fbPending; if(!key||!_FB_META[key]) return; var cb=document.querySelector('#fbpickConfirm .btn'); if(cb){ cb.disabled=true; cb.textContent='Saving...'; } _api('/api/founder/badge',{method:'POST',body:{badge:key}}).then(function(res){ var j=res&&res.json; if(res.status>=200&&res.status<300&&j&&j.ok){ _founderInfo.badge=j.badge||key; try{ if(typeof S!=='undefined'&&S){ S.founderBadge=j.badge||key; save(); } }catch(e){} try{ closeModal(); }catch(e){} try{ toast('Your founder badge is set: '+((_FB_META[j.badge||key]||{}).name||'')); }catch(e){} try{ if(typeof buildApp==='function') buildApp(); }catch(e){} } else { if(cb){ cb.disabled=false; cb.textContent='Try again'; } try{ toast((j&&j.error)||'Could not save your badge.'); }catch(e){} } }).catch(function(){ if(cb){ cb.disabled=false; cb.textContent='Try again'; } try{ toast('Network error -- try again.'); }catch(e){} }); }
   /* ---- app version + owner-only feature flags (in-app upgrades) ---- */
-  var APP_VERSION='2026.12.12t';
+  var APP_VERSION='2026.12.12u';
   var APP_CHANGELOG=[
     'Deposits, handled honestly from end to end. Atlas now requires a <b>real card on file</b> &mdash; or a deposit the renter authorized through their portal &mdash; before it will place a security hold, so a reminder with no card attached now reads as &ldquo;Noted &middot; no card&rdquo; and clears as a note, never a false &ldquo;Holding $750 / Released $750&rdquo; when nothing was ever held. When you need to keep part of a deposit, the <b>capture screen</b> opens blank (so a stray click can no longer grab the whole amount), shows a live &ldquo;keep $X &middot; refund $Y&rdquo; split as you type, and asks for a reason (Damage, Fuel, Cleaning, Late) that becomes part of your chargeback evidence. You can also <b>collect a deposit off-card</b> &mdash; cash, Zelle, Venmo, Cash App, Apple Pay, check or bank &mdash; and Atlas tracks it as a real hold you can later capture or refund. And every booking now makes what is still <b>owed</b> obvious: a &ldquo;$X due&rdquo; or &ldquo;Deposit due&rdquo; chip on your lists and cards, and a banner across the top when you open it, with one-tap Record payment, Charge card, Mark collected or Authorize.',
     'A real one-button check-in and check-out. The single colored action button on a booking now <b>runs the whole process</b> instead of just flipping a label: press it on a confirmed booking and it opens the guided <b>hand-over</b> &mdash; baseline fuel and mileage, your pickup checklist, the deposit; press it on a booking that is out on rent and it opens the guided <b>close-out</b> &mdash; overage, fuel and late totals, then the deposit release. Backing out of either wizard leaves the booking exactly where it was, so &ldquo;Start&rdquo; genuinely starts the hand-over rather than quietly marking it started. And your <b>pickup inspection details now carry over</b> to the return form for every kind of item: the condition notes and custom fields you captured at pickup are pre-filled at return (with an &ldquo;At pickup: X&rdquo; reminder), exactly as fuel and odometer already did &mdash; so nothing is re-typed and your close-out record stays accurate.',
@@ -5729,8 +5731,9 @@ function _c1HardBlocksC(mergedBody, srcBody, ctx){
     window.scrollTo(0,0);
     if(nav==='website') renderWebsite();   // reflect current brand, fleet and prices every visit
     if(nav==='fleet'){ try{ renderFleet(); _renderMaintModule(); }catch(e){} }   // AVAIL-FULL: availability chips + counts follow live bookings and blocked days
-    if(nav==='overview'){ try{ _anowRefresh(); }catch(e){} }
+    if(nav==='overview'){ try{ _anowRefresh(); renderTodayBanner(); }catch(e){} }
     if(nav==='bookings'&&_bkView==='calendar'){ try{ _renderBkCal(); }catch(e){} }
+    if(nav==='bookings'){ try{ renderTodayBanner(); }catch(e){} }
     if(nav==='extras' && typeof renderExtras==='function') renderExtras();   // WAVE48: live usage meters + buy-everything hub
     if(nav==='analytics') renderAnalytics();   // reports + activity log stay live as data changes
     if(nav==='tracking' && typeof renderTracking==='function') renderTracking();   // live map + telemetry refresh on entry
@@ -6519,6 +6522,7 @@ function _c1HardBlocksC(mergedBody, srcBody, ctx){
   function ovKpiDrop(e,id){ try{ e.preventDefault(); }catch(_e){} if(!_ovKpiDrag||_ovKpiDrag===id||!_ovKpiEdit)return; var from=_ovKpiEdit.indexOf(_ovKpiDrag); if(from<0){ _ovKpiDrag=null; return; } _ovKpiEdit.splice(from,1); var to=_ovKpiEdit.indexOf(id); if(to<0){ _ovKpiEdit.push(_ovKpiDrag); } else { _ovKpiEdit.splice(to,0,_ovKpiDrag); } _ovKpiDrag=null; _ovKpiRefresh(); }
   function renderOverview(){
     DATA.bookings=_bookings();
+    try{renderTodayBanner();}catch(e){}   // today's out/back strip (top of Overview + Bookings)
     _recomputeUtil();   // real per-asset utilization from bookings -> KPI, charts + AI all agree
     const _bk=DATA.bookings.filter(b=>b.status!=='Cancelled');
     const rev=_bk.filter(_isCommitted).filter(_inOvRange).filter(_inOvScope).reduce((s,b)=>s+_bkEarnedRev(b),0);   // earned only, NET of redeemed gift value (recognized at gift sale), within the selected KPI date range + the per-location/type/asset scope
@@ -7661,8 +7665,52 @@ function _c1HardBlocksC(mergedBody, srcBody, ctx){
   function _bkUnit(b){ var rm=_bkUnitRm(b); return rm==='hour'?'hrs':(rm==='week'?'wks':(rm==='month'?'mos':'days')); }
   function _bkUnitOne(b){ var rm=_bkUnitRm(b); return rm==='hour'?'hour':(rm==='week'?'week':(rm==='month'?'month':'day')); }   // WAVE106e: the SINGULAR full-word unit for THIS booking's own rate model (mirror of _perUnitOne but booking-aware) -- used by the owner extend modal so a weekly/hourly booking extends in its own unit, not the tenant global
   function _bkUnitAbbr(b){ var rm=_bkUnitRm(b); return rm==='hour'?'h':(rm==='week'?'w':(rm==='month'?'mo':'d')); }
+  function _mapsHref(addr){ return 'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(String(addr||'')); }   // universal "open in Maps" link (opens Apple/Google Maps app on mobile, a web map on desktop)
+  function _ymdTz(ts,tz){ try{ return new Date(ts).toLocaleDateString('en-CA', tz?{timeZone:tz}:{}); }catch(e){ try{ return new Date(ts).toISOString().slice(0,10); }catch(e2){ return ''; } } }   // tz-local YYYY-MM-DD for the "today" comparison
+  function _clockTz(ts,tz){ try{ return new Date(ts).toLocaleTimeString('en-US', Object.assign({hour:'numeric',minute:'2-digit'}, tz?{timeZone:tz}:{})); }catch(e){ return ''; } }
+  function _hm12(s){ try{ var p=String(s).split(':'), h=parseInt(p[0],10), m=p[1]||'00', ap=h>=12?'PM':'AM'; h=h%12||12; return h+':'+m+' '+ap; }catch(e){ return String(s||''); } }   // "14:30" -> "2:30 PM"
+  // "Today" operations strip (top of Overview + Bookings): every live booking that STARTS today (out) or is DUE BACK
+  // today (back), tz-aware per asset, with time, customer, asset, duration, delivery address (tap->Maps) + balance.
+  // Mirrors the PB dashboard "today" banner, generalized to any rental type. Pure read of DATA.bookings.
+  function _todayCard(b,kind){
+    var tz=_bkTz(b), whenTs=kind==='out'?(Number(b.startTs)||0):_bkEffectiveEndTs(b);
+    var timeStr=(kind==='back'&&/^\d{1,2}:\d{2}$/.test(String(b.dropoffTime||'')))?_hm12(b.dropoffTime):((b.time&&whenTs)?_clockTz(whenTs,tz):(kind==='out'?'Start':'Due back'));   // prefer the explicit drop-off time for returns (endTs is derived for length/public bookings)
+    var tag=kind==='out'
+      ? '<span class="chip chip--ok" style="padding:1px 7px;font-size:9.5px;letter-spacing:.04em"><span class="dot"></span>OUT</span>'
+      : '<span class="chip chip--warn" style="padding:1px 7px;font-size:9.5px;letter-spacing:.04em"><span class="dot"></span>BACK</span>';
+    var owed=_bkOwedChip(b), dur=(Number(b.periods)||1)+_bkUnitAbbr(b);
+    var phone=b.phone?(' &middot; <a href="tel:'+esc(b.phone)+'" onclick="event.stopPropagation()" style="color:var(--brand);text-decoration:none">'+esc(b.phone)+'</a>'):'';
+    var addr=b.deliveryAddr?('<div style="font-size:11.5px;margin-top:4px;color:var(--muted)">Delivery: <a href="'+esc(_mapsHref(b.deliveryAddr))+'" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="color:var(--brand);text-decoration:none">'+esc(b.deliveryAddr)+' &middot; Maps</a></div>'):'';
+    return '<button type="button" onclick="Atlas.openBooking(\''+esc(String(b.id))+'\')" style="display:block;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer;color:inherit;font:inherit">'
+      +'<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:5px"><div style="display:flex;align-items:center;gap:7px;min-width:0"><b style="font-size:13px;color:var(--brand)">'+esc(timeStr)+'</b>'+tag+'</div><div style="flex-shrink:0">'+statusChip(b.status)+'</div></div>'
+      +'<div style="display:flex;align-items:baseline;gap:7px;flex-wrap:wrap;margin-bottom:2px"><b style="font-size:13.5px;color:var(--ink)">'+esc(b.asset||'')+'</b><span style="font-size:11px;color:var(--muted)">'+esc(dur)+'</span></div>'
+      +'<div style="font-size:12px;color:var(--muted)">'+esc(b.cust||'')+phone+'</div>'
+      +addr
+      +'<div style="display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-top:7px"><b style="font-size:13px;color:var(--ink)">'+money(_bkTotal(b))+'</b>'+(owed||'<span class="chip chip--ok" style="padding:1px 7px;font-size:10.5px"><span class="dot"></span>Paid</span>')+'</div>'
+    +'</button>';
+  }
+  function renderTodayBanner(){
+    var wraps=document.querySelectorAll('[data-today-banner]'); if(!wraps.length) return;
+    var outs=[],backs=[];
+    (DATA.bookings||[]).forEach(function(b){ if(!b) return; var s=String(b.status||'').toLowerCase();
+      if(s==='cancelled'||s==='voided'||s==='completed') return;
+      var tz=_bkTz(b), today=_ymdTz(Date.now(),tz), st=Number(b.startTs)||0, en=_bkEffectiveEndTs(b); if(!(en>st)) en=st+_periodMs();
+      if(st>0&&_ymdTz(st,tz)===today) outs.push(b);
+      else if(en>0&&_ymdTz(en,tz)===today) backs.push(b);
+    });
+    outs.sort(function(a,b){ return (Number(a.startTs)||0)-(Number(b.startTs)||0); });
+    backs.sort(function(a,b){ return _bkEffectiveEndTs(a)-_bkEffectiveEndTs(b); });
+    if(!outs.length&&!backs.length){ Array.prototype.forEach.call(wraps,function(w){ w.style.display='none'; w.innerHTML=''; }); return; }
+    var dayLabel=(function(){ try{ return new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'}); }catch(e){ return 'Today'; } })();
+    var sub=(outs.length?(outs.length+' out'):'')+(outs.length&&backs.length?' &middot; ':'')+(backs.length?(backs.length+' due back'):'');
+    var head='<div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:10px"><b style="font-size:11.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--brand)">Today</b><span style="font-size:13px;font-weight:700;color:var(--ink)">'+esc(dayLabel)+'</span><span style="font-size:12px;color:var(--muted)">'+sub+'</span></div>';
+    var body='<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(228px,1fr));gap:9px">'+outs.map(function(b){return _todayCard(b,'out');}).join('')+backs.map(function(b){return _todayCard(b,'back');}).join('')+'</div>';
+    var html='<div class="card" style="border-left:3px solid var(--brand);padding:13px 15px">'+head+body+'</div>';
+    Array.prototype.forEach.call(wraps,function(w){ w.style.display=''; w.innerHTML=html; });
+  }
   function renderBookings(){
     DATA.bookings=_bookings();
+    try{renderTodayBanner();}catch(e){}
     var el=document.getElementById('bookTblFull'), empty=document.getElementById('bkEmpty'), chips=document.getElementById('bkFilters'); if(!el) return;
     var tog='<div class="bk-viewtog"><button class="'+(_bkView==='list'?'on':'')+'" onclick="Atlas.bkSetView(\'list\')">List</button><button class="'+(_bkView==='cards'?'on':'')+'" onclick="Atlas.bkSetView(\'cards\')">Cards</button><button class="'+(_bkView==='calendar'?'on':'')+'" onclick="Atlas.bkSetView(\'calendar\')">Calendar</button></div>'+(DATA.bookings.length?'<button class="btn btn--ghost btn--sm" style="margin-left:8px" onclick="Atlas.exportBkIcs()" title="Download an .ics to import into Google or Apple Calendar">Export .ics</button>':'');
     if(chips) chips.innerHTML=tog+(_bkView==='calendar'?'':['all'].concat(BK_STATUSES).map(function(s){ var n=s==='all'?DATA.bookings.length:DATA.bookings.filter(function(b){return b.status===s;}).length;
@@ -7696,7 +7744,7 @@ function _c1HardBlocksC(mergedBody, srcBody, ctx){
     var len='<div class="field"><label id="bkPeriodsLbl">'+unitLbl+'</label><input class="input tnum" id="bkPeriods" value="'+periods+'" oninput="Atlas.bkPreview()"></div>';   // WAVE106f: id so bkSetModel can relabel live when the owner switches rate model
     var hint='<div class="bk-lenhint" id="bkLenHint"></div>';
     if(cfg.durationMode==='end'){ return cfg.time? ('<div class="row2">'+sD+sT+'</div><div class="row2">'+eD+eT+'</div>'+hint) : ('<div class="row2">'+sD+eD+'</div>'+hint); }
-    return cfg.time? ('<div class="row2">'+sD+sT+'</div>'+len) : ('<div class="row2">'+sD+len+'</div>');
+    return cfg.time? ('<div class="row2">'+sD+sT+'</div><div class="row2">'+len+eT+'</div>') : ('<div class="row2">'+sD+len+'</div>');   // length mode: pickup time + a Drop-off time (captured as b.dropoffTime; does not change the derived end/pricing)
   }
   function _hhmm(d){ return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2); }
   function _ymd(d){ return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2); }   // LOCAL date (not toISOString/UTC) so the date input round-trips with the local time input + local re-parse -- no +1-day drift on edit west of UTC
@@ -7710,6 +7758,7 @@ function _c1HardBlocksC(mergedBody, srcBody, ctx){
       var _ep=(b&&b.endTs)? _bkWallParts(b.endTs,_wtz) : {d:_ymd(end), t:_hhmm(end)};
       var ed=document.getElementById('bkEnd'); if(ed) ed.value=_ep.d;
       var et=document.getElementById('bkEndT'); if(et) et.value=_ep.t; }
+    else if(b && /^\d{1,2}:\d{2}$/.test(String(b.dropoffTime||''))){ var _et2=document.getElementById('bkEndT'); if(_et2) _et2.value=b.dropoffTime; }   // length mode: prefill the Drop-off time from b.dropoffTime
   }
   // Read the current form's when/duration inputs into {startTs,endTs,periods,time}, per the model.
   function _bkReadWhen(){ var cfg=_bookingCfg();
@@ -7719,9 +7768,9 @@ function _c1HardBlocksC(mergedBody, srcBody, ctx){
     if(cfg.durationMode==='end'){ var ed=val('bkEnd'), etime=cfg.time?(val('bkEndT')||'12:00'):'12:00';
       var endTs=ed? _wallToUtcMs(ed,etime,_wtz) : startTs+_periodMs();
       if(endTs<=startTs) endTs=startTs+_periodMs();
-      return { startTs:startTs, endTs:endTs, periods:_derivePeriods(startTs,endTs,_bkFormUnit), time:cfg.time }; }   // WAVE25: derive length in the booking's OWN unit on edit (see _bkFormUnit) so a window unchanged from the original re-reads to the SAME periods -- no silent re-price
+      return { startTs:startTs, endTs:endTs, periods:_derivePeriods(startTs,endTs,_bkFormUnit), time:cfg.time, dropTime:(cfg.time?(val('bkEndT')||''):'') }; }   // WAVE25: derive length in the booking's OWN unit on edit (see _bkFormUnit) so a window unchanged from the original re-reads to the SAME periods -- no silent re-price
     var per=Math.max(1,parseFloat(val('bkPeriods'))||1);
-    return { startTs:startTs, endTs:startTs+per*_periodMsOf(_bkFormUnit||((S.money&&S.money.rateModel)||'day')), periods:per, time:cfg.time };   // WAVE106f: the reserved window is N of the CHOSEN model's periods (was the tenant global _periodMs) so a weekly-priced owner booking reserves N WEEKS, not N days -- matches the charge + the server /book span. Byte-identical when the form unit is the tenant global.
+    return { startTs:startTs, endTs:startTs+per*_periodMsOf(_bkFormUnit||((S.money&&S.money.rateModel)||'day')), periods:per, time:cfg.time, dropTime:(cfg.time?(val('bkEndT')||''):'') };   // WAVE106f: the reserved window is N of the CHOSEN model's periods (was the tenant global _periodMs) so a weekly-priced owner booking reserves N WEEKS, not N days -- matches the charge + the server /book span. Byte-identical when the form unit is the tenant global.
   }
   // Availability: does [startTs,endTs) collide with this asset's blackout windows or an existing active booking?
   // Returns {type:'blackout'|'booking', reason} or null. Wired into BOTH createBooking (owner, override-able) and webBookNow (website, hard block).
@@ -7928,7 +7977,7 @@ function _c1HardBlocksC(mergedBody, srcBody, ctx){
       var _b1=_rbF('bkBrk1Name','bkBrk1Mode','bkBrk1Val'), _b2=_rbF('bkBrk2Name','bkBrk2Mode','bkBrk2Val');
       if(_bon || _b1.name || _b1.value>0 || _b2.name || _b2.value>0){ b.broker={ on:_bon, dbl:_bdbl, b1:_b1, b2:_b2 }; } else { delete b.broker; } }
     if(document.getElementById('bkOwnerCost')){ var _oc=Math.max(0,parseFloat(val('bkOwnerCost'))||0); if(_oc>0) b.cost=_r2(_oc); else delete b.cost; }   // WAVE-QA2: per-booking direct cost (owner-only). Element-guarded so a staff edit WITHOUT the gated field never clobbers a cost the account holder set.
-    b.periods=w.periods; b.startTs=w.startTs; b.endTs=w.endTs; b.time=w.time;
+    b.periods=w.periods; b.startTs=w.startTs; b.endTs=w.endTs; b.time=w.time; if(/^\d{1,2}:\d{2}$/.test(String(w.dropTime||''))){ b.dropoffTime=w.dropTime; } else { delete b.dropoffTime; }
     b.extras=extras; b.discount=disc; b.addons=0;
     b.status=val('bkStatusF')||b.status||'Confirmed'; b.quote=q;
     var _newRedeem=false;
@@ -8060,7 +8109,8 @@ function _c1HardBlocksC(mergedBody, srcBody, ctx){
       +'<div class="mp-row"><span>'+(b.endTs?'When':'Dates')+'</span><span class="tnum" style="text-align:right;max-width:62%">'+_bkWhen(b)+(_bkExtPeriods(b)>0?(' <span style="color:var(--brand-600);font-weight:600">(+'+_bkExtPeriods(b)+' '+_perUnit()+')</span>'):'')+'</span></div>'
       +'<div class="mp-row"><span>Length</span><span class="tnum">'+b.periods+' '+_bkUnit(b)+'</span></div>'
       +(b.pickupTime?('<div class="mp-row"><span>Pickup time</span><span class="tnum">'+esc(b.pickupTime)+'</span></div>'):'')
-      +(b.deliveryAddr?('<div class="mp-row"><span>Delivery</span><span class="tnum" style="text-align:right;max-width:62%">'+esc(b.deliveryAddr)+'</span></div>'):'')
+      +(b.dropoffTime?('<div class="mp-row"><span>Drop-off time</span><span class="tnum">'+esc(b.dropoffTime)+'</span></div>'):'')
+      +(b.deliveryAddr?('<div class="mp-row"><span>Delivery</span><span class="tnum" style="text-align:right;max-width:62%"><a href="'+esc(_mapsHref(b.deliveryAddr))+'" target="_blank" rel="noopener" style="color:var(--brand);text-decoration:none">'+esc(b.deliveryAddr)+' &middot; Maps</a></span></div>'):'')
       +_rentLineHtml(q, (b.rate!=null?b.rate:(q&&q.rate!=null?q.rate:(q&&q.rateCents!=null?q.rateCents/100:S.money.baseRate))), b.periods, '', _bkUnit(b))
       +(q.extrasLines||[]).map(function(l){return '<div class="mp-row"><span>'+esc(l.name)+'</span><span class="tnum">'+money(l.amt)+'</span></div>';}).join('')
       +(q.disc?'<div class="mp-row mp-ok"><span>Discount</span><span class="tnum">&minus;'+money(q.disc)+'</span></div>':'')
