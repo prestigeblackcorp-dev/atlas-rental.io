@@ -2806,7 +2806,7 @@ const Atlas = (function(){
   function _fbSel(key){ _fbPending=key||''; try{ Array.prototype.forEach.call(document.querySelectorAll('.fbpick'),function(el){ var on=el.getAttribute('data-fbkey')===key; el.style.borderColor=on?'rgba(201,169,98,.9)':'rgba(201,169,98,.25)'; el.style.boxShadow=on?'0 0 0 1px rgba(201,169,98,.6)':'none'; }); }catch(e){} var c=document.getElementById('fbpickConfirm'); if(!c) return; if(!key||!_FB_META[key]){ c.innerHTML=''; return; } c.innerHTML='<button class="btn btn--primary" style="width:100%" onclick="Atlas._fbCommit()">Make '+esc(_FB_META[key].name)+' my mark &mdash; permanently</button>'; }
   function _fbCommit(){ var key=_fbPending; if(!key||!_FB_META[key]) return; var cb=document.querySelector('#fbpickConfirm .btn'); if(cb){ cb.disabled=true; cb.textContent='Saving...'; } _api('/api/founder/badge',{method:'POST',body:{badge:key}}).then(function(res){ var j=res&&res.json; if(res.status>=200&&res.status<300&&j&&j.ok){ _founderInfo.badge=j.badge||key; try{ if(typeof S!=='undefined'&&S){ S.founderBadge=j.badge||key; save(); } }catch(e){} try{ closeModal(); }catch(e){} try{ toast('Your founder badge is set: '+((_FB_META[j.badge||key]||{}).name||'')); }catch(e){} try{ if(typeof buildApp==='function') buildApp(); }catch(e){} } else { if(cb){ cb.disabled=false; cb.textContent='Try again'; } try{ toast((j&&j.error)||'Could not save your badge.'); }catch(e){} } }).catch(function(){ if(cb){ cb.disabled=false; cb.textContent='Try again'; } try{ toast('Network error -- try again.'); }catch(e){} }); }
   /* ---- app version + owner-only feature flags (in-app upgrades) ---- */
-  var APP_VERSION='2026.12.12u';
+  var APP_VERSION='2026.12.12v';
   var APP_CHANGELOG=[
     'Deposits, handled honestly from end to end. Atlas now requires a <b>real card on file</b> &mdash; or a deposit the renter authorized through their portal &mdash; before it will place a security hold, so a reminder with no card attached now reads as &ldquo;Noted &middot; no card&rdquo; and clears as a note, never a false &ldquo;Holding $750 / Released $750&rdquo; when nothing was ever held. When you need to keep part of a deposit, the <b>capture screen</b> opens blank (so a stray click can no longer grab the whole amount), shows a live &ldquo;keep $X &middot; refund $Y&rdquo; split as you type, and asks for a reason (Damage, Fuel, Cleaning, Late) that becomes part of your chargeback evidence. You can also <b>collect a deposit off-card</b> &mdash; cash, Zelle, Venmo, Cash App, Apple Pay, check or bank &mdash; and Atlas tracks it as a real hold you can later capture or refund. And every booking now makes what is still <b>owed</b> obvious: a &ldquo;$X due&rdquo; or &ldquo;Deposit due&rdquo; chip on your lists and cards, and a banner across the top when you open it, with one-tap Record payment, Charge card, Mark collected or Authorize.',
     'A real one-button check-in and check-out. The single colored action button on a booking now <b>runs the whole process</b> instead of just flipping a label: press it on a confirmed booking and it opens the guided <b>hand-over</b> &mdash; baseline fuel and mileage, your pickup checklist, the deposit; press it on a booking that is out on rent and it opens the guided <b>close-out</b> &mdash; overage, fuel and late totals, then the deposit release. Backing out of either wizard leaves the booking exactly where it was, so &ldquo;Start&rdquo; genuinely starts the hand-over rather than quietly marking it started. And your <b>pickup inspection details now carry over</b> to the return form for every kind of item: the condition notes and custom fields you captured at pickup are pre-filled at return (with an &ldquo;At pickup: X&rdquo; reminder), exactly as fuel and odometer already did &mdash; so nothing is re-typed and your close-out record stays accurate.',
@@ -3684,6 +3684,104 @@ function _c1HardBlocksC(mergedBody, srcBody, ctx){
     { id:'rush',      name:'Rush / same-day',    price:40, per:'flat', desc:'Priority same-day turnaround when you need it fast.' },
     { id:'cleaning',  name:'Cleaning',           price:35, per:'flat', desc:'Return it as-is -- we handle the cleaning for you.' }
   ];   // WAVE34: each extra now carries an optional `desc` (short-but-detailed, shown to customers + in the Add-ons catalog)
+  // Per-vertical add-ons. ONE generic list used to be copied to every business, so apartments were offered "Delivery &
+  // pickup" and "Rush / same-day", charter boats had no captain or fuel option, excavators no operator, and a hospital
+  // bed was offered paid "Cleaning" although sanitising is part of that service. Two rules hold here:
+  //   1. ids are UNIQUE within a set -- the server resolves a chosen extra by taking the FIRST catalog entry with that id,
+  //      so two entries sharing an id in one catalog would silently price the wrong one.
+  //   2. recurring add-ons name their period EXPLICITLY (pday/pmonth) instead of per:'unit'. 'unit' follows whichever
+  //      duration the customer picks, so damage protection at per:'unit' bills $29 for an entire week.
+  const EXTRAS_BY_TYPE={
+    cars:[ {id:'driver2',name:'Additional driver',price:15,per:'pday',desc:'Add a second approved driver to the rental agreement.'},
+           {id:'childseat',name:'Child seat',price:12,per:'pday',desc:'Fitted and safety-checked before you collect.'},
+           {id:'prepaidfuel',name:'Prepaid fuel',price:90,per:'flat',desc:'Bring it back at any level -- no refuelling stop needed.'},
+           {id:'delivery',name:'Delivery & pickup',price:75,per:'flat',desc:'We bring it to you and collect it after.'},
+           {id:'protection',name:'Damage protection',price:29,per:'pday',desc:'Reduces your out-of-pocket liability for accidental damage.'} ],
+    boats:[ {id:'captain',name:'Captain / crew',price:350,per:'pday',desc:'A licensed captain runs the vessel for your charter.'},
+            {id:'fuel',name:'Fuel',price:200,per:'flat',desc:'Fuel used during your charter, settled up front.'},
+            {id:'watertoys',name:'Water toys',price:125,per:'pday',desc:'Tubes, towables and snorkel gear.'},
+            {id:'coolerice',name:'Cooler & ice',price:40,per:'flat',desc:'Stocked cooler ready on board.'},
+            {id:'fishinggear',name:'Fishing gear',price:75,per:'pday',desc:'Rods, tackle and bait.'} ],
+    air:[ {id:'instructor',name:'Instructor / CFI',price:85,per:'hour',desc:'A certified instructor flies with you.'},
+          {id:'fuelsur',name:'Fuel surcharge',price:120,per:'hour',desc:'Wet-rate fuel for the hours flown.'},
+          {id:'headsets',name:'Headsets',price:25,per:'flat',desc:'ANR headsets for you and your passengers.'},
+          {id:'catering',name:'Catering',price:150,per:'flat',desc:'Refreshments loaded before departure.'},
+          {id:'overnight',name:'Overnight fee',price:250,per:'flat',desc:'Covers keeping the aircraft out overnight.'} ],
+    rv:[ {id:'bedding',name:'Bedding & linens',price:45,per:'flat',desc:'Made-up beds, towels and kitchen linens.'},
+         {id:'kitchen',name:'Kitchen kit',price:40,per:'flat',desc:'Pots, pans, plates, cutlery and utensils.'},
+         {id:'genuse',name:'Generator use',price:5,per:'hour',desc:'Billed on the hours actually run.'},
+         {id:'dump',name:'Tank dump & clean',price:85,per:'flat',desc:'Skip the dump station -- we handle the tanks.'},
+         {id:'campkit',name:'Camp chairs & table',price:35,per:'flat',desc:'Outdoor seating and a folding table.'} ],
+    power:[ {id:'gear',name:'Helmets & safety gear',price:25,per:'pday',desc:'Helmets, goggles and gloves, sized on pickup.'},
+            {id:'trailerhire',name:'Trailer rental',price:60,per:'pday',desc:'Tow it to your trail or launch yourself.'},
+            {id:'fuel',name:'Fuel',price:45,per:'flat',desc:'Returned full -- we take care of the refuel.'},
+            {id:'delivery',name:'Delivery & pickup',price:95,per:'flat',desc:'Dropped at your trailhead or launch.'},
+            {id:'guide',name:'Guided ride',price:150,per:'pday',desc:'A guide leads your group on the trail.'} ],
+    property:[ {id:'cleanfee',name:'Cleaning fee',price:125,per:'flat',desc:'Professional clean after your stay.'},
+               {id:'earlyin',name:'Early check-in',price:50,per:'flat',desc:'Get in ahead of the standard time when available.'},
+               {id:'lateout',name:'Late check-out',price:50,per:'flat',desc:'Stay later on your last day when available.'},
+               {id:'petfee',name:'Pet fee',price:75,per:'flat',desc:'Bring your pet -- covers the extra clean.'},
+               {id:'midclean',name:'Mid-stay clean',price:90,per:'flat',desc:'A refresh part-way through a longer stay.'} ],
+    units:[ {id:'parking',name:'Parking space',price:125,per:'pmonth',desc:'A reserved space for the length of your lease.'},
+            {id:'storage',name:'Storage unit',price:60,per:'pmonth',desc:'On-site storage in addition to your unit.'},
+            {id:'petrent',name:'Pet rent',price:35,per:'pmonth',desc:'Monthly charge for an approved pet.'},
+            {id:'utilities',name:'Utilities package',price:95,per:'pmonth',desc:'Water, trash and common-area utilities.'},
+            {id:'appfee',name:'Application fee',price:50,per:'flat',desc:'Covers screening and referencing, charged once.'} ],
+    salon:[ {id:'reception',name:'Reception service',price:150,per:'pmonth',desc:'Front desk greets and checks in your clients.'},
+            {id:'laundry',name:'Towel & laundry service',price:75,per:'pmonth',desc:'Fresh towels and capes, laundered for you.'},
+            {id:'extrastore',name:'Extra storage',price:45,per:'pmonth',desc:'Additional locked storage for your stock.'},
+            {id:'shelf',name:'Retail shelf space',price:40,per:'pmonth',desc:'Display and sell your own products.'},
+            {id:'afterhours',name:'After-hours access',price:35,per:'pmonth',desc:'Key access outside standard opening times.'} ],
+    construction:[ {id:'operator',name:'Operator',price:65,per:'hour',desc:'A trained operator runs the machine on your site.'},
+                   {id:'attachment',name:'Attachment / bucket',price:85,per:'pday',desc:'Swap in the bucket or attachment the job needs.'},
+                   {id:'sitedeliv',name:'Delivery to job site',price:250,per:'flat',desc:'Float it in and collect it when you are done.'},
+                   {id:'refuel',name:'Refuelling',price:120,per:'flat',desc:'Return it at any level -- we refuel.'},
+                   {id:'waiver',name:'Damage waiver',price:45,per:'pday',desc:'Limits what you owe for accidental damage.'} ],
+    equip:[ {id:'delivery',name:'Delivery & pickup',price:75,per:'flat',desc:'We bring it to you and collect it after.'},
+            {id:'training',name:'Operator training',price:60,per:'flat',desc:'Shown how to run it safely before you start.'},
+            {id:'consumables',name:'Blades & consumables',price:35,per:'flat',desc:'Discs, blades and bits for the job.'},
+            {id:'refuel',name:'Refuelling',price:40,per:'flat',desc:'Bring it back at any level.'},
+            {id:'waiver',name:'Damage waiver',price:19,per:'pday',desc:'Limits what you owe for accidental damage.'} ],
+    trailer:[ {id:'straps',name:'Straps & tie-downs',price:25,per:'flat',desc:'Ratchet straps rated for your load.'},
+              {id:'hitch',name:'Hitch & ball',price:30,per:'flat',desc:'The right ball and mount for this trailer.'},
+              {id:'delivery',name:'Delivery & pickup',price:85,per:'flat',desc:'Dropped where you need it.'},
+              {id:'loadhelp',name:'Loading help',price:60,per:'flat',desc:'A hand loading and securing the load.'},
+              {id:'waiver',name:'Damage waiver',price:15,per:'pday',desc:'Limits what you owe for accidental damage.'} ],
+    events:[ {id:'setup',name:'Setup & teardown',price:250,per:'flat',desc:'We install on arrival and pack down after.'},
+             {id:'delivery',name:'Delivery & pickup',price:150,per:'flat',desc:'Delivered to your venue and collected after.'},
+             {id:'attendant',name:'On-site attendant',price:45,per:'hour',desc:'Stays through the event to keep things running.'},
+             {id:'lighting',name:'Lighting package',price:300,per:'flat',desc:'Uplighting and string lights, installed.'},
+             {id:'overnight',name:'Overnight hold',price:125,per:'flat',desc:'Keep it overnight and we collect next day.'} ],
+    party:[ {id:'attendant',name:'Attendant / operator',price:45,per:'hour',desc:'Supervises the attraction for the whole booking.'},
+            {id:'generator',name:'Generator',price:95,per:'flat',desc:'Power on site when no outlet is in reach.'},
+            {id:'setupdeliv',name:'Delivery & setup',price:125,per:'flat',desc:'Delivered, set up, and collected after.'},
+            {id:'extrahour',name:'Extra hour',price:75,per:'hour',desc:'Keep it running past your booked time.'},
+            {id:'cleaning',name:'Cleaning',price:60,per:'flat',desc:'Return it as-is -- we handle the clean.'} ],
+    camera:[ {id:'batteries',name:'Extra batteries',price:15,per:'pday',desc:'Spare charged batteries for a long shoot.'},
+             {id:'media',name:'Memory cards',price:20,per:'pday',desc:'Fast cards sized for video.'},
+             {id:'lensadd',name:'Additional lens',price:45,per:'pday',desc:'Add a lens to the kit.'},
+             {id:'waiver',name:'Damage waiver',price:35,per:'pday',desc:'Limits what you owe for accidental damage.'},
+             {id:'delivery',name:'Delivery & pickup',price:45,per:'flat',desc:'Couriered to your shoot and collected after.'} ],
+    av:[ {id:'tech',name:'Technician on site',price:75,per:'hour',desc:'An engineer runs the gear through your event.'},
+         {id:'setup',name:'Setup & teardown',price:200,per:'flat',desc:'Rigged and tested before doors, packed down after.'},
+         {id:'cabling',name:'Extra cabling',price:40,per:'flat',desc:'Additional runs, adapters and spares.'},
+         {id:'delivery',name:'Delivery & pickup',price:125,per:'flat',desc:'Delivered to your venue and collected after.'},
+         {id:'standby',name:'Standby support',price:250,per:'flat',desc:'An engineer on call for the whole event.'} ],
+    medical:[ {id:'setupdeliv',name:'Delivery & setup',price:85,per:'flat',desc:'Brought in, assembled and ready to use.'},
+              {id:'training',name:'Training & instruction',price:45,per:'flat',desc:'Shown how to use it safely before we leave.'},
+              {id:'accessories',name:'Extra accessories',price:35,per:'flat',desc:'Additional rails, cushions or fittings.'},
+              {id:'extendhire',name:'Extended hire',price:25,per:'week',desc:'Keep it longer at a reduced weekly rate.'},
+              {id:'collection',name:'Collection',price:65,per:'flat',desc:'We collect and sanitise when you are finished.'} ],
+    furniture:[ {id:'delivery',name:'Delivery & pickup',price:150,per:'flat',desc:'Delivered to your venue and collected after.'},
+                {id:'setup',name:'Setup & teardown',price:200,per:'flat',desc:'Placed to your layout and packed down after.'},
+                {id:'linens',name:'Linens',price:12,per:'flat',desc:'Pressed table linens in your colour.'},
+                {id:'extrapieces',name:'Additional pieces',price:8,per:'flat',desc:'Add chairs or tables to your order.'},
+                {id:'cleaning',name:'Cleaning',price:75,per:'flat',desc:'Return as-is -- we handle the clean.'} ]
+  };
+  // The add-ons a NEW business of this type starts with. An unknown or 'custom' type keeps the generic set.
+  function _defaultExtrasFor(typeId){ var L=EXTRAS_BY_TYPE[String(typeId||'').toLowerCase()]||DEFAULT_EXTRAS;
+    return L.map(function(e){ return {id:e.id,name:e.name,price:e.price,per:e.per,desc:e.desc||''}; }); }
+  function _extrasSig(L){ return (Array.isArray(L)?L:[]).map(function(e){ return [e&&e.id,e&&e.name,e&&e.price,e&&e.per].join('|'); }).join(';'); }
   function defaultMoney(){ return {
     rateModel:'day', baseRate:150, tax:0,
     deposit:{ mode:'full', pct:50, amount:0 },      // #290 RESERVE / down-payment to book (captured, counts as revenue, reduces balance): full | percent(pct) | fixed($amount) | none
@@ -4587,7 +4685,25 @@ function _c1HardBlocksC(mergedBody, srcBody, ctx){
   function _profileDepSuggest(){ var id=_profileMainType(); return ({cars:500,boats:1000,rv:1000,air:2000,construction:750,power:500,equip:300,property:500,units:500,trailer:300,camera:500,av:500,medical:200,events:300,party:200,salon:250,furniture:200,custom:250})[id]||250; }
   // apply the type-smart rate-model default ONCE per main type (idempotent; re-applies only if the main type itself changed, and
   // never clobbers a rate the owner later sets in the money step -- the per-type flag is set the first time and gates re-entry)
-  function _profileSmartApply(){ var id=_profileMainType(), p=_profileEnsure(); if(p._rateFor===id) return; var rm=_PROFILE_RATE[id]; if(rm){ S.money.rateModel=rm; if(rm==='hour'&&S.money.booking&&!S.money.booking.time) S.money.booking.time=true; } p._rateFor=id; save(); }
+  function _profileSmartApply(){ var id=_profileMainType(), p=_profileEnsure();
+    // Type-correct ADD-ONS, applied once per main type, and only while the catalog is still a set WE wrote. The moment the
+    // owner edits, renames, reprices or reorders an add-on the signature stops matching and we never touch it again -- so a
+    // business that has tuned its add-ons can switch type without losing that work.
+    if(p._extrasFor!==id){
+      var _cur=(S.money&&S.money.extras)||[], _curSig=_extrasSig(_cur);
+      if(!_cur.length || _curSig===_extrasSig(DEFAULT_EXTRAS) || _curSig===_extrasSig(_defaultExtrasFor(p._extrasFor||''))){
+        S.money.extras=_defaultExtrasFor(id);
+        try{ (DATA.assets||[]).forEach(function(a){ if(a&&Array.isArray(a.extraIds)) delete a.extraIds; }); }catch(e){}   // the old ids no longer exist in the catalog; an empty allow-list means "offer everything", which is the right default
+      }
+      p._extrasFor=id; save();
+    }
+    if(p._rateFor===id) return; var rm=_PROFILE_RATE[id]; if(rm){ S.money.rateModel=rm; if(rm==='hour'&&S.money.booking&&!S.money.booking.time) S.money.booking.time=true;
+      // A month-rate business (apartments, salon suites) bills a LEASE, and the global reserve default is 'pay in full
+      // to book' -- which on a 12-month lease at $1,500/mo demanded $18,000 the moment someone applied. A lease is
+      // applied for, not prepaid: take nothing upfront (the type's own Application fee add-on covers screening) and
+      // leave the owner to set a percent or flat reserve if they want one. Only while the reserve is still OUR default.
+      if(rm==='month'){ var _d=S.money.deposit; if(_d&&typeof _d==='object'&&_d.mode==='full') S.money.deposit={ mode:'none', pct:Number(_d.pct)||50, amount:Number(_d.amount)||0 }; }
+    } p._rateFor=id; save(); }
   function profileSet(k,v){ _profileEnsure()[k]=v; save(); renderStep(); }   // metadata answer -> store + re-render (updates selected state)
   function profileRate(v){ setMoney('rateModel',v); _profileEnsure().cadence=v; save(); renderStep(); }
   function profileDeposit(v){ var n=Math.max(0,parseFloat(String(v).replace(/[^0-9.]/g,''))||0); setMoney('hold.value',String(n)); _profileEnsure().deposit=n; save(); }   // oninput: NO re-render (keeps focus). setMoney turns the hold on (fixed) when n>0, off when 0.
@@ -5070,7 +5186,7 @@ function _c1HardBlocksC(mergedBody, srcBody, ctx){
     else if(path==='fields.notes') bk.fields.notes=!!v;
     save(); renderSet();
   }
-  function _ensureExtras(){ if(!S.money.extras) S.money.extras=DEFAULT_EXTRAS.map(function(e){return {id:e.id,name:e.name,price:e.price,per:e.per,desc:e.desc||''};}); try{ S.money.extras.forEach(function(e){ if(e && e.desc==null) e.desc=''; }); }catch(_e){}  return S.money.extras; }   // WAVE34: backfill desc='' on existing tenants' extras (no destructive migration)
+  function _ensureExtras(){ if(!S.money.extras) S.money.extras=_defaultExtrasFor((S&&S.fleet&&S.fleet.id)||''); try{ S.money.extras.forEach(function(e){ if(e && e.desc==null) e.desc=''; }); }catch(_e){}  return S.money.extras; }   // WAVE34: backfill desc='' on existing tenants' extras (no destructive migration)
   function _catExtrasHtml(){ return _extrasCatalog().map(function(e){
     return '<div class="cat-ex" data-ex="'+e.id+'">'
       +'<input class="input" value="'+esc(e.name)+'" oninput="Atlas.catSetExtra(\''+e.id+'\',\'name\',this.value)">'
@@ -6571,6 +6687,7 @@ function _c1HardBlocksC(mergedBody, srcBody, ctx){
   // Phase 5 (richer per-type creation): the TYPE-SPECIFIC spec fields an asset of this type should capture, beyond the
   // generic year/make/model identity -- [key, label, placeholder]. A boat asks length/guests/engine; a property asks
   // bedrooms/baths/sqft; a jet asks seats/range. Stored free-form in a.specs and shown to customers. Unknown types -> none.
+  function _assetTypeOf(a){ return String((a&&a.type)||(S&&S.fleet&&S.fleet.id)||'').toLowerCase(); }   // a single-type business stores no per-asset type -- its ONE type is the business's own
   function _assetSpecDefs(type){
     var D={
       boats:[['length','Length (ft)','42'],['guests','Max guests','12'],['beam','Beam (ft)','14'],['engine','Engine / power','Twin 350HP']],
@@ -6580,20 +6697,22 @@ function _c1HardBlocksC(mergedBody, srcBody, ctx){
       air:[['seats','Seats','8'],['range','Range (nm)','1500'],['speed','Cruise speed','450 kts'],['tail','Tail number','N123AB']],
       rv:[['length','Length (ft)','30'],['sleeps','Sleeps','6'],['class','Class','Class A'],['slides','Slide-outs','2']],
       salon:[['stations','Stations / chairs','6'],['sqft','Square feet','900'],['amenities','Amenities','Wi-Fi, wash stations']],
-      equipment:[['capacity','Capacity','2 ton'],['power','Power source','Diesel'],['weight','Weight','1200 lb'],['dims','Dimensions','L x W x H']],
+      equip:[['capacity','Capacity','2 ton'],['power','Power source','Diesel'],['output','Output','7500 W'],['weight','Weight','1200 lb']],
       construction:[['capacity','Reach / capacity','20 ft'],['power','Power','Diesel'],['weight','Operating weight','18000 lb'],['hours','Engine hours','1200']],
       camera:[['sensor','Sensor','Full-frame'],['resolution','Resolution','45MP'],['mount','Lens mount','RF'],['kit','In the kit','Body + 2 lenses']],
       av:[['output','Output','5000 lumens'],['inputs','Inputs','HDMI x3'],['power','Power','120V'],['coverage','Coverage','Up to 200 seats']],
-      power:[['output','Output','7500 W'],['fuel','Fuel','Gas'],['runtime','Runtime','10 hrs'],['outlets','Outlets','4']],
+      power:[['engine','Engine','999cc'],['seats','Seats','2'],['drive','Drive','4x4'],['trailer','Trailer included','Yes']],
       trailer:[['length','Length (ft)','16'],['capacity','Load capacity','7000 lb'],['axles','Axles','2'],['hitch','Hitch','Bumper pull']],
       furniture:[['pieces','Pieces','8'],['seats','Seats','40'],['material','Material','Chiavari / wood'],['color','Color','Gold']],
-      events:[['capacity','Capacity','150 guests'],['size','Size','20 x 40 ft'],['includes','Includes','Tables, lighting']]
+      events:[['capacity','Capacity','150 guests'],['size','Size','20 x 40 ft'],['includes','Includes','Tables, lighting']],
+      party:[['capacity','Riders / players','8 at a time'],['size','Footprint','20 x 20 ft'],['power','Power needed','1 x 20A outlet'],['ages','Ages','5 and up']],
+      medical:[['capacity','Weight capacity','350 lb'],['width','Width','36 in'],['power','Power','Battery / AC'],['includes','Includes','Rails, remote']],
     };
     return D[String(type||'').toLowerCase()]||[];
   }
   // Phase 5b: an asset's specs as display-ready [{l:label, v:value}] (built from the type's field defs) for the published
   // snapshot -> the booking page shows "Length 42 ft / Max guests 12" etc. undefined when none set (snapshot byte-identical).
-  function _assetSpecsLabeled(a){ try{ var sd=_assetSpecDefs(a&&a.type), sp=(a&&a.specs)||{}; if(!sd.length) return undefined; var out=[]; sd.forEach(function(d){ var v=sp[d[0]]; if(v!=null && String(v).trim()) out.push({l:String(d[1]).slice(0,28), v:String(v).slice(0,60)}); }); return out.length?out:undefined; }catch(e){ return undefined; } }
+  function _assetSpecsLabeled(a){ try{ var sd=_assetSpecDefs(_assetTypeOf(a)), sp=(a&&a.specs)||{}; if(!sd.length) return undefined; var out=[]; sd.forEach(function(d){ var v=sp[d[0]]; if(v!=null && String(v).trim()) out.push({l:String(d[1]).slice(0,28), v:String(v).slice(0,60)}); }); return out.length?out:undefined; }catch(e){ return undefined; } }
   // Unit detail: edit the unit + its current tenant/renter. Read-only for workers without fleetEdit.
   function openAsset(id){ var a=DATA.assets.filter(function(x){return x.id===id;})[0]; if(!a)return; var t=a.tenant||{}, ro=!_canCap('fleetEdit'), dis=ro?' disabled':'';
     var rl=(_fterm('book')==='reservation')?'tenant':'renter', locL=cap(_fterm('loc'));
@@ -6609,7 +6728,7 @@ function _c1HardBlocksC(mergedBody, srcBody, ctx){
       +_assetNowLine(a)
       +((!ro)?('<div class="field" style="margin:2px 0 4px"><label style="display:flex;align-items:center;gap:8px;font-weight:600;color:var(--ink);cursor:pointer"><input type="checkbox" id="aHidden"'+(a.hidden?' checked':'')+'> Hide from public booking site</label><div class="bk-lenhint" style="margin:5px 0 0">Keeps this '+esc(S.fleet.noun)+' off your website&rsquo;s '+esc(_adNouns())+' list and the booking picker. A direct link to it still works, so existing reservations are never broken.</div></div>'):'')
       +((!ro)?('<div style="font-size:13px;font-weight:750;color:var(--ink);margin:14px 0 8px">Details <span style="color:var(--muted);font-weight:500;font-size:12px">(year / make / model / VIN or serial &mdash; optional)</span></div><div class="row2"><div class="field"><label>Year</label><input class="input tnum" id="aYear" inputmode="numeric" value="'+esc(a.year||'')+'" placeholder="2024"></div><div class="field"><label>Make</label><input class="input" id="aMake" value="'+esc(a.make||'')+'" placeholder="Brand / make"></div></div><div class="row2"><div class="field"><label>Model</label><input class="input" id="aModel" value="'+esc(a.model||'')+'" placeholder="Model"></div><div class="field"><label>Color</label><input class="input" id="aColor" value="'+esc(a.color||'')+'" placeholder="e.g. Black"></div></div><div class="field"><label>VIN / Serial number</label><input class="input" id="aVin" value="'+esc(a.vin||'')+'" placeholder="Identification / serial #"></div>'):'')
-      +((!ro && _assetSpecDefs(a.type).length)?(function(){ var sd=_assetSpecDefs(a.type), sp=a.specs||{}; return '<div style="font-size:13px;font-weight:750;color:var(--ink);margin:14px 0 8px">'+esc(cap(_typeNoun(a.type)))+' specs <span style="color:var(--muted);font-weight:500;font-size:12px">(shown to customers &mdash; optional)</span></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">'+sd.map(function(d){ return '<div class="field" style="margin:0"><label>'+esc(d[1])+'</label><input class="input" id="aspec_'+esc(d[0])+'" value="'+esc(sp[d[0]]||'')+'" placeholder="'+esc(d[2])+'" maxlength="60"></div>'; }).join('')+'</div>'; })():'')
+      +((!ro && _assetSpecDefs(_assetTypeOf(a)).length)?(function(){ var sd=_assetSpecDefs(_assetTypeOf(a)), sp=a.specs||{}; return '<div style="font-size:13px;font-weight:750;color:var(--ink);margin:14px 0 8px">'+esc(cap(_typeNoun(_assetTypeOf(a))))+' specs <span style="color:var(--muted);font-weight:500;font-size:12px">(shown to customers &mdash; optional)</span></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">'+sd.map(function(d){ return '<div class="field" style="margin:0"><label>'+esc(d[1])+'</label><input class="input" id="aspec_'+esc(d[0])+'" value="'+esc(sp[d[0]]||'')+'" placeholder="'+esc(d[2])+'" maxlength="60"></div>'; }).join('')+'</div>'; })():'')
       +((!ro)?('<div style="font-size:13px;font-weight:750;color:var(--ink);margin:14px 0 8px">Pricing details <span style="color:var(--muted);font-weight:500;font-size:12px">(per-'+esc(S.fleet.noun)+' overrides; leave any blank to use your global Money settings)</span></div><div class="row2"><div class="field"><label>Security deposit <span style="color:var(--muted);font-weight:400;font-size:12px">(refundable hold)</span></label><div class="rule-input" style="padding:0 12px"><span>$</span><input class="tnum" id="aDeposit" inputmode="decimal" style="width:auto;flex:1;text-align:left" value="'+((+a.deposit>0)?(+a.deposit):'')+'" placeholder="global"></div></div><div class="field"><label>Weekly rate <span style="color:var(--muted);font-weight:400;font-size:12px">(flat 7-'+esc(S.money.rateModel)+' price)</span></label><div class="rule-input" style="padding:0 12px"><span>$</span><input class="tnum" id="aWeeklyRate" inputmode="decimal" style="width:auto;flex:1;text-align:left" value="'+((+a.weeklyRate>0)?(+a.weeklyRate):'')+'" placeholder="global"></div></div></div><div class="row2"><div class="field"><label>Included '+_svcUnitWordFor(a)+' <span style="color:var(--muted);font-weight:400;font-size:12px">(per '+esc(S.money.rateModel)+', blank = unlimited)</span></label><input class="input tnum" id="aUsageAllow" inputmode="numeric" value="'+((+a.usageAllow>0)?(+a.usageAllow):'')+'" placeholder="unlimited"></div><div class="field"><label>Overage <span style="color:var(--muted);font-weight:400;font-size:12px">($ per '+_svcUnitWordFor(a).replace(/s$/,'')+')</span></label><div class="rule-input" style="padding:0 12px"><span>$</span><input class="tnum" id="aOverage" inputmode="decimal" style="width:auto;flex:1;text-align:left" value="'+((+a.overageRate>0)?(+a.overageRate):'')+'" placeholder="0"></div></div></div><div class="bk-lenhint" style="margin:5px 0 0">Blank = use your global Money settings. Included '+_svcUnitWordFor(a)+' + overage are totaled for you at return in Close-out, from the '+_svcUnitWordFor(a).replace(/s$/,'')+' reading.</div>'):'')
       +((!ro)?('<div style="font-size:13px;font-weight:750;color:var(--ink);margin:14px 0 8px">Owner payout <span style="color:var(--muted);font-weight:500;font-size:12px">(if you broker this '+esc(_typeNoun(a.type))+' for its owner &mdash; a cut of collected revenue)</span></div><div class="row2"><div class="field"><label>Owner name</label><input class="input" id="aOwnerName" value="'+esc((a.ownerFee&&a.ownerFee.owner)||'')+'" placeholder="Asset owner"></div><div class="field"><label>Owner fee</label><div style="display:flex;gap:8px"><select class="select" id="aOwnerFeeMode" style="width:auto">'+[['none','Off'],['percent','%'],['flat','$ flat'],['perday','$/day']].map(function(o){ var _cur=(a.ownerFee&&a.ownerFee.mode)||'none'; return '<option value="'+o[0]+'"'+(_cur===o[0]?' selected':'')+'>'+o[1]+'</option>'; }).join('')+'</select><input class="input tnum" id="aOwnerFeeVal" inputmode="decimal" style="flex:1;text-align:right" value="'+((a.ownerFee&&+a.ownerFee.value>0)?(+a.ownerFee.value):'')+'" placeholder="0"></div></div></div><div class="field" style="margin-top:10px"><label>Pay this owner <span style="color:var(--muted);font-weight:500;font-size:12px">(how you settle up for a consignment '+esc(_typeNoun(a.type))+')</span></label><select class="select" id="aOwnerCadence"><option value="book"'+(((a.ownerFee&&a.ownerFee.payCadence)||'book')==='book'?' selected':'')+'>Per booking (default)</option><option value="weekly"'+((a.ownerFee&&a.ownerFee.payCadence)==='weekly'?' selected':'')+'>Weekly</option><option value="monthly"'+((a.ownerFee&&a.ownerFee.payCadence)==='monthly'?' selected':'')+'>Monthly</option></select></div><div class="bk-lenhint" style="margin:5px 0 0">The owner&rsquo;s cut of every booking of this '+esc(_typeNoun(a.type))+', taken from collected revenue. Leave <b>Off</b> if you own it outright. It shows on each booking as a payout alongside any broker fees'+((((a.ownerFee&&a.ownerFee.payCadence)||'book')!=='book')?', and rolls up into a '+((a.ownerFee&&a.ownerFee.payCadence)||'')+' payout schedule in Analytics &rarr; Payouts':'')+'.</div>'):'')
       +((!ro)?('<div style="font-size:13px;font-weight:750;color:var(--ink);margin:14px 0 8px">Default broker <span style="color:var(--muted);font-weight:500;font-size:12px">(auto-fills the broker fee when you mark a booking of this '+esc(_typeNoun(a.type))+' as brokered)</span></div><div class="row2"><div class="field"><label>Broker / agent name</label><input class="input" id="aBrokerName" value="'+esc((a.brokerFee&&a.brokerFee.name)||'')+'" placeholder="Broker / agent"></div><div class="field"><label>Broker fee</label><div style="display:flex;gap:8px"><select class="select" id="aBrokerMode" style="width:auto">'+[['none','Off'],['percent','%'],['flat','$ flat'],['perday','$/day']].map(function(o){ var _cur=(a.brokerFee&&a.brokerFee.mode)||'none'; return '<option value="'+o[0]+'"'+(_cur===o[0]?' selected':'')+'>'+o[1]+'</option>'; }).join('')+'</select><input class="input tnum" id="aBrokerVal" inputmode="decimal" style="flex:1;text-align:right" value="'+((a.brokerFee&&+a.brokerFee.value>0)?(+a.brokerFee.value):'')+'" placeholder="0"></div></div></div><div class="bk-lenhint" style="margin:5px 0 0">A default commission for the broker/agent who books this '+esc(_typeNoun(a.type))+'. When you switch on <b>Brokered booking</b> on a new booking of this '+esc(_typeNoun(a.type))+', the broker name and fee fill in automatically &mdash; you can still change them on any booking. Leave <b>Off</b> if this '+esc(_typeNoun(a.type))+' is not usually brokered. This default never changes a booking on its own; only the per-booking broker fee counts toward payouts.</div>'):'')
@@ -6684,7 +6803,7 @@ function _c1HardBlocksC(mergedBody, srcBody, ctx){
     if(document.getElementById('aOwnerFeeMode')){ var _ofm=val('aOwnerFeeMode')||'none', _ofv=Math.max(0,parseFloat(val('aOwnerFeeVal'))||0), _ofn=(val('aOwnerName')||'').trim().slice(0,80); var _ocad=(document.getElementById('aOwnerCadence')?(val('aOwnerCadence')||'book'):'book'); if(_ocad!=='weekly'&&_ocad!=='monthly')_ocad='book'; if(_ofm!=='none' && (_ofv>0||_ofn)){ a.ownerFee={ mode:_ofm, value:_ofv, owner:_ofn }; if(_ocad!=='book') a.ownerFee.payCadence=_ocad; } else { delete a.ownerFee; } }   // WAVE-PA3: payCadence (weekly/monthly) stored ONLY when non-default -> byte-identical for everyone else; it groups the SAME owner-fee amount into a payout schedule, never changes the amount or any KPI   // WAVE24: per-asset owner payout, taken from collected revenue on each booking of this asset (rides assets.info to D1)
     if(document.getElementById('aBrokerMode')){ var _bfm=val('aBrokerMode')||'none', _bfv=Math.max(0,parseFloat(val('aBrokerVal'))||0), _bfn=(val('aBrokerName')||'').trim().slice(0,80); if(_bfm!=='none' && (_bfv>0||_bfn)){ a.brokerFee={ mode:_bfm, value:_bfv, name:_bfn }; } else { delete a.brokerFee; } }   // T3c: per-asset DEFAULT broker commission -> auto-populates a booking's broker fields when "Brokered booking" is switched on (bkBrokerToggle). Stored ONLY when set (byte-identical otherwise); rides assets.info to D1 like ownerFee. NEVER itself a payout/KPI -- only the per-BOOKING b.broker drives all broker math.
     if(document.getElementById('aYear')){ var _yr=(val('aYear')||'').trim(); if(_yr)a.year=_yr;else delete a.year; var _mk=(val('aMake')||'').trim(); if(_mk)a.make=_mk;else delete a.make; var _md=(val('aModel')||'').trim(); if(_md)a.model=_md;else delete a.model; var _cl=(val('aColor')||'').trim(); if(_cl)a.color=_cl;else delete a.color; var _vn=(val('aVin')||'').trim(); if(_vn)a.vin=_vn;else delete a.vin; }   // D1: structured identity (year/make/model/color/vin) -- also seeded by PB sync + read by GPS tracking
-    (function(){ var sd=_assetSpecDefs(a.type); if(!sd.length || !document.getElementById('aspec_'+sd[0][0])) return; var sp={}; sd.forEach(function(d){ var v=(val('aspec_'+d[0])||'').trim(); if(v) sp[d[0]]=v.slice(0,60); }); if(Object.keys(sp).length) a.specs=sp; else delete a.specs; })();   // Phase 5: per-TYPE specs (boats length/guests, property beds/baths...) -> a.specs, shown on the public listing
+    (function(){ var sd=_assetSpecDefs(_assetTypeOf(a)); if(!sd.length || !document.getElementById('aspec_'+sd[0][0])) return; var sp={}; sd.forEach(function(d){ var v=(val('aspec_'+d[0])||'').trim(); if(v) sp[d[0]]=v.slice(0,60); }); if(Object.keys(sp).length) a.specs=sp; else delete a.specs; })();   // Phase 5: per-TYPE specs (boats length/guests, property beds/baths...) -> a.specs, shown on the public listing
     if(document.getElementById('aAgreementText')){ var _agt=(val('aAgreementText')||'').trim(); if(_agt)a.agreementText=_agt.slice(0,20000);else delete a.agreementText; }
     if(document.getElementById('av_mileagePolicy')){ var _vt={}; ['mileagePolicy','refuelFee','curbRimFee','keyReplacement'].forEach(function(k){ var v=(val('av_'+k)||'').trim(); if(v)_vt[k]=v.slice(0,200); }); if(Object.keys(_vt).length)a.vehicleTerms=_vt;else delete a.vehicleTerms; }   // CONTRACT-1 per-vehicle terms (assets.info.vehicleTerms)   // per-asset rental contract: the EXACT text the renter signs when THIS one is booked (worker _agrText precedence: asset > channel > tenant-wide > default); blank = your main agreement. Rides assets.info so the worker reads it on /sign.
     var tn=(val('aTenName')||'').trim();
@@ -15313,7 +15432,8 @@ function _c1HardBlocksC(mergedBody, srcBody, ctx){
   function _publicSiteAssets(){ return (DATA.assets||[]).filter(function(a){return (a.status||'')!=='Maintenance';}).map(function(a){
     var m=(typeof _moneyFor==='function')?_moneyFor(a.name):null; var rate=(m&&m.baseRate!=null&&m.baseRate!=='')?m.baseRate:((a.rate!=null&&a.rate!=='')?a.rate:S.money.baseRate);   // audit c8 [14]: preserve a deliberate $0 asset rate (comp/loaner/promotional) -- the || chain coalesced a real 0 to the base rate so a free asset could never publish free (paired with the worker priceQuote fix). Only an ABSENT rate (null/empty) falls back to base.
     var _secFix=((m&&m!==S.money&&m.hold&&m.hold.type==='fixed')?(Number(m.hold.value)||0):(Number(a.deposit)||0));   // PARITY: resolved FIXED security -> the legacy `deposit` field (worker priceQuote ~2773 converts it to the refundable hold). Kept so an OLD worker still honors fixed security during the deploy window; the new worker prefers secType/secValue below.
-    var o={ id:a.id||undefined, name:a.name, rate:Number(rate)||0, type:a.type||'', loc:String(a.loc||''), photo:a.photo||'', desc:a.desc||'', minLen:Number(a.minLen)||0, maxLen:Number(a.maxLen)||0, blackouts:Array.isArray(a.blackouts)?a.blackouts:[], qty:Math.max(1,parseInt(a.qty,10)||1), turnaround:(a.turnaround!=null&&String(a.turnaround)!=='')?Math.max(0,parseInt(a.turnaround,10)||0):undefined, extraIds:Array.isArray(a.extraIds)?a.extraIds:undefined, weeklyRate:Number(a.weeklyRate)||0, deposit:_secFix, specs:_assetSpecsLabeled(a) };   // Phase 5b: per-type specs (labeled [{l,v}]) ride the published snapshot so the booking page can show them
+    var o={ id:a.id||undefined, name:a.name, rate:Number(rate)||0, type:a.type||'', loc:String(a.loc||''), photo:a.photo||'', desc:a.desc||'', minLen:Number(a.minLen)||0, maxLen:Number(a.maxLen)||0, blackouts:Array.isArray(a.blackouts)?a.blackouts:[], qty:Math.max(1,parseInt(a.qty,10)||1), turnaround:(a.turnaround!=null&&String(a.turnaround)!=='')?Math.max(0,parseInt(a.turnaround,10)||0):undefined, extraIds:Array.isArray(a.extraIds)?a.extraIds:undefined, weeklyRate:Number(a.weeklyRate)||0, deposit:_secFix, specs:_assetSpecsLabeled(a),
+      usageAllow:(Number(a.usageAllow)>0?Number(a.usageAllow):undefined), overageRate:(Number(a.overageRate)>0?Number(a.overageRate):undefined), usageUnit:(Number(a.usageAllow)>0?(String(a.usageUnit||'miles').trim().slice(0,16)||'miles'):undefined) };   // DISCLOSURE: the included allowance + the per-unit overage price. The worker already renders these (its `mileage` block and its auto "Is there a mileage limit?" FAQ) but the snapshot never carried them, so a renter first learned of an overage charge AFTER committing. Omitted entirely when no allowance is set, so a snapshot without one is byte-identical.
     if(m && m!==S.money){ var _g=S.money||{};   // FULL per-type money -> public channel: stamp the RESOLVED per-type/per-asset money (discounts/reserve/security) the new worker priceQuote reads, ONLY when it differs from the global defaults so a no-override asset's snapshot stays byte-identical
       if(m.weeklyDisc!=null && Number(m.weeklyDisc)!==(Number(_g.weeklyDisc)||0)) o.wkDisc=Number(m.weeklyDisc)||0;
       if(m.monthlyDisc!=null && Number(m.monthlyDisc)!==(Number(_g.monthlyDisc)||0)) o.moDisc=Number(m.monthlyDisc)||0;
@@ -15337,8 +15457,19 @@ function _c1HardBlocksC(mergedBody, srcBody, ctx){
     homePageId:(w.homePageId||''),   // Increment 3: owner-designated homepage id -- worker renders this page's section stack above the #app booking form (empty = default marketing block; served page byte-identical)
     analytics:{ ga:String(wk.ga||'').trim(), pixel:String(wk.pixel||'').trim() } }; if(String(w.fleetTitle||'').trim()) _cfg.fleetTitle=String(w.fleetTitle).trim().slice(0,60); if(String(w.featuredId||'').trim()) _cfg.featuredId=String(w.featuredId).trim().slice(0,64); if(String(w.design||'').toLowerCase()==='atelier'){ _cfg.design='atelier'; _cfg.mood=(String(w.mood||'').toLowerCase()||_atMoodFor((S.fleet&&S.fleet.id)||'')); } else if(String(w.design||'').toLowerCase()==='aurora'){ _cfg.design='aurora'; } if(_cfg.design){ var _h3=String(w.hero3d||'').toLowerCase(); if(_h3==='trails'||_h3==='silk') _cfg.hero3d=_h3; else if(_h3==='spline'&&_hero3dUrlOk(w.hero3dUrl)){ _cfg.hero3d='spline'; _cfg.hero3dUrl=String(w.hero3dUrl); } var _hf=_webHeroFocus(); if(_hf){ _cfg.heroFocus=_hf.x+' '+_hf.y; _cfg.heroFocusFp=_heroFp(_webHeroFocusPhoto()); } } return _cfg; }   // #24: GA + Meta/TikTok pixel actually injected into the served booking page (see worker _bookPageHtml)
   // Cross-sys G4: a signature of what the PUBLIC site would serve, captured at publish time. If the live Fleet/pricing/copy later diverges, the owner sees an "unpublished changes" badge (the served site keeps the last snapshot until re-publish).
-  function _sitePubSig(){ try{ return JSON.stringify({a:_publicSiteAssets(),c:_publicSiteConfig(),h:_web().headline||'',ab:_web().about||''}); }catch(e){ return ''; } }
-  function _siteDirty(){ var w=_web(); return !!w.published && w.pubSig!=null && w.pubSig!==_sitePubSig(); }   // guarded on pubSig!=null so sites published before this feature never false-positive as dirty
+  function _webFp(v){ var t=String(v||''); return (t.slice(0,5)==='data:') ? ('d:'+t.length+':'+t.slice(0,48)) : t; }   // a hero photo can be a very long inline data: URL -- fingerprint it so the signature stays small
+  function _sitePubSig(){ try{ var w=_web(); return JSON.stringify({a:_publicSiteAssets(),c:_publicSiteConfig(),h:w.headline||'',ab:w.about||'',t:w.tagline||'',hi:_webFp(_webHeroSrc()),hs:_webFp(_webHeroSmSrc()),hv:_webFp(_webHeroVideoSrc())}); }catch(e){ return ''; } }
+  // Does the draft differ from what is actually being served? Compared key by key, so the answer does not depend on the
+  // order JSON.stringify happened to use. The tagline and the hero photo/video were missing from the signature, so a site
+  // whose hero or tagline had been rewritten still reported "Live" and the owner was never told to publish.
+  // BACK-COMPAT: a signature stored before those were tracked has no 't' key -- compare only the keys it actually recorded,
+  // so every already-published site does not light up as changed the moment this ships.
+  function _siteDirty(){ var w=_web(); if(!w.published || w.pubSig==null) return false;
+    var cur=_sitePubSig(); if(w.pubSig===cur) return false;
+    var o,n; try{ o=JSON.parse(w.pubSig); n=JSON.parse(cur); }catch(e){ return true; }
+    var keys=('t' in o)?['a','c','h','ab','t','hi','hs','hv']:['a','c','h','ab'];
+    for(var i=0;i<keys.length;i++){ if(JSON.stringify(o[keys[i]])!==JSON.stringify(n[keys[i]])) return true; }
+    return false; }
   function copyBookingLink(){ try{ navigator.clipboard.writeText(_bookingLink()); }catch(e){} toast('Booking link copied'); }
   // Multi-site Phase 1: shareable FILTERED booking links. /api/book/<slug>/(l|t|a)/<slug> serves the same branded site
   // showing only one location / type / asset (worker route + /api/public?scope=). Full multi-site + per-site domains = Phase 2.
@@ -15640,16 +15771,21 @@ function _c1HardBlocksC(mergedBody, srcBody, ctx){
       if(st)st.innerHTML='<div style="margin-top:10px;color:var(--muted);font-size:12.5px">DNS set up automatically. Verifying with the mail provider... <span style="opacity:.7">('+(tries+1)+')</span></div>';
       setTimeout(function(){ _mainEmailPoll(tries+1); },6000);
     }).catch(function(){ setTimeout(function(){ _mainEmailPoll(tries+1); },6000); }); }
-  function publishBookingSite(){ if(!_guard('webEdit','Publishing your site'))return;
+  function publishBookingSite(_isUndo){ if(!_guard('webEdit','Publishing your site'))return;
+    var _preLive=_siteLiveSnap;   // what is online RIGHT NOW -- this is what "Undo last publish" will restore
     if(!ATLAS_BACKEND || !_apiCsrf){ toast('Your site is a preview. Publishing to a real link goes live once your Atlas backend is connected (see go-live steps).'); return; }
     var slug=_bookingSlug();
     var payload={ subdomain:slug, name:S.brand.name,
       brand:{ color:S.brand.color, logo:S.brand.logo, initial:S.brand.initial, name:S.brand.name },
       money:S.money,   /* audit: send the FULL money, NOT a reduced legacy subset -- the server REPLACES the money column wholesale (worker ~12604, no per-key merge), so a reduced publish payload transiently wiped byType/byTypeCfg/hold/rules/discounts/payout server-side until the next full save() restored them (fragile: a failed post-publish save left them lost). save() already sends money:S.money, so this is identical + robust. */
-      settings:{ comms:_comms(), publicSite:{ published:true, headline:_web().headline||('Rent with '+S.brand.name), tagline:_web().tagline||'', about:_web().about||'', heroImage:_webHeroSrc(), heroImageSm:(_webHeroSmSrc()||undefined), heroImageSmOf:(_webHeroSmSrc()?_webHeroSrc():undefined), heroVideo:(_webHeroVideoSrc()||undefined), assets:_publicSiteAssets(), config:_publicSiteConfig() }, _kt:{publicSite:_monoNow()} } };   // LIVE-TEST fix: stamp _kt.publicSite so this DELIBERATE publish wins the server's #294 per-key newest-wins settings merge (worker ~12465); without it the publicSite write lost to a newer server _kt stamp and the publish silently no-op'd -> added inventory never reached the live booking site. #SYNC: use _monoNow() not raw Date.now() -- a future/ratcheted server _kt.publicSite would otherwise still beat a raw present-time stamp; _monoNow()=max(Date.now(),_lastSyncT+1) rides above the server stamp absorbed on hydrate, so publish never silently loses.
+      settings:{ comms:_comms(), publicSite:_draftPublicSite(), _kt:{publicSite:_monoNow()} } };   // LIVE-TEST fix: stamp _kt.publicSite so this DELIBERATE publish wins the server's #294 per-key newest-wins settings merge (worker ~12465); without it the publicSite write lost to a newer server _kt stamp and the publish silently no-op'd -> added inventory never reached the live booking site. #SYNC: use _monoNow() not raw Date.now() -- a future/ratcheted server _kt.publicSite would otherwise still beat a raw present-time stamp; _monoNow()=max(Date.now(),_lastSyncT+1) rides above the server stamp absorbed on hydrate, so publish never silently loses.
     toast('Publishing\u2026');
     _api('/api/tenant/profile',{method:'PUT',body:payload}).then(function(res){
-      if(res.status>=200&&res.status<300&&res.json&&res.json.ok){ var w=_web(); w.published=true; w.publishedSlug=res.json.subdomain||slug; w.pubSig=_sitePubSig(); save(); renderWebsite(); toast('Booking site published \u2014 your link is live'); }
+      if(res.status>=200&&res.status<300&&res.json&&res.json.ok){ var w=_web(); w.published=true; w.publishedSlug=res.json.subdomain||slug; w.pubSig=_sitePubSig(); save();
+        if(_isUndo===true){ _siteUndoSnap=null; _siteUndoAt=0; }
+        else if(_preLive){ _siteUndoSnap=_preLive; _siteUndoAt=Date.now(); }   // offer a one-press way back to the version we just replaced
+        _siteLiveSnap=_siteSnapNow(); _webPrevHtml=''; _webPrevFor='';
+        renderWebsite(); toast(_isUndo===true?'Your site is back to the previous version':'Booking site published \u2014 your link is live'); }
       else if(res.status===402 && res.json && res.json.error==='website_addon_required'){ toast('Add the website ($199 once or $19/mo) or upgrade to Enterprise to publish'); buyWebsiteAddon(); }   // #278: honest gate, same $199/$19-or-upgrade copy as _webGateHtml
       else toast((res.json&&res.json.error)||'Could not publish \u2014 please try again'); }).catch(function(){ toast('Network error while publishing'); }); }
   function _bookingSitePublished(){ return !!(ATLAS_BACKEND && _web().published); }
@@ -15671,10 +15807,12 @@ function _c1HardBlocksC(mergedBody, srcBody, ctx){
       var payload={ subdomain:w.publishedSlug, name:S.brand.name,
         brand:{ color:S.brand.color, logo:S.brand.logo, initial:S.brand.initial, name:S.brand.name },
         money:S.money,   /* audit: send the FULL money, NOT a reduced legacy subset -- the server REPLACES the money column wholesale (worker ~12604, no per-key merge), so a reduced publish payload transiently wiped byType/byTypeCfg/hold/rules/discounts/payout server-side until the next full save() restored them (fragile: a failed post-publish save left them lost). save() already sends money:S.money, so this is identical + robust. */
-        settings:{ comms:_comms(), publicSite:{ published:true, headline:(last.h||''), about:(last.ab||''), assets:fresh, config:last.c }, _kt:{publicSite:_monoNow()} } };   // LIVE-TEST fix: stamp _kt.publicSite so the auto-sync's publicSite write wins the server #294 merge (same bug as publishBookingSite) -- otherwise added inventory silently never auto-published. #SYNC: _monoNow() not raw Date.now() so a future/ratcheted server stamp can't silently defeat the auto-publish.
+        settings:{ comms:_comms(), publicSite:{ _only:['published','headline','about','assets','config'], published:true, headline:(last.h||''), about:(last.ab||''), assets:fresh, config:last.c }, _kt:{publicSite:_monoNow()} } };   // LIVE-SITE FIX: _only tells the server to merge just these keys. publicSite is ONE settings key, so this partial write used to REPLACE it -- the live hero photo, hero video and tagline disappeared about a second after any price edit, silently, with the builder still showing "Live".   // LIVE-TEST fix: stamp _kt.publicSite so the auto-sync's publicSite write wins the server #294 merge (same bug as publishBookingSite) -- otherwise added inventory silently never auto-published. #SYNC: _monoNow() not raw Date.now() so a future/ratcheted server stamp can't silently defeat the auto-publish.
       _api('/api/tenant/profile',{method:'PUT',body:payload}).then(function(res){
         if(res && res.status>=200 && res.status<300 && res.json && res.json.ok){
-          var w2=_web(); w2.pubSig=JSON.stringify({a:fresh,c:last.c,h:(last.h||''),ab:(last.ab||'')}); save();   // re-stamp so the auto-synced assets are NOT flagged as "unpublished changes" (design edits still are)
+          var w2=_web(), _ns; try{ _ns=JSON.parse(w2.pubSig||'{}'); }catch(e){ _ns={}; }
+          _ns.a=fresh; if(_ns.c==null) _ns.c=last.c; if(_ns.h==null) _ns.h=(last.h||''); if(_ns.ab==null) _ns.ab=(last.ab||'');
+          w2.pubSig=JSON.stringify(_ns); save();   // re-stamp ONLY the assets: keep the tagline/hero entries so an auto-sync does not make the site look changed forever   // re-stamp so the auto-synced assets are NOT flagged as "unpublished changes" (design edits still are)
           try{ var wb=document.getElementById('webBody'); if(wb && wb.offsetParent!==null) _webRedraw(); }catch(e){}
           try{ toast('Live site updated \u2014 new pricing is in effect'); }catch(e){}
         }
@@ -16097,7 +16235,10 @@ function _c1HardBlocksC(mergedBody, srcBody, ctx){
   // Single-line fields (headline/tagline): Enter commits instead of inserting a newline.
   function _webInlineKey(ev,el){ if(ev&&ev.key==='Enter'&&el&&el.getAttribute('data-ie')!=='about'){ ev.preventDefault(); el.blur(); } }
   function toggleWebSection(sec,on){ var w=_web(); w[sec]=!!on; save(); _webRefreshPreview(); }
-  function _webRefreshPreview(){ if(_webLive) return; var p=document.getElementById('webPrev'); if(p){ p.innerHTML=_webPreviewHtml(); try{ _pgDecorateInline(); }catch(_){} } }   // innerHTML wipes the decoration -- re-apply on every render (one funnel, so it can never be missed). WAVE107: in Live mode the preview is the served-site iframe -- leave it untouched (it only changes on Publish).
+  function _webRefreshPreview(){ if(_webLive) return; var p=document.getElementById('webPrev');
+    if(_webPrevServerMode()){ _webPrevLoadSoon(); _webFloatSync(); return; }   // a server-rendered page refreshes itself, debounced, so typing never stutters
+    if(p){ p.innerHTML=_webPreviewHtml(); try{ _pgDecorateInline(); }catch(_){} }
+    _webFloatSync(); }   // innerHTML wipes the decoration -- re-apply on every render (one funnel, so it can never be missed). WAVE107: in Live mode the preview is the served-site iframe -- leave it untouched (it only changes on Publish).
   // Device preview toggle (desktop|tablet|mobile): lightweight -- resizes #webPrev in place so it never re-renders the builder (keeps scroll/focus). ADDITIVE, session-only, never persisted.
   function webSetDevice(d){ _webDevice=(d==='mobile'||d==='tablet')?d:'desktop'; var p=document.getElementById('webPrev'); if(_webLive){ _webLive=false; if(p){ p.innerHTML=_webPrevInner(); try{ _pgDecorateInline(); }catch(e){} } }   /* WAVE107: leaving Live mode restores the in-builder render */ if(p){ var mw=(_webDevice==='mobile')?'390px':(_webDevice==='tablet')?'768px':'100%'; p.style.maxWidth=mw; p.style.margin=(_webDevice==='desktop')?'0':'0 auto'; p.style.transition='max-width .18s ease'; } var ids=['desktop','tablet','mobile','live']; for(var i=0;i<ids.length;i++){ var b=document.getElementById('webDev-'+ids[i]); if(b){ if(ids[i]===_webDevice) b.classList.add('on'); else b.classList.remove('on'); } } }
   // One-step undo for the AI design/edit features: snapshot the design BEFORE an AI mutation into a MODULE var (never persisted -> no sync bloat).
@@ -16110,7 +16251,16 @@ function _c1HardBlocksC(mergedBody, srcBody, ctx){
   function _webFontStack(f){ return f==='serif'?'Georgia,\'Times New Roman\',serif':f==='modern'?'\'Segoe UI\',\'Helvetica Neue\',Arial,sans-serif':f==='elegant'?'\'Playfair Display\',Georgia,\'Didot\',serif':'system-ui,-apple-system,\'Segoe UI\',Roboto,sans-serif'; }
   function _webFaqList(){ var w=_web(); return (Array.isArray(w.faq)?w.faq:[]).filter(function(f){ return f&&String(f.q||'').trim()&&String(f.a||'').trim(); }).map(function(f){ return {q:String(f.q).trim().slice(0,200), a:String(f.a).trim().slice(0,1000)}; }); }   // config: only complete Q&amp;A pairs reach the published site
   function setWebFont(v){ if(!_guard('webEdit'))return; var ok=WEB_FONTS.some(function(f){return f[0]===v;}); _web().font=ok?v:'system'; save(); _webRefreshPreview(); toast('Website font updated'); }
-  function setWebTemplate(v){ if(!_guard('webEdit'))return; var ok=WEB_TEMPLATES.some(function(t){return t[0]===v;}); _web().template=ok?v:'classic'; _web().design=''; save(); _webRefreshPreview(); var _r=document.getElementById('webTplRow'); if(_r){ _r.innerHTML=WEB_TEMPLATES.map(function(t){ return _tplSwatch(t[0],t[1],_web().template===t[0]); }).join(''); }   // WAVE75: move the selected-swatch highlight on pick (was only refreshing the preview) + the preview now actually restyles per template
+  // Tapping another look while a site is LIVE used to switch the draft silently: the card for the design in use still
+  // said it was on, and the next Publish -- even one meant for a typo fix -- swapped the whole site over. Ask first, and
+  // say plainly that nothing changes online until Publish. Shopify confirms the same way before a draft theme goes live.
+  function _webLookGuard(what){ var w=_web(); if(!_bookingSitePublished()) return true;
+    var now=(String(w.design||'').toLowerCase()==='atelier')?'Atelier':(String(w.design||'').toLowerCase()==='aurora')?'Aurora':('the '+String(w.template||'classic')+' template');
+    return confirm('Your site is live with '+now+'.\n\nSwitch the design to '+what+'?\n\nYour live site keeps its current look until you press Publish.'); }
+  function setWebTemplate(v){ if(!_guard('webEdit'))return; var ok=WEB_TEMPLATES.some(function(t){return t[0]===v;});
+    if(_web().template===(ok?v:'classic') && !_web().design) return;   // already the selected look -- nothing to confirm or change
+    if(!_webLookGuard('the '+String(ok?v:'classic')+' template')) return;
+    _web().template=ok?v:'classic'; _web().design=''; save(); _webRefreshPreview(); var _r=document.getElementById('webTplRow'); if(_r){ _r.innerHTML=WEB_TEMPLATES.map(function(t){ return _tplSwatch(t[0],t[1],_web().template===t[0]); }).join(''); }   // WAVE75: move the selected-swatch highlight on pick (was only refreshing the preview) + the preview now actually restyles per template
     toast('Website template updated'); }
   function setWebAccent(){ if(!_guard('webEdit'))return;
     var r1=(val('webAccent1')||'').trim(), r2=(val('webAccent2')||'').trim();
@@ -16218,9 +16368,86 @@ function _c1HardBlocksC(mergedBody, srcBody, ctx){
   var _webDevice='desktop';   // live-preview device width (desktop|tablet|mobile) -- session-only, never persisted to S.website
   var _webLive=false;   // WAVE107: when true the preview shows the REAL served site (live iframe) instead of the in-builder render -- session-only
   // The #webPrev inner content: the live served page (iframe) when "Live site" is on and the site is published, else the faithful in-builder render.
-  function _webPrevInner(){ if(_webLive && _bookingSitePublished()){ var u=_pubLiveUrl(); return '<iframe title="Your live site" src="'+esc(u)+'" loading="lazy" referrerpolicy="no-referrer" style="width:100%;min-height:560px;border:0;display:block;background:#fff"></iframe>'; } return _webPreviewHtml(); }
+  // EXACTLY what a Publish would put online. One definition, used by Publish AND by the preview, so the owner can never
+  // approve a page that differs from the one customers get.
+  function _draftPublicSite(){ var w=_web(); return { published:true, headline:w.headline||('Rent with '+S.brand.name), tagline:w.tagline||'', about:w.about||'', heroImage:_webHeroSrc(), heroImageSm:(_webHeroSmSrc()||undefined), heroImageSmOf:(_webHeroSmSrc()?_webHeroSrc():undefined), heroVideo:(_webHeroVideoSrc()||undefined), assets:_publicSiteAssets(), config:_publicSiteConfig() }; }
+  var _webPrevPage='home';     // which page of the site the preview is showing ('home'|'about'|'faq'|'contact'|'blog'|'p/<slug>'|'v/<slug>')
+  var _webPrevHtml='';         // last page the server rendered for us (kept so a redraw does not blank the preview)
+  var _webPrevFor='';          // which page that html belongs to
+  var _webPrevT=null;          // debounce timer: typing must never fire a request per keystroke
+  // Every page of the owner's site, in the order a visitor meets them. Drives the page bar over the preview.
+  function _webPageList(){ var w=_web(), out=[{k:'home',l:'Home'}];
+    if(w.showAbout!==false) out.push({k:'about',l:'About'});
+    try{ if(_webFaqList().length) out.push({k:'faq',l:'FAQ'}); }catch(e){}
+    if(w.showContact!==false) out.push({k:'contact',l:'Contact'});
+    try{ if((Array.isArray(w.posts)?w.posts:[]).filter(function(b){ return b && b.published!==false && String(b.title||'').trim(); }).length) out.push({k:'blog',l:'Blog'}); }catch(e){}
+    try{ (Array.isArray(w.pages)?w.pages:[]).forEach(function(g){ if(g && g.published!==false && g.slug && Array.isArray(g.sections) && g.sections.length) out.push({k:'p/'+g.slug,l:String(g.title||'Page').slice(0,28),pid:g.id}); }); }catch(e){}
+    try{ (DATA.assets||[]).filter(function(a){ return a && (a.status||'')!=='Maintenance' && !_assetHidden(a) && String(a.name||'').trim(); }).slice(0,14).forEach(function(a){ out.push({k:'v/'+_postSlug(a.name),l:String(a.name).slice(0,24)}); }); }catch(e){}
+    return out; }
+  function _livePageUrl(pg){ var b=_pubLiveUrl().replace(/\/+$/,''); return (!pg||pg==='home')?b:(b+'/'+pg); }
+  // The page bar: one tab per page, exactly like the page menu in Wix and Shopify. Clicking one shows THAT page.
+  function _webPageBarHtml(){ var L=_webPageList(); if(L.length<2 && !_bookingSitePublished()) return '';
+    var cur=_webPrevPage, hit=false; L.forEach(function(x){ if(x.k===cur) hit=true; }); if(!hit){ cur='home'; _webPrevPage='home'; }
+    return '<div id="webPageBar" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:center;padding:0 0 10px">'
+      +'<span style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-right:2px">Pages</span>'
+      +L.map(function(x){ return '<button class="btn btn--ghost btn--sm'+((x.k===cur)?' on':'')+'" style="padding:4px 10px;font-size:12px" onclick="Atlas.webSetPage(\''+_jsAttr(x.k)+'\')">'+esc(x.l)+'</button>'; }).join('')
+      +'</div>'; }
+  function webSetPage(k){ _webPrevPage=String(k||'home'); var b=document.getElementById('webPageBar'); if(b) b.outerHTML=_webPageBarHtml();
+    var p=document.getElementById('webPrev'); if(p){ p.innerHTML=_webPrevInner(); try{ _pgDecorateInline(); }catch(e){} }
+    _webPrevLoadSoon(0); _webFloatSync(); }
+  // Home stays the hands-on editor (click the headline and type). Every OTHER page is rendered by the SERVER, with the
+  // same code that serves the real site, so what the owner approves is what a customer gets -- and so the pages that the
+  // builder could never show at all (About, FAQ, Contact, Blog, custom pages, each vehicle) are finally visible.
+  function _webPrevServerMode(){ return !!(ATLAS_BACKEND && _apiCsrf && _webPrevPage!=='home'); }
+  function _webPrevFrame(html){ return '<iframe title="Page preview" sandbox="allow-scripts allow-popups" srcdoc="'+esc(html)+'" style="width:100%;min-height:560px;border:0;display:block;background:#fff"></iframe>'; }
+  function _webPrevInner(){
+    if(_webLive && _bookingSitePublished()){ return '<iframe title="Your live site" src="'+esc(_livePageUrl(_webPrevPage))+'" loading="lazy" referrerpolicy="no-referrer" style="width:100%;min-height:560px;border:0;display:block;background:#fff"></iframe>'; }
+    if(_webPrevServerMode()){ return (_webPrevHtml && _webPrevFor===_webPrevPage) ? _webPrevFrame(_webPrevHtml) : '<div class="bk-lenhint" style="margin:18px">Loading this page&hellip;</div>'; }
+    return _webPreviewHtml(); }
+  function _webPrevLoadSoon(ms){ if(_webPrevT){ try{ clearTimeout(_webPrevT); }catch(e){} _webPrevT=null; }
+    if(!_webPrevServerMode()) return; _webPrevT=setTimeout(function(){ _webPrevT=null; _webPrevLoad(); }, (ms==null?450:ms)); }
+  function _webPrevLoad(){ if(!_webPrevServerMode()) return; var want=_webPrevPage;
+    _api('/api/tenant/site/preview',{method:'POST',body:{page:want,publicSite:_draftPublicSite()}}).then(function(res){
+      if(want!==_webPrevPage) return;   // the owner moved on while this was in flight
+      var j=res&&res.json;
+      if(j && j.ok && typeof j.html==='string'){ _webPrevHtml=j.html; _webPrevFor=want; }
+      else { _webPrevHtml='<!doctype html><meta charset="utf-8"><body style="font:15px system-ui;padding:36px;color:#555">'+esc((j&&j.message)||'This page cannot be shown yet.')+'</body>'; _webPrevFor=want; }
+      var p=document.getElementById('webPrev'); if(p) p.innerHTML=_webPrevInner();
+    }).catch(function(){}); }
   function _webDevSync(active){ var ids=['desktop','tablet','mobile','live']; for(var i=0;i<ids.length;i++){ var b=document.getElementById('webDev-'+ids[i]); if(b){ if(ids[i]===active) b.classList.add('on'); else b.classList.remove('on'); } } }
   function webShowLive(){ if(!_bookingSitePublished()){ try{ toast('Publish your site first to preview it live.'); }catch(e){} return; } _webLive=true; var p=document.getElementById('webPrev'); if(p){ p.style.maxWidth='100%'; p.style.margin='0'; p.innerHTML=_webPrevInner(); } _webDevSync('live'); }
+  // ---- FLOATING SITE CONTROL. One control, always in view over the preview: it reads "Edit site" while the live site
+  // and the draft agree, and turns into "Publish changes" the moment anything differs, so the owner never has to hunt for
+  // a button or guess whether their work is online. After a publish it also offers "Undo last publish", which puts the
+  // exact previous version back and pushes it live. Mirrors how Wix and Shopify label a draft versus what is published.
+  var _siteLiveSnap=null;     // the site as it looked the last time the draft matched the live site (session-only; never synced, so it cannot bloat settings)
+  var _siteUndoSnap=null;     // what "Undo last publish" would restore
+  var _siteUndoAt=0;
+  var _SITE_SNAP_KEYS=['headline','tagline','about','heroImage','heroImageSm','heroImageSmOf','heroVideo','design','template','font','accent2','mood','homePageId','showFleet','showAbout','showContact','showReviews','fleetTitle','featuredId','metaTitle','metaDescription','metaImage','pages','faq','posts'];
+  function _siteSnapNow(){ try{ var w=_web(), o={}; _SITE_SNAP_KEYS.forEach(function(k){ o[k]=w[k]; }); return JSON.parse(JSON.stringify(o)); }catch(e){ return null; } }
+  function _siteSnapTick(){ try{ if(_bookingSitePublished() && !_siteDirty()) _siteLiveSnap=_siteSnapNow(); }catch(e){} }   // draft == live right now, so this IS the live site
+  function _siteSnapApply(o){ var w=_web(); _SITE_SNAP_KEYS.forEach(function(k){ if(Object.prototype.hasOwnProperty.call(o,k)) w[k]=o[k]; }); }
+  function _webFloatHtml(){
+    if(!ATLAS_BACKEND) return '';
+    var pub=_bookingSitePublished(), dirty=_siteDirty();
+    var note, act;
+    if(!pub){ note='Not online yet'; act='<button class="btn btn--primary btn--sm" onclick="Atlas.publishBookingSite()">Publish my site</button>'; }
+    else if(dirty){ note='<b>You changed your site</b>'; act='<button class="btn btn--primary btn--sm" onclick="Atlas.publishBookingSite()">Publish changes</button>'; }
+    else { note='Everything here is live'; act='<button class="btn btn--ghost btn--sm" onclick="Atlas.webFocusEditor()">Edit site</button>'; }
+    var undo=(_siteUndoSnap?('<button class="btn btn--ghost btn--sm" title="Put the site back to how it was before your last publish" onclick="Atlas.webUndoPublish()">Undo last publish</button>'):'');
+    return '<div id="webFloat" style="position:sticky;bottom:16px;z-index:30;display:flex;justify-content:center;pointer-events:none;margin-top:-66px">'
+      +'<div style="pointer-events:auto;display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:8px 10px 8px 18px;box-shadow:0 12px 34px rgba(0,0,0,.18)">'
+      +'<span style="font-size:12.5px;color:'+(dirty?'#8a5200':'var(--muted)')+';white-space:nowrap">'+note+'</span>'+undo+act
+      +'</div></div>'; }
+  function _webFloatSync(){ try{ var f=document.getElementById('webFloat'); if(f) f.outerHTML=_webFloatHtml(); }catch(e){} }
+  function webFocusEditor(){ try{ var b=document.getElementById('webContentBlock'); if(b&&b.scrollIntoView) b.scrollIntoView({behavior:'smooth',block:'center'});
+    var i=document.querySelector('[data-webfield="headline"]'); if(i&&i.focus) setTimeout(function(){ try{ i.focus(); i.select(); }catch(e){} },260); }catch(e){} }
+  function webUndoPublish(){ if(!_guard('webEdit'))return;
+    if(!_siteUndoSnap){ toast('Nothing to undo.'); return; }
+    if(!confirm('Put your website back to how it was before your last publish?\n\nOnly the website changes. Your bookings, prices, customers and payments are not touched.')) return;
+    var snap=_siteUndoSnap; _siteUndoSnap=null; _siteUndoAt=0;
+    _siteSnapApply(snap); save(); _webPrevHtml=''; _webPrevFor='';
+    publishBookingSite(true); }
   var _webUndo=null;          // snapshot of the site design taken BEFORE an AI change (session-only one-step undo; never persisted -> no sync bloat)
   var _PG_TYPE_ORDER=['hero','text','split','features','fleet','cta','gallery','faq','stats','contact','video','map','testimonials','announce','social'];
   // SECTION REGISTRY -- the single source of truth. Each type: label, a short ASCII icon badge, def() -> default props
@@ -16994,13 +17221,15 @@ function _c1HardBlocksC(mergedBody, srcBody, ctx){
       +'<div class="pg-page">'+(secs||'<div class="site__sec"><div class="sub">No sections yet. Add one from the editor on the left.</div></div>')+'</div>'
       +'<div class="site__foot">&copy; '+esc(S.brand.name)+' &middot; '+esc(_siteUrl())+(S.hideAtlasBadge?'':'<div class="site__foot-sub">Powered by Atlas Rental.io</div>')+'</div></div>'; }
   function _webBuilderHtml(w){
+    _siteSnapTick();   // while the draft and the live site agree, remember this as the live version so Undo has somewhere to go back to
+    try{ if(_webPrevServerMode()) _webPrevLoadSoon(0); }catch(e){}
     var side='<div class="web-side">'
       +'<div class="web-live"><span class="dot"></span><div>'+(_bookingSitePublished()?('Live at <b>'+esc(_pubLiveUrl())+'</b>'):'Preview &mdash; <b>publish below</b> to go live')+'</div></div>'
       +'<div class="set-block"><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><div><h3>Site traffic</h3><div class="desc" style="margin-bottom:0">How many people visit your published site and how many ask to book.</div></div><button class="btn btn--ghost btn--sm" style="flex:none" onclick="Atlas.webLoadSiteStats(true)">Refresh</button></div>'
         +'<div id="webStatsBox" style="margin-top:14px"><div class="bk-lenhint" style="margin:0">Loading your traffic&hellip;</div></div>'
       +'</div>'
       +'<div class="set-block" id="domBlock" style="border-color:var(--brand)"><h3>Your own domain <span class="chip chip--ok" style="font-size:10px;vertical-align:middle">Recommended</span></h3><div class="desc">Put your site on a professional web address customers trust &mdash; buy one through Atlas (we set up the DNS for you) or connect one you already own. Swap anytime.</div>'+_domainHtml()+'</div>'
-      +'<div class="set-block"><h3>Content</h3><div class="desc">Atlas.io drafted this. Edit anything.</div>'
+      +'<div class="set-block" id="webContentBlock"><h3>Content</h3><div class="desc">Atlas.io drafted this. Edit anything.</div>'
         +'<div class="field"><label>Headline</label><input class="input" data-webfield="headline" value="'+esc(w.headline)+'" oninput="Atlas.setWebField(\'headline\',this.value)"></div>'
         +'<div class="field"><label>Tagline</label><input class="input" data-webfield="tagline" value="'+esc(w.tagline)+'" oninput="Atlas.setWebField(\'tagline\',this.value)"></div>'
         +'<div class="field"><label>About</label><textarea class="input" data-webfield="about" rows="3" oninput="Atlas.setWebField(\'about\',this.value)">'+esc(w.about)+'</textarea></div>'
@@ -17049,7 +17278,8 @@ function _c1HardBlocksC(mergedBody, srcBody, ctx){
       +'</div>';
     var prev='<div class="web-prev"><div class="browser"><div class="browser__bar"><div class="browser__dots"><i></i><i></i><i></i></div><div class="browser__url">'+esc(_siteUrl())+'</div></div>'
       +'<div class="web-devbar" style="display:flex;gap:6px;justify-content:center;padding:6px 0 10px;flex-wrap:wrap">'+[['desktop','Desktop'],['tablet','Tablet'],['mobile','Mobile']].map(function(d){ return '<button class="btn btn--ghost btn--sm'+((!_webLive&&_webDevice===d[0])?' on':'')+'" id="webDev-'+d[0]+'" onclick="Atlas.webSetDevice(\''+d[0]+'\')">'+d[1]+'</button>'; }).join('')+(_bookingSitePublished()?('<button class="btn btn--ghost btn--sm'+(_webLive?' on':'')+'" id="webDev-live" onclick="Atlas.webShowLive()" title="See the real page your customers load right now">&#9679; Live site</button>'):'')+'</div>'
-      +'<div class="browser__view" id="webPrev" style="max-width:'+((_webDevice==='mobile')?'390px':(_webDevice==='tablet')?'768px':'100%')+';margin:'+((_webDevice==='desktop')?'0':'0 auto')+'">'+_webPrevInner()+'</div></div>'
+      +_webPageBarHtml()
+      +'<div class="browser__view" id="webPrev" style="max-width:'+((_webDevice==='mobile')?'390px':(_webDevice==='tablet')?'768px':'100%')+';margin:'+((_webDevice==='desktop')?'0':'0 auto')+'">'+_webPrevInner()+'</div></div>'+_webFloatHtml()
       +'<div style="text-align:center;font-size:12px;color:var(--muted);margin-top:10px">'+(_bookingSitePublished()?'This is your live site &mdash; the <b>Book</b> buttons create real bookings in your dashboard.':'Live preview &mdash; <b>Publish</b> (left) to put it online. The <b>Book</b> buttons create real bookings in your dashboard.')+'</div></div>';
     return '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;flex-wrap:wrap;gap:8px"><div><h2 style="font-size:22px">Website</h2><p style="color:var(--muted);font-size:14px">Your branded site '+(_bookingSitePublished()?'is live and taking bookings.':'&mdash; a preview until you publish.')+'</p></div>'
       +(_bookingSitePublished()?('<a class="btn btn--ghost" href="'+esc(_pubLiveUrl())+'" target="_blank" rel="noopener">Visit site</a>'):('<button class="btn btn--ghost" onclick="Atlas.publishBookingSite()">Publish to go live</button>'))+'</div>'
@@ -17807,6 +18037,8 @@ try{
       +'</div></div>';
   }
   function setWebDesign(d){ if(!_guard('webEdit'))return; var w=_web();
+    var _tgt=(String(d)==='atelier')?'Atelier':(String(d)==='aurora')?'Aurora':'your template';
+    if(String(w.design||'')!==String(d==='atelier'?'atelier':d==='aurora'?'aurora':'') && !_webLookGuard(_tgt)) return;
     if(String(d)==='atelier'){ w.design='atelier'; if(!w.mood) w.mood=''; }   // '' mood = Auto (resolved from fleet at emit/preview)
     else if(String(d)==='aurora'){ w.design='aurora'; }
     else { w.design=''; }
@@ -18022,7 +18254,13 @@ try{
     return false; }catch(e){ return false; } }
   /* ---- owner-customizable portal config + auto-generated perks ---- */
   var PORTAL_SECTIONS=[['agreement','Sign rental agreement'],['balance','Pay balance'],['deposit','Refundable deposit hold'],['upload','Upload ID &amp; documents'],['documents','View documents'],['perks','Perks &amp; benefits'],['support','Support contact']];
-  function _defaultPerks(){ var map={
+  // SUGGESTIONS, never promises. These used to be written into the portal config on first read, so a business that never
+  // opened the perks screen had its customers told things the owner had not agreed to -- a car renter was shown "Free
+  // delivery & pickup" while the booking form charged $75 for delivery, and boat customers were promised "Fuel & prep
+  // included". The portal hides the perks card when the list is empty, so nothing is promised until the owner opts in
+  // with "Generate perks" and edits the wording. _perkSuggestions keeps the per-type ideas for that button.
+  function _defaultPerks(){ return []; }
+  function _perkSuggestions(){ var map={
       cars:['Free delivery & pickup','24/7 roadside assistance','Flexible cancellation','Complimentary detailing before pickup','Priority booking on your next trip'],
       property:['Self check-in','Fresh linens & essentials','Flexible check-in and check-out','Local welcome guide','Concierge on request'],
       units:['Online rent payments','In-app maintenance requests','Flexible lease options','Resident perks & discounts','24/7 support'],
@@ -18033,7 +18271,7 @@ try{
       construction:['Delivery to your job-site','Operator available on request','On-site support & servicing','Flexible daily / weekly / monthly terms','Damage-waiver options'],
       power:['Gear & helmets included','Delivery available','Safety briefing','Flexible cancellation','24/7 support'],
       trailer:['Delivery & pickup','Straps & gear included','Flexible rental terms','Roadside support','Easy online booking'] };
-    return (map[S.fleet.id]||['Easy online booking','24/7 support','Flexible cancellation','Loyalty perks on your next booking']).slice(); }
+    return (map[S.fleet.id]||['Easy online booking','Flexible cancellation','Loyalty perks on your next booking']).slice(); }
   function _defaultPortalCfg(){ return { welcome:'Welcome! Everything for your booking lives right here \u2014 sign, pay and manage it any time.', sections:{agreement:true,balance:true,deposit:true,upload:true,documents:true,perks:true,support:true}, perks:_defaultPerks(), supportPhone:'', supportEmail:'' }; }
   function _portalCfg(){ if(!S.portalCfg) S.portalCfg=_defaultPortalCfg(); var d=_defaultPortalCfg(); if(!S.portalCfg.sections)S.portalCfg.sections=d.sections; if(!S.portalCfg.perks)S.portalCfg.perks=d.perks; if(S.portalCfg.welcome===undefined)S.portalCfg.welcome=d.welcome; return S.portalCfg; }
   function setPortalField(f,v){ if(!_canMod('settings'))return; _portalCfg()[f]=v; save(); }
@@ -18044,7 +18282,9 @@ try{
   function addPortalPerk(){ if(!_canMod('settings'))return; _portalCfg().perks.push('New perk'); save(); _refreshPerks(); }
   function editPortalPerk(i,v){ if(!_canMod('settings'))return; var ps=_portalCfg().perks; if(i>=0&&i<ps.length){ ps[i]=v; save(); } }
   function removePortalPerk(i){ if(!_canMod('settings'))return; _portalCfg().perks.splice(i,1); save(); _refreshPerks(); }
-  function autoGenPerks(){ if(!_canMod('settings'))return; _portalCfg().perks=_defaultPerks(); save(); _refreshPerks(); toast('Perks generated for your '+esc(S.fleet.nouns)); }
+  function autoGenPerks(){ if(!_canMod('settings'))return;
+    var _cur=_portalCfg().perks; if(Array.isArray(_cur)&&_cur.length && !confirm('Replace the '+_cur.length+' perk'+(_cur.length===1?'':'s')+' you wrote with suggested ones?\n\nYour current wording will be lost.')) return;   // it used to overwrite the owner's own wording without asking
+    _portalCfg().perks=_perkSuggestions(); save(); _refreshPerks(); toast('Suggested perks added \u2014 edit or remove any that do not apply to you'); }
   /* ---- Portal WIDGETS: owners add/edit/reorder/remove/create any content block on the customer portal, from a filterable catalog. All content is esc()'d on render (no HTML injection) and links are scheme-checked, so a widget can never break the portal. ---- */
   var WIDGET_CATALOG=[
     {cat:'Info', type:'text', name:'Text block', desc:'A titled paragraph of anything you want.'},
@@ -19666,7 +19906,7 @@ try{
     importAssets,_impFile,previewImport,doImportAssets,exportSetup,exportMyData,importSetup,doImportSetup,
     drillKpi,ovCustomizeKpis,ovCustomizeAna,ovKpiToggle,ovKpiMove,ovKpiSave,ovKpiDragStart,ovKpiDrop,drillDeposits,drillUnpaid,drillCancelLoss,drillAddons,setOvRange,setOvScope,_anaDrillSet,gsDismiss,drillLog,drillLedger,logLedger,saveLedger,rmLedger,editLedger,saveLedgerEdit,logIncome,logExpense,openBudgets,saveBudgets,assetBlock,saveAssetBlock,assetUnblock,blockDaysQuick,maintUnblock,channelAddModal,_channelAddGo,channelSyncNow,channelRemove,channelFeedGet,
     _ldPhotoPick,_ldPhotoClear,_ldRecToggle,pnlSetPeriod,pnlSetKind,pnlMarginDrill,pnlRevDrill,pnlNetDrill,pnlExpDrill,pnlMonthDrill,pnlMonthBookings,heatRowDrill,assetPnlSetPeriod,renderPnl,
-    renderWebsite,goDomain,buildWebsite,setWebField,webHeroPick,webHeroClear,webHeroFocusDown,webHeroFocusMove,webHeroFocusUp,webHeroFocusKeydown,webHeroFocusReset,_webHeroRes,_webHeroVidRes,webHeroVideoPick,webHeroVideoClear,_webInlineEdit,_webInlineKey,toggleWebSection,setWebFont,setWebTemplate,setWebAccent,setWebDesign,setWebMood,setWebHero3d,setWebHero3dUrl,setBookStyle,setAtelierHome,webFaqAdd,webFaqSet,webFaqRemove,webPostAdd,webPostSet,webPostRemove,webPostToggle,webPostAddFromForm,webPageAdd,webPageSet,webPageRemove,webPageToggle,webPageNavToggle,webPageSectionAdd,webPageSectionSet,webPageSectionRemove,webPageSectionMove,webSecReorder,webSecDragStart,webSecDragOver,webSecDragLeave,webSecDrop,webSecDragEnd,webPageSectionListSet,webPageSectionListAdd,webPageSectionListRemove,webSecImgUpload,webSecGalleryUpload,webPageAddFromForm,webPageStarterLanding,webEditPage,webPagesBack,aiDesignSite,aiEditPage,webSetHomePage,webFleetPriceSet,webFleetPickSet,webFleetFilterToggle,webSetDevice,webShowLive,webUndoDesign,webViewLegal,webBookNow,_wbQuote,webSubmitBooking,publishBookingSite,copyBookingLink,webScopedLinkPick,copyScopedLink,_saveEmbedCfg,_publishThenEmbed,webSiteCreate,webAutoSites,webSiteEdit,webSiteSave,webSitePubToggle,webSiteDelete,webSiteCopy,webSiteDomainModal,webSiteDomainConnect,webSiteDomainVerify,webSiteDomainDisconnect,webEmailDomainModal,webEmailDomainConnect,webEmailDomainVerify,webEmailDomainDisconnect,webEmailDomainActivate,copyEmbed,testConnection,webDomainMode,webRevertDomain,webConnectDomain,webVerifyDomain,webSearchDomain,webBuyDomain,confirmDomainBuy,domainClaimModal,_domClaimGo,webDomLoad,webDomManage,webDomSiteToggle,webDomEmailToggle,webDomEmailVerify,webDomAutoRenew,webDomCheckConn,webDomReconnect,webDomDisconnect,webDomDns,webDomDnsReload,webDomDnsAdd,webDomDnsDel,webDomDnsSet,webDomDnsSave,webDomDnsStandard,webDomDnsResync,_domCopy,buyWebsiteAddon,confirmWebsiteAddon,seoHealthLoad,seoHealthJump,webLoadSiteStats,webMetaImageUpload,
+    renderWebsite,goDomain,buildWebsite,setWebField,webHeroPick,webHeroClear,webHeroFocusDown,webHeroFocusMove,webHeroFocusUp,webHeroFocusKeydown,webHeroFocusReset,_webHeroRes,_webHeroVidRes,webHeroVideoPick,webHeroVideoClear,_webInlineEdit,_webInlineKey,toggleWebSection,setWebFont,setWebTemplate,setWebAccent,setWebDesign,setWebMood,setWebHero3d,setWebHero3dUrl,setBookStyle,setAtelierHome,webFaqAdd,webFaqSet,webFaqRemove,webPostAdd,webPostSet,webPostRemove,webPostToggle,webPostAddFromForm,webPageAdd,webPageSet,webPageRemove,webPageToggle,webPageNavToggle,webPageSectionAdd,webPageSectionSet,webPageSectionRemove,webPageSectionMove,webSecReorder,webSecDragStart,webSecDragOver,webSecDragLeave,webSecDrop,webSecDragEnd,webPageSectionListSet,webPageSectionListAdd,webPageSectionListRemove,webSecImgUpload,webSecGalleryUpload,webPageAddFromForm,webPageStarterLanding,webEditPage,webPagesBack,aiDesignSite,aiEditPage,webSetHomePage,webFleetPriceSet,webFleetPickSet,webFleetFilterToggle,webSetDevice,webShowLive,webSetPage,webUndoPublish,webFocusEditor,webUndoDesign,webViewLegal,webBookNow,_wbQuote,webSubmitBooking,publishBookingSite,copyBookingLink,webScopedLinkPick,copyScopedLink,_saveEmbedCfg,_publishThenEmbed,webSiteCreate,webAutoSites,webSiteEdit,webSiteSave,webSitePubToggle,webSiteDelete,webSiteCopy,webSiteDomainModal,webSiteDomainConnect,webSiteDomainVerify,webSiteDomainDisconnect,webEmailDomainModal,webEmailDomainConnect,webEmailDomainVerify,webEmailDomainDisconnect,webEmailDomainActivate,copyEmbed,testConnection,webDomainMode,webRevertDomain,webConnectDomain,webVerifyDomain,webSearchDomain,webBuyDomain,confirmDomainBuy,domainClaimModal,_domClaimGo,webDomLoad,webDomManage,webDomSiteToggle,webDomEmailToggle,webDomEmailVerify,webDomAutoRenew,webDomCheckConn,webDomReconnect,webDomDisconnect,webDomDns,webDomDnsReload,webDomDnsAdd,webDomDnsDel,webDomDnsSet,webDomDnsSave,webDomDnsStandard,webDomDnsResync,_domCopy,buyWebsiteAddon,confirmWebsiteAddon,seoHealthLoad,seoHealthJump,webLoadSiteStats,webMetaImageUpload,
     setFleetType,fleetAlsoToggle,setCustomNoun,setCustomNounSolo,_customNounPreview,demoBig,demoPick,fleetLoc,fleetSearch,fleetStatusFilter,fleetShowAll,
     openPerm,setRolePreset,setPerm,setMemberField,inviteMember,_renderInviteModal,_inviteSet,_invitePreset,_invitePerm,saveInvite,resendInvite,copyInviteLink,teamRetryLoad,removeMember,previewAs,exitPreview,addShift,saveShift,rmShift,schedBuildAI,editShift,saveShiftEdit,schedSetRate,schedView,schedPublish,schedQuickAdd,schedWeekNav,
     search,searchGo,_searchClose,
